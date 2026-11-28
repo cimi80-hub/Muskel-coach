@@ -504,12 +504,19 @@ function fsResult(res){
     <div class="fsimg"><canvas id="fsCv" width="${res.canvas.width}" height="${res.canvas.height}"></canvas></div>
     <div id="fsList"></div>
     <div class="small mut" style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
-    ${res.est?`<p class="small" style="margin:6px 0">🧠 KI-Gesamtschätzung: <b>${fmt(res.est.kcal)} kcal</b> · ca. ${fmt(res.est.mass)} g${res.memory?` · <span style="color:var(--acc)">wie dein bestätigtes Gericht vom ${esc(res.memory.date)}</span>`:''}${res.est.personal?` · persönliche Korrektur ×${res.est.personal}`:''}</p>`:''}
+    ${res.est?`<p class="small" style="margin:6px 0">🧠 KI-Schätzung: <b>≈ ${fmt(res.est.kcal)} kcal</b>${res.est.lo!=null?` · realistisch <b>${fmt(res.est.lo)}–${fmt(res.est.hi)} kcal</b> (80 %-Bereich)`:''}${res.memory?` · <span style="color:var(--acc)">wie dein bestätigtes Gericht vom ${esc(res.memory.date)}</span>`:''}${res.est.personal?` · persönliche Korrektur ×${res.est.personal.f} (${res.est.personal.n} Bestätigungen)`:''}</p>`:''}
+    <div class="small mut" style="margin:6px 0">Ist das Hauptgericht richtig? ${res.alts.slice(0,3).map(a=>`<button class="sm" data-main="${a.k}" style="margin:3px 2px">${esc(a.de)}</button>`).join('')}</div>
+    <div class="small mut" style="margin:6px 0">Portion: <button class="sm" data-por="0.75">Kleiner</button> <button class="sm" data-por="1.33">Größer</button> <span>(passt alle Mengen an)</span></div>
     <div class="row" style="justify-content:space-between;margin:6px 0"><b id="fsTot"></b><span class="small mut">${(res.ms/1000).toFixed(1)} s · ${res.device==='webgpu'?'WebGPU':'WASM'}</span></div>
     <label>Hinzufügen zu</label><select id="fsMeal">${F.MEALS.map(m=>`<option value="${m}" ${m===$('#addMeal').value?'selected':''}>${mealName(m)}</option>`).join('')}</select>
     <button class="pri" id="fsAdd" style="width:100%;margin-top:10px">✓ Alle eintragen</button>
     <button id="fsRe" style="width:100%;margin-top:6px">📸 Neues Foto</button>`);
   draw(); render();
+  $$('#sheetBody [data-main]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.main); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return;
+    if(items.some(x=>x.k===l.k)){ const ix=items.findIndex(x=>x.k===l.k); const [m]=items.splice(ix,1); items.unshift(m); }
+    else if(items[0]){ const g=items[0].grams; items[0]={...items[0],k:l.k,de:l.de,db:l.db,food:f,grams:g}; } else items.push({k:l.k,de:l.de,db:l.db,food:f,grams:l.db.portion||150,col:FS_COL[0],i:-1});
+    render(); draw(); toast('Hauptgericht: '+l.de); });
+  $$('#sheetBody [data-por]').forEach(b=>b.onclick=()=>{ const f=+b.dataset.por; items.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); render(); });
   $$('#sheetBody [data-alt]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.alt); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return; items.push({k:l.k,de:l.de,db:l.db,food:f,grams:(l.db.portion||100),col:FS_COL[items.length%FS_COL.length],i:-1}); b.remove(); render(); });
   $('#fsRe').onclick=fsStart;
   $('#fsAdd').onclick=async()=>{ const meal=$('#fsMeal').value; let n=0, k=0;

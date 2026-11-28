@@ -3,7 +3,8 @@
 (function () {
   const BASE = new URL('./', document.currentScript ? document.currentScript.src : location.href).href; // …/foodscan/
   const MODEL = 'Xenova/clip-vit-base-patch32';
-  const MODEL_FILE = BASE + 'models/' + MODEL + '/onnx/vision_model_quantized.onnx';
+  const MODEL_BASE = window.FOODSCAN_MODEL_BASE || BASE + 'models/';
+  const MODEL_FILE = MODEL_BASE + MODEL + '/onnx/vision_model_quantized.onnx';
   const S = { tf: null, proc: null, model: null, T: null, C: null, device: null, loading: null };
 
   async function isCached() { try { const c = await caches.open('transformers-cache'); return !!(await c.match(MODEL_FILE)); } catch (e) { return false; } }
@@ -14,9 +15,9 @@
     if (S.loading) return S.loading;
     S.loading = (async () => {
       const [T, C, M2] = await Promise.all([fetch(BASE + 'text-emb.json').then((r) => r.json()), fetch(BASE + 'calib.json').then((r) => r.json()), fetch(BASE + 'model2.json').then((r) => r.ok ? r.json() : null).catch(() => null)]);
-      S.T = T; S.C = C; S.M2 = M2;
+      S.T = T; S.C = C; S.M2 = M2; S.M3 = await fetch(BASE + 'model3.json').then((r) => r.ok ? r.json() : null).catch(() => null);
       const tf = await import(BASE + 'vendor/transformers.min.js');
-      tf.env.allowRemoteModels = false; tf.env.allowLocalModels = true; tf.env.localModelPath = BASE + 'models/'; tf.env.useBrowserCache = true;
+      tf.env.allowRemoteModels = false; tf.env.allowLocalModels = true; tf.env.localModelPath = MODEL_BASE; tf.env.useBrowserCache = true;
       tf.env.backends.onnx.wasm.wasmPaths = BASE + 'vendor/';
       if (!self.crossOriginIsolated) tf.env.backends.onnx.wasm.numThreads = 1;
       S.tf = tf;
@@ -58,14 +59,15 @@
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = Math.min(G - 1, Math.floor(y / h * G)) * G + Math.min(G - 1, Math.floor(x / w * G)); grid[k] += a[y * w + x]; cnt[k]++; }
       const srt = Array.from(a).sort((p, q) => p - q), q = (f) => srt[Math.floor(f * (srt.length - 1))];
       dep = { grid: grid.map((v, i) => Math.round(v / cnt[i] * 1000) / 1000), p: [0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98].map((f) => Math.round(q(f) * 1000) / 1000) }; }
-    if (S.M2) {
-      res.est = FoodScanCore.estimate(embs, S.T, S.M2, dep, opt.plateCm || 26);
-      // Persönliches Gedächtnis: sehr ähnliches, früher bestätigtes Gericht → dessen bestätigte Werte bevorzugen
-      const mem = memMatch(embs[0]); if (mem) { res.memory = mem; }
+    if (S.M3 || S.M2) {
+      res.est = S.M3 ? FoodScanCore.estimate3(embs, S.T, S.M3, { plateCm: opt.plateCm || 26, portion: opt.portion || 1 }) : FoodScanCore.estimate(embs, S.T, S.M2, dep, opt.plateCm || 26);
       // unsichere Kleinst-Posten entfernen (kleine Fläche UND im Gesamtbild kaum sichtbar)
       if (res.items.length > 1) res.items = res.items.filter((it) => !((it.frac < 0.07 && it.conf < 0.05) || (it.frac < 0.15 && it.conf < 0.005)));
-      // Einzel-Lebensmittel so skalieren, dass ihre Kalorien zur Gesamtschätzung passen
-      const ps = personalStats(); if (ps && !mem && ps.n >= 5) { const f = Math.exp(Math.log(ps.factor) * ps.n / (ps.n + 10)); res.est.kcal = Math.round(res.est.kcal * f); res.est.personal = Math.round(f * 100) / 100; }
+      // Persönliches Gedächtnis: sehr ähnliches, früher bestätigtes Gericht → dessen bestätigte Werte
+      const mem = memMatch(embs[0]); if (mem) res.memory = mem;
+      // Persönliche Korrektur NUR für dasselbe Hauptlebensmittel (keine Übertragung auf andere Gerichte)
+      const main = res.items[0] && res.items[0].k; const pf = main ? personalFactor(main) : null;
+      if (pf && !mem) { res.est.kcal = Math.round(res.est.kcal * pf.f); res.est.lo = Math.round(res.est.lo * pf.f); res.est.hi = Math.round(res.est.hi * pf.f); res.est.personal = pf; }
       const target = mem ? mem.kcal : res.est.kcal, cur = res.items.reduce((s, it) => s + (it.kcal || 0), 0);
       if (cur > 0 && target > 0) { const f = target / cur; res.items.forEach((it) => { it.grams = Math.max(3, Math.round(it.grams * f)); it.kcal = it.db && it.db.kcal != null ? Math.round(it.db.kcal * it.grams / 100) : null; }); }
       res.embWhole = embs[0];
@@ -81,8 +83,11 @@
     for (const m of all) { let s = 0; for (let j = 0; j < q.length; j++) s += q[j] * m.e[j]; s *= (0.5 / 127) ** 2; if (s > bs) { bs = s; best = m; } }
     return bs >= 0.93 ? { kcal: best.k, items: best.items, sim: Math.round(bs * 100) / 100, date: best.d } : null; }
   function remember(emb, items, predKcal) { const k = items.reduce((s, it) => s + (it.kcal || 0), 0); if (!k) return;
-    const all = memAll(); all.push({ e: n8(emb), k: Math.round(k), pk: Math.round(predKcal || 0), items: items.map((it) => [it.k, it.grams]), d: new Date().toISOString().slice(0, 10) });
+    const all = memAll(); all.push({ e: n8(emb), k: Math.round(k), pk: Math.round(predKcal || 0), m: items[0] && items[0].k, items: items.map((it) => [it.k, it.grams]), d: new Date().toISOString().slice(0, 10) });
     try { localStorage.setItem(MEMK, JSON.stringify(all.slice(-60))); } catch (e) {} }
+  // Robust: nur gleiches Hauptlebensmittel, mind. 3 Bestätigungen, Ausreißer (×0,5 … ×2) verworfen, Median, gedämpft, begrenzt
+  function personalFactor(key) { const r = memAll().filter((m) => m.m === key && m.pk > 0).map((m) => m.k / m.pk).filter((x) => x >= 0.5 && x <= 2).sort((a, b) => a - b);
+    if (r.length < 3) return null; const med = r[Math.floor(r.length / 2)]; const f = Math.exp(Math.log(med) * r.length / (r.length + 5)); return { f: Math.round(Math.min(1.35, Math.max(0.75, f)) * 100) / 100, n: r.length }; }
   function personalStats() { const a = memAll().filter((m) => m.pk > 0); if (a.length < 3) return null; const r = a.map((m) => Math.log(m.k / m.pk)); const mean = r.reduce((x, y) => x + y, 0) / r.length;
     return { n: a.length, factor: Math.round(Math.exp(mean) * 100) / 100 }; }
   window.FoodScan = { load, scan, isCached, modelSize, state: S, base: BASE, remember, personalStats, memCount: () => memAll().length };
