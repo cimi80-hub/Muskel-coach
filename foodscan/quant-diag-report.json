@@ -1,0 +1,375 @@
+{
+ "date": "2026-11-28T17:09:38.712Z",
+ "preprocessor": {
+  "image_mean": [
+   0.48145466,
+   0.4578275,
+   0.40821073
+  ],
+  "image_std": [
+   0.26862954,
+   0.26130258,
+   0.27577711
+  ],
+  "size": {
+   "shortest_edge": 224
+  },
+  "crop_size": {
+   "height": 224,
+   "width": 224
+  },
+  "do_center_crop": true,
+  "resample": 3,
+  "do_convert_rgb": true
+ },
+ "n": 23,
+ "summary": {
+  "q8:png": {
+   "n": 23,
+   "medRatioToTruth": 1.148,
+   "medAPE": 34.2,
+   "medRatioToFp32": 1.092,
+   "meanCosToFp32": 0.9261
+  },
+  "q8:jpeg92": {
+   "n": 23,
+   "medRatioToTruth": 1.033,
+   "medAPE": 35.9,
+   "medRatioToFp32": 1.016,
+   "meanCosToFp32": 0.9208
+  },
+  "q8:jpeg75": {
+   "n": 23,
+   "medRatioToTruth": 1.047,
+   "medAPE": 35.3,
+   "medRatioToFp32": 1.019,
+   "meanCosToFp32": 0.9025
+  },
+  "q8:up1280jpeg85": {
+   "n": 23,
+   "medRatioToTruth": 1.058,
+   "medAPE": 31.6,
+   "medRatioToFp32": 1.093,
+   "meanCosToFp32": 0.915
+  },
+  "q8:rgba": {
+   "n": 23,
+   "medRatioToTruth": 1.148,
+   "medAPE": 34.2,
+   "medRatioToFp32": 1.092,
+   "meanCosToFp32": 0.9261
+  },
+  "fp16:png": {
+   "n": 23,
+   "medRatioToTruth": 0.992,
+   "medAPE": 28.8,
+   "medRatioToFp32": 1,
+   "meanCosToFp32": 1
+  },
+  "fp32:png": {
+   "n": 23,
+   "medRatioToTruth": 0.989,
+   "medAPE": 28,
+   "medRatioToFp32": 1,
+   "meanCosToFp32": 1
+  },
+  "cache": {
+   "n": 23,
+   "medRatioToTruth": 1.148,
+   "medAPE": 34.2,
+   "medRatioToFp32": 1.092,
+   "meanCosToFp32": null
+  }
+ },
+ "browser": {
+  "summary": {
+   "n": 23,
+   "device": "webgpu",
+   "medCosEmb0_browser_vs_nodeQ8": 0.32592,
+   "minCos": 0.25771,
+   "medRatio_browser_to_nodeQ8": 0.33,
+   "medRatio_browser_to_truth": 0.328,
+   "medAPE_browser": 69.0,
+   "medMs": 21917,
+   "errors": []
+  },
+  "rows": [
+   {
+    "id": "dish_1565974409",
+    "truth": 688.649963,
+    "browser": 88,
+    "nodeQ8": 434,
+    "nodeFp32": 448,
+    "cosEmb0": 0.3649,
+    "confBrowser": 9,
+    "confNode": 50,
+    "device": "webgpu",
+    "ms": 25246
+   },
+   {
+    "id": "dish_1561662926",
+    "truth": 288.335541,
+    "browser": 92,
+    "nodeQ8": 370,
+    "nodeFp32": 288,
+    "cosEmb0": 0.30342,
+    "confBrowser": 9,
+    "confNode": 50,
+    "device": "webgpu",
+    "ms": 21670
+   },
+   {
+    "id": "dish_1562788568",
+    "truth": 289.203369,
+    "browser": 96,
+    "nodeQ8": 471,
+    "nodeFp32": 286,
+    "cosEmb0": 0.32693,
+    "confBrowser": 9,
+    "confNode": 42,
+    "device": "webgpu",
+    "ms": 22462
+   },
+   {
+    "id": "dish_1558718680",
+    "truth": 132.962997,
+    "browser": 93,
+    "nodeQ8": 282,
+    "nodeFp32": 215,
+    "cosEmb0": 0.32152,
+    "confBrowser": 9,
+    "confNode": 47,
+    "device": "webgpu",
+    "ms": 22064
+   },
+   {
+    "id": "dish_1565638550",
+    "truth": 277.656799,
+    "browser": 89,
+    "nodeQ8": 384,
+    "nodeFp32": 294,
+    "cosEmb0": 0.2771,
+    "confBrowser": 9,
+    "confNode": 45,
+    "device": "webgpu",
+    "ms": 21870
+   },
+   {
+    "id": "dish_1564687013",
+    "truth": 330.840851,
+    "browser": 99,
+    "nodeQ8": 480,
+    "nodeFp32": 371,
+    "cosEmb0": 0.36987,
+    "confBrowser": 9,
+    "confNode": 43,
+    "device": "webgpu",
+    "ms": 21812
+   },
+   {
+    "id": "dish_1561654346",
+    "truth": 79.195488,
+    "browser": 94,
+    "nodeQ8": 130,
+    "nodeFp32": 106,
+    "cosEmb0": 0.30468,
+    "confBrowser": 9,
+    "confNode": 34,
+    "device": "webgpu",
+    "ms": 21854
+   },
+   {
+    "id": "dish_1567107839",
+    "truth": 174.284485,
+    "browser": 90,
+    "nodeQ8": 200,
+    "nodeFp32": 200,
+    "cosEmb0": 0.30248,
+    "confBrowser": 9,
+    "confNode": 25,
+    "device": "webgpu",
+    "ms": 21756
+   },
+   {
+    "id": "dish_1559850314",
+    "truth": 296.617004,
+    "browser": 92,
+    "nodeQ8": 219,
+    "nodeFp32": 189,
+    "cosEmb0": 0.32592,
+    "confBrowser": 9,
+    "confNode": 39,
+    "device": "webgpu",
+    "ms": 22042
+   },
+   {
+    "id": "dish_1557862345",
+    "truth": 103.949997,
+    "browser": 96,
+    "nodeQ8": 88,
+    "nodeFp32": 95,
+    "cosEmb0": 0.36042,
+    "confBrowser": 9,
+    "confNode": 22,
+    "device": "webgpu",
+    "ms": 21629
+   },
+   {
+    "id": "dish_1562085672",
+    "truth": 122.084,
+    "browser": 92,
+    "nodeQ8": 274,
+    "nodeFp32": 251,
+    "cosEmb0": 0.36852,
+    "confBrowser": 9,
+    "confNode": 43,
+    "device": "webgpu",
+    "ms": 21526
+   },
+   {
+    "id": "dish_1558372948",
+    "truth": 687.939026,
+    "browser": 89,
+    "nodeQ8": 472,
+    "nodeFp32": 456,
+    "cosEmb0": 0.32169,
+    "confBrowser": 9,
+    "confNode": 55,
+    "device": "webgpu",
+    "ms": 22222
+   },
+   {
+    "id": "dish_1561663606",
+    "truth": 474.503387,
+    "browser": 99,
+    "nodeQ8": 363,
+    "nodeFp32": 385,
+    "cosEmb0": 0.29749,
+    "confBrowser": 9,
+    "confNode": 45,
+    "device": "webgpu",
+    "ms": 21657
+   },
+   {
+    "id": "dish_1560368570",
+    "truth": 555.932739,
+    "browser": 92,
+    "nodeQ8": 469,
+    "nodeFp32": 400,
+    "cosEmb0": 0.25771,
+    "confBrowser": 9,
+    "confNode": 44,
+    "device": "webgpu",
+    "ms": 21813
+   },
+   {
+    "id": "dish_1559844366",
+    "truth": 529.220032,
+    "browser": 90,
+    "nodeQ8": 500,
+    "nodeFp32": 377,
+    "cosEmb0": 0.36145,
+    "confBrowser": 9,
+    "confNode": 55,
+    "device": "webgpu",
+    "ms": 22025
+   },
+   {
+    "id": "dish_1557862738",
+    "truth": 319.779999,
+    "browser": 96,
+    "nodeQ8": 162,
+    "nodeFp32": 141,
+    "cosEmb0": 0.32511,
+    "confBrowser": 9,
+    "confNode": 25,
+    "device": "webgpu",
+    "ms": 21739
+   },
+   {
+    "id": "dish_1559233570",
+    "truth": 16.83,
+    "browser": 93,
+    "nodeQ8": 44,
+    "nodeFp32": 53,
+    "cosEmb0": 0.33754,
+    "confBrowser": 9,
+    "confNode": 24,
+    "device": "webgpu",
+    "ms": 21917
+   },
+   {
+    "id": "dish_1561741063",
+    "truth": 132.300003,
+    "browser": 96,
+    "nodeQ8": 98,
+    "nodeFp32": 106,
+    "cosEmb0": 0.34451,
+    "confBrowser": 9,
+    "confNode": 33,
+    "device": "webgpu",
+    "ms": 21985
+   },
+   {
+    "id": "dish_1565034605",
+    "truth": 52.491199,
+    "browser": 108,
+    "nodeQ8": 80,
+    "nodeFp32": 70,
+    "cosEmb0": 0.33133,
+    "confBrowser": 15,
+    "confNode": 21,
+    "device": "webgpu",
+    "ms": 21941
+   },
+   {
+    "id": "dish_1562099053",
+    "truth": 98.382996,
+    "browser": 92,
+    "nodeQ8": 132,
+    "nodeFp32": 121,
+    "cosEmb0": 0.38529,
+    "confBrowser": 9,
+    "confNode": 23,
+    "device": "webgpu",
+    "ms": 22153
+   },
+   {
+    "id": "dish_1564773976",
+    "truth": 516.089478,
+    "browser": 94,
+    "nodeQ8": 452,
+    "nodeFp32": 414,
+    "cosEmb0": 0.26895,
+    "confBrowser": 9,
+    "confNode": 52,
+    "device": "webgpu",
+    "ms": 21950
+   },
+   {
+    "id": "dish_1558639787",
+    "truth": 24.75,
+    "browser": 89,
+    "nodeQ8": 43,
+    "nodeFp32": 52,
+    "cosEmb0": 0.29019,
+    "confBrowser": 9,
+    "confNode": 23,
+    "device": "webgpu",
+    "ms": 21588
+   },
+   {
+    "id": "dish_1559850283",
+    "truth": 271.707001,
+    "browser": 89,
+    "nodeQ8": 271,
+    "nodeFp32": 257,
+    "cosEmb0": 0.34085,
+    "confBrowser": 9,
+    "confNode": 47,
+    "device": "webgpu",
+    "ms": 22046
+   }
+  ]
+ }
+}
