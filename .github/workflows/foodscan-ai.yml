@@ -3,7 +3,7 @@ name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
 on:
   push:
     branches: [foodscan]
-    paths: ['worker/foodscan-ai-worker.js', '.github/workflows/foodscan-ai.yml']
+    paths: ['worker/foodscan-ai-worker.js', 'worker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
 permissions:
   contents: read
 concurrency: foodscan-ai
@@ -27,6 +27,7 @@ jobs:
       - name: Tarif prüfen (Workers Free → Überschreitung schlägt fehl statt zu kosten)
         run: |
           r=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/subscriptions" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/account-settings" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{success, result}' || true
           echo "$r" | jq -c '{success, errors: [.errors[]?.message], plans: [.result[]? | {plan: .rate_plan.id, name: .rate_plan.public_name, product: .product.name, state}]}' || true
           { echo "### 💶 Tarif"; echo '```'; echo "$r" | jq -c '[.result[]? | {plan: .rate_plan.id, product: .product.name}]' 2>/dev/null || echo "nicht lesbar (Token ohne Abrechnungs-Leserecht)"; echo '```'; } >> $GITHUB_STEP_SUMMARY
       - name: Datenbank (nur Testversion)
@@ -51,7 +52,7 @@ jobs:
           p "Falscher Master-Code: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/master/login -d '{"key":"falsch"}')"
           TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
-          convert foodscan/bench-sample.jpg -resize 512x512 -quality 82 /tmp/s.jpg; B=$(base64 -w0 /tmp/s.jpg); identify /tmp/s.jpg
+          B=$(base64 -w0 worker/ai-sample.jpg)
           # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
           curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10}}' | jq -c .ok
           CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
