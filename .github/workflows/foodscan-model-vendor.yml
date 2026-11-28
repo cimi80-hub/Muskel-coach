@@ -1,0 +1,24 @@
+name: FoodScan Modell uint8 bereitstellen
+# CLIP ViT-B/32 Bildmodell (MIT) in 8-Bit-uint8-Quantisierung (85 MB) – genauer als die bisherige "quantized"-Datei bei gleicher Größe
+on:
+  push:
+    branches: [foodscan]
+    paths: ['.github/workflows/foodscan-model-vendor.yml']
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Laden + prüfen
+        run: |
+          U=https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_uint8.onnx
+          curl -sL -o foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_uint8.onnx "$U"
+          ls -la foodscan/models/Xenova/clip-vit-base-patch32/onnx/; sha256sum foodscan/models/Xenova/clip-vit-base-patch32/onnx/*.onnx
+          s=$(stat -c %s foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_uint8.onnx); [ "$s" -gt 50000000 ] && [ "$s" -lt 100000000 ]
+      - name: Speichern
+        run: |
+          git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_uint8.onnx; git commit -m "FoodScan: Bildmodell uint8 (85 MB)" || true
+          git pull --rebase -X theirs || true; git push
