@@ -117,7 +117,7 @@ Antworte NUR mit JSON, ohne Text davor oder danach:
 Regeln: grams = geschätztes Gewicht der sichtbaren Portion (bei Getränken ml). Werte realistisch, Atwater-konsistent (kcal ≈ 4·Eiweiß + 4·KH + 9·Fett).
 Höchstens 6 Bestandteile. Wenn kein Essen erkennbar ist: {"items":[],"confidence":0}.`;
 function parseAI(r) {
-  let txt = typeof r === 'string' ? r : (r && (r.response ?? r.result?.response ?? r.choices?.[0]?.message?.content)) || '';
+  let txt = typeof r === 'string' ? r : (r && [r.response, r.result?.response, r.choices?.[0]?.message?.content, r.choices?.[0]?.text].find((x) => x && (typeof x === 'object' || String(x).trim()))) || '';
   if (typeof txt === 'object') return txt; const m = String(txt).match(/\{[\s\S]*\}/); if (!m) return null;
   try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch (e2) { return null; } }
 }
@@ -137,7 +137,7 @@ async function callAI(env, model, cfg, img, hints) {
   const messages = [{ role: 'system', content: SYS }, { role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }];
   const t0 = Date.now(); const r = await env.AI.run(model, { messages, max_tokens: cfg.maxOut, temperature: 0.1 });
   const u = r && (r.usage || r.result?.usage); const m = MODELS[model];
-  const neur = u && u.prompt_tokens != null ? (u.prompt_tokens * m.in + (u.completion_tokens || 0) * m.out) / 1e6 : null;
+  const neur = u && u.neurons != null ? +u.neurons : u && u.prompt_tokens != null ? (u.prompt_tokens * m.in + (u.completion_tokens || 0) * m.out) / 1e6 : null; // Cloudflare liefert den echten Verbrauch mit
   return { raw: r, parsed: parseAI(r), neur, usage: u || null, ms: Date.now() - t0 };
 }
 
@@ -179,7 +179,7 @@ async function scan(req, env, db, cfg, body) {
   const used = out.neur != null ? out.neur : amt; // ohne Verbrauchsangabe: volle Reservierung verbuchen (konservativ)
   const pl = plausible(out.parsed);
   const q = [db.prepare("INSERT INTO ctr (d, k, v) VALUES ('all', ?1, ?2) ON CONFLICT(d, k) DO UPDATE SET v = MAX(v, excluded.v)").bind('ptmax:' + model, out.usage && out.usage.prompt_tokens || 0), settle(db, d, res.pool, used - amt), inc(db, d, 'on'), inc(db, d, 'neur', used), inc(db, d, 'why:' + reason), inc(db, d, isM ? 'on:m' : 'on:u')];
-  if (!pl.ok) { q.push(inc(db, d, 'unplausibel')); await db.batch(q); return off('unplausibel', isM ? { debug: { why: pl.why, raw: String(out.raw && out.raw.response || '').slice(0, 400) } } : {}); }
+  if (!pl.ok) { q.push(inc(db, d, 'unplausibel')); await db.batch(q); return off('unplausibel', isM ? { debug: { why: pl.why, raw: JSON.stringify(out.raw).slice(0, 900) } } : {}); }
   const payload = { model, items: pl.items, total: pl.total, aiConf: pl.conf, atwaterDev: pl.atwaterDev, ms: out.ms };
   q.push(db.prepare('INSERT OR REPLACE INTO cache (h, ts, res) VALUES (?, ?, ?)').bind(h, Date.now(), JSON.stringify(payload)));
   q.push(db.prepare('INSERT INTO cmp (ts, model, conf, local, online, truth, used) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(Date.now(), model, conf, Math.round(+body.localKcal || 0), pl.total.kcal, body.truth ? Math.round(+body.truth) : null, 'offen'));
