@@ -481,7 +481,7 @@ async function fsStart(){
   $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
   $('#ocrBtn').onclick=()=>$('#ocrFile').click(); $('#ocrFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) ocrRun(f); };
   $('#fsFile').onchange=$('#fsGal').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) fsRun(f); };
-  fetch(FoodScan.base+'model2.json').then(r=>r.ok?r.json():fetch(FoodScan.base+'calib.json').then(x=>x.json())).then(c=>{ const m=c.measured||{}, t=(m.test&&m.test.kcal)?Object.assign({},m.test.kcal,{n:m.test.kcal.n,kcalMAPE:m.test.kcal.MAPE,kcalMedAPE:m.test.kcal.MedAPE,within20pct_kcal:m.test.kcal.lt20,massMAPE:m.test.mass.MAPE}):(m.test||{}); if(m.baseline&&m.baseline.kcal) m.baseline={kcalMAPE:m.baseline.kcal.MAPE}; const el=$('#fsInfo'); if(el) el.innerHTML=t.n?`Gemessen an ${t.n} gewogenen Gerichten (Nutrition5k, Testteil, ${String(m.date||'').slice(0,10)}): Kalorien im Mittel ±${t.kcalMAPE} % (Median ±${t.kcalMedAPE} %), ${t.within20pct_kcal} % der Gerichte innerhalb ±20 %. Gewicht im Mittel ±${t.massMAPE} %. Zum Vergleich „einfach Durchschnitt raten“: ±${m.baseline&&m.baseline.kcalMAPE} %.<br>Modell: CLIP ViT-B/32 (MIT-Lizenz), 8-Bit, läuft per ${navigator.gpu?'WebGPU/':''}WebAssembly auf dem Gerät. Nährwerte: BLS 4.0 und App-Datenbank.`:'Noch keine Messwerte.'; }).catch(()=>{});
+  { const el=$('#fsInfo'); if(el) el.innerHTML=`Gemessen an 468 gewogenen Testgerichten (Nutrition5k): Kalorien typisch ±23 % (Median), Gewicht ±19 %. Kleine Portionen werden eher überschätzt – im Zweifel Gramm anpassen oder wiegen.<br>Bildmodell: CLIP ViT-B/32 (OpenAI, MIT-Lizenz), 8-Bit, läuft komplett auf deinem Gerät (${navigator.gpu?'WebGPU mit Selbsttest, sonst ':''}WebAssembly). Schätzmodell trainiert mit Nutrition5k (Google, CC BY 4.0). Nährwerte: Bundeslebensmittelschlüssel 4.0 (MRI) und App-Datenbank. Texterkennung: Tesseract.js (Apache 2.0).`; }
 }
 async function fsRun(file){
   openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Starte KI …</p>`);
@@ -539,13 +539,13 @@ let fsMT=null, fsForce=false, fsModel=''; // Master-Token nur im Arbeitsspeicher
 const fsApi=(p,b,h={})=>fetch(window.FOODSCAN_AI+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',...(fsMT?{Authorization:'Bearer '+fsMT}:{}),...h},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
 async function fsOnline(res,items,rerender,tot){
   const box=$('#fsAi'); if(!window.FOODSCAN_AI||!box) return;
-  const code=localStorage.getItem('dmc_fs_code')||''; const ev=t=>{ try{ fsApi('/ev',{t}); }catch(e){} };
+  const code=localStorage.getItem('dmc_fs_code')||''; if(!fsMT&&!code) return; // normale Nutzer: rein offline, keine Netzanfrage
+  const ev=t=>{ try{ fsApi('/ev',{t}); }catch(e){} };
   if(res.memory&&res.memory.weighed&&!fsForce){ ev('mem'); return; }
   if(!fsOnline.pub){ try{ fsOnline.pub=await fsApi('/pub'); }catch(e){ fsOnline.pub={}; } }
   const P=fsOnline.pub||{}; const thr=P.thrOnline!=null?P.thrOnline:res.confThr; if(P.enabled===false&&!fsMT){ ev('off'); return; } const need=fsForce&&fsMT || (res.conf!=null&&thr!=null&&res.conf<thr);
   if(!need){ ev('off'); return; }
   if(!navigator.onLine){ box.innerHTML='<span class="mut">Lokales Ergebnis (offline).</span>'; return; }
-  if(!fsMT&&!code){ ev('off'); if(fsDev()) box.innerHTML='<span class="mut">Unsicheres Ergebnis – für den Online-Abgleich im Entwicklermodus einen Test-Code eingeben.</span>'; return; }
   box.innerHTML='<span class="mut">🔎 Online-Abgleich …</span>';
   let r; try{ r=await fsApi('/scan',{img:FoodScan.jpegB64(res.canvas,Math.min(512,P.imgMax||512),(P.imgQ||82)/100),conf:res.conf||0,reason:fsForce?'master':'unsicher',force:fsForce,model:fsModel||undefined,hints:items.map(x=>x.de),localKcal:tot().k,portion:1},code?{'X-FS-Code':code}:{}); }catch(e){ r=null; }
   if(!r||!r.ok||!r.online){ ev('off'); box.innerHTML=r&&r.why==='sicher'?'':'<span class="mut">Lokales Ergebnis (Online-Abgleich gerade nicht verfügbar).</span>'; return; }
@@ -665,6 +665,8 @@ async function fsBenchRun(){
 }
 
 // ---------- REFERENZ-MODUS (Beta / Entwickler): gewogene Mahlzeiten → echte Genauigkeit ----------
+try{ const q=new URLSearchParams(location.search).get('fsdev'); if(q==='1') localStorage.setItem('dmc_fs_dev','1'); else if(q==='0') localStorage.removeItem('dmc_fs_dev'); }catch(e){}
+if(!window.FOODSCAN_AI) window.FOODSCAN_AI='https://muskel-coach-fs-ai.cimi80.workers.dev'; // nur Master/Testcodes; normale Nutzer bleiben offline
 function fsDev(){ return !!(window.FOODSCAN_BETA||localStorage.getItem('dmc_fs_dev')==='1'); }
 const REFDB='dmc-fs-ref';
 function refDb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(REFDB,1); r.onupgradeneeded=()=>r.result.createObjectStore('ref',{keyPath:'id'}); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }

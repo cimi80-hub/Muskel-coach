@@ -3,7 +3,7 @@ name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
 on:
   push:
     branches: [foodscan]
-    paths: ['worker/foodscan-ai-worker.js', 'worker/foodscan-ai-cfg.json', 'worker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
+    paths: ['aiworker/foodscan-ai-worker.js', 'aiworker/foodscan-ai-cfg.json', 'aiworker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
 permissions:
   contents: read
 concurrency: foodscan-ai
@@ -38,7 +38,7 @@ jobs:
           [ -n "$id" ] || { echo "::error::D1 fehlt"; exit 1; }; echo "DBID=$id" >> $GITHUB_ENV
       - name: Veröffentlichen
         run: |
-          printf 'name = "%s"\nmain = "worker/foodscan-ai-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[ai]\nbinding = "AI"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$NAME" "$DBNAME" "$DBID" > wrangler.toml
+          printf 'name = "%s"\nmain = "aiworker/foodscan-ai-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[ai]\nbinding = "AI"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$NAME" "$DBNAME" "$DBID" > wrangler.toml
           wrangler deploy 2>&1 | tail -6
           printf '%s' "$MC_ADMIN_KEY" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null
           if ! wrangler secret list --name "$NAME" | grep -q '"SALT"'; then openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME" >/dev/null; fi
@@ -59,22 +59,24 @@ jobs:
           p "Falscher Master-Code: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/master/login -d '{"key":"falsch"}')"
           TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
+          PC=$(curl -s -X POST $URL/admin/plancheck -H "$A" -d '{}'); PLAN=$(echo "$PC" | jq -r .plan); p "Tarif-Nachweis: $PLAN ($(echo "$PC" | jq -r .detail | head -c 120))"
+          if [ "$PLAN" = free ]; then p "Master-Online: $(curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"masterEnabled":1}}' | jq -c '{ok,error}')"; else p "Master-Online bleibt AUS (Kostenfreiheit nicht zweifelsfrei)"; fi
           p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
-          B=$(base64 -w0 worker/ai-sample.jpg)
+          B=$(base64 -w0 aiworker/ai-sample.jpg)
           # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
-          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10,"thrOnline":100}}' | jq -c .ok
+          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10,"thrOnline":100,"enabled":1}}' | jq -c .ok
           CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
           for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
           okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
           p "30 parallele Anfragen (echte D1): $okn angenommen, $lim Tageslimit (erwartet 10/20)"
           curl -s -X POST $URL/admin/reset-day -H "$A" -d "{\"code\":\"$CODE\"}" >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
           # Echte KI-Aufrufe (Master, erzwungen) – misst den tatsächlichen Verbrauch
-          for M in "@cf/google/gemma-4-26b-a4b-it" "@cf/mistralai/mistral-small-3.1-24b-instruct"; do
+          for M in $([ "$PLAN" = free ] && echo "@cf/google/gemma-4-26b-a4b-it"); do
             r=$(printf '{"img":"%s","conf":99,"force":true,"model":"%s","hints":["Nudeln"]}' "$B" "$M" | curl -s -X POST $URL/scan -H "$A" -H 'Content-Type: application/json' --data-binary @-)
             echo "$r" | jq -c '{online,why,model,total,items,neurons,reserved,usage,ms,debug}'
             p "$M → $(echo "$r" | jq -c '{online,why,kcal:.total.kcal,neurons,reserved,usage,ms}')"
           done
-          p "Einstellungen (worker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' worker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
+          p "Einstellungen (aiworker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' aiworker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
           d=$(curl -s -X POST $URL/admin/dash -H "$A" -d '{}'); echo "$d" | jq -c 'del(.models,.cfg)'
           p "Dashboard: $(echo "$d" | jq -c '{neuronsUsed,neuronsLeft,avgPerScan,reservePerScan,estOnlineLeft,costEUR,costLock}')"
           [ "$okn" = "10" ]
@@ -97,7 +99,7 @@ jobs:
         run: |
           export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
           mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
-          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval.mjs 2>&1 | tail -250
+          ln -sf /tmp/fs/node_modules node_modules && node aiworker/foodscan-ai-eval.mjs 2>&1 | tail -250
       - name: Bericht speichern
         if: always()
         run: |
@@ -121,9 +123,9 @@ jobs:
       - name: Runde 2 – Kalibrierung + Abschlusstest 2
         run: |
           export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
-          export LOCAL_DT=$(cat worker/eval-local-dtype.txt 2>/dev/null || echo q8)
+          export LOCAL_DT=$(cat aiworker/eval-local-dtype.txt 2>/dev/null || echo q8)
           mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
-          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval2.mjs 2>&1 | tail -200
+          ln -sf /tmp/fs/node_modules node_modules && node aiworker/foodscan-ai-eval2.mjs 2>&1 | tail -200
       - name: Bericht speichern
         if: always()
         run: |

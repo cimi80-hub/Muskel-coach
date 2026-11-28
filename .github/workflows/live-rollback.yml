@@ -1,0 +1,28 @@
+name: Live zurücksetzen (Rollback)
+# Sofortiger Rollback der Live-App (GitHub Pages) auf die gesicherte Version.
+# Auslösen: GitHub → Actions → "Live zurücksetzen (Rollback)" → Run workflow. Daten auf den Geräten und in der Datenbank bleiben unberührt.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Gesicherter Stand (Branch oder Commit)'
+        default: 'backup/live-20261128'
+        required: true
+permissions:
+  contents: write
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - name: Stand wiederherstellen (neuer Commit, keine Historie gelöscht)
+        run: |
+          git config user.name "release-bot"; git config user.email "actions@github.com"
+          R="${{ github.event.inputs.ref }}"; git fetch -q origin "$R" 2>/dev/null || true
+          S=$(git rev-parse "origin/$R" 2>/dev/null || git rev-parse "$R")
+          git rm -r -q --cached . && git clean -fdq -e .git && git checkout "$S" -- . 
+          # Workflows unverändert lassen (GitHub erlaubt dem Bot keine Workflow-Änderungen; Rollback bleibt wiederholbar)
+          git checkout HEAD -- .github/workflows
+          git add -A && git commit -q -m "Rollback der Live-App auf $R ($S)" && git push origin HEAD:main
+          echo "### ↩️ Live auf $R zurückgesetzt ($S)" >> $GITHUB_STEP_SUMMARY

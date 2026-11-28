@@ -12,7 +12,7 @@ const DEF = { // alle Werte im Dashboard änderbar (Tabelle cfg)
   enabled: 1, userDaily: 10, freeTotal: 10000, poolUser: 8000, poolMaster: 1500, buffer: 500,
   thrOnline: 55,        // App fragt online, wenn Sicherheit < thrOnline
   model: '@cf/google/gemma-4-26b-a4b-it', maxOut: 450, dynamic: 1, cacheDays: 14, maxFail: 8,
-  useLocalHints: 0, allowDry: 0, promptV: 1, imgMax: 512, imgQ: 82, allowMistral: 0, syncMin: 5, failGlobal: 2000
+  useLocalHints: 0, allowDry: 0, promptV: 1, imgMax: 512, imgQ: 82, allowMistral: 0, syncMin: 5, failGlobal: 2000, masterEnabled: 0
 };
 // Neuronen je 1 Mio. Tokens (Cloudflare-Preisliste) und Lizenzhinweis. imgTok = konservative Obergrenze je Bild.
 const MODELS = {
@@ -22,7 +22,7 @@ const MODELS = {
   '@cf/meta/llama-4-scout-17b-16e-instruct': { in: 24545, out: 77273, imgTok: 6404, lic: 'Llama 4: multimodale Nutzung für EU-Ansässige ausgeschlossen', ok: 0 }
 };
 const PROMPT_TOK = 900; // System- + Nutzertext, großzügig
-const ORIGINS = ['https://muskel-coach-beta.cimi80.workers.dev', 'http://localhost:8769', 'http://127.0.0.1:8769'];
+const ORIGINS = ['https://cimi80-hub.github.io', 'https://muskel-coach-beta.cimi80.workers.dev', 'http://localhost:8769', 'http://127.0.0.1:8769'];
 
 const enc = new TextEncoder();
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10); // Cloudflare setzt um 00:00 UTC zurück
@@ -171,6 +171,7 @@ async function scan(req, env, db, cfg, body) {
   if (!uid) { const g = await db.prepare("INSERT INTO ctr (d, k, v) VALUES (?, 'failcode', 1) ON CONFLICT(d, k) DO UPDATE SET v = v + 1 RETURNING v").bind(d).first(); if (g.v > cfg.failGlobal) return J(req, { ok: false, error: 'gesperrt' }, 429); // verteiltes Durchprobieren
     if (!(await failGate(req, env, db, cfg, true))) return J(req, { ok: false, error: 'gesperrt' }, 429); await inc(db, d, 'blk:code').run(); return off('code'); }
   if (!cfg.enabled && !isM) { await inc(db, d, 'blk:aus').run(); return off('aus'); }
+  if (isM && !cfg.masterEnabled) { await inc(db, d, 'blk:master-aus').run(); return off('aus'); } // Kostenfreiheit nicht bestätigt → auch Master offline
   const img = String(body.img || ''); if (img.length < 1000 || img.length > 600000 || !/^[A-Za-z0-9+/=]+$/.test(img)) return J(req, { ok: false, error: 'bild' }, 400);
   const js = jpegSize(img); if (!js || js.w > MAX_SIDE || js.h > MAX_SIDE || js.w < 64 || js.h < 64) return J(req, { ok: false, error: 'bildgroesse' }, 400);
   const conf = Math.max(0, Math.min(100, Math.round(+body.conf || 0))), force = isM && !!body.force;
@@ -233,6 +234,7 @@ async function dash(req, env, db, cfg) {
     reasons: Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith('why:')).map(([k, v]) => [k.slice(4), v])),
     errors: c.err || 0, implausible: c.unplausibel || 0, requests: c.ask || 0,
     accuracy: cmp.length ? { n: cmp.length, localMedAPE: med(cmp.map((x) => ape(x.local, x.truth))), onlineMedAPE: med(cmp.map((x) => ape(x.online, x.truth))) } : null,
+    plan: await db.prepare("SELECT v FROM meta WHERE k = 'plan'").first().then((r) => r ? JSON.parse(r.v) : null),
     externalNeurons: +(p.x || 0).toFixed(1), accountSync: acct ? JSON.parse(acct.v) : { status: 'kein Analyse-Token – Konto-Verbrauch nur über diesen Server erfasst' },
     costEUR: 0, costLock: p.locked ? 'Tag gesperrt (Cloudflare-Meldung)' : used >= cfg.freeTotal - cfg.buffer - cost ? 'Grenze erreicht' : 'aktiv – max. ' + (cfg.freeTotal - cfg.buffer) + ' von ' + cfg.freeTotal + ' Neuronen', dynamic: dyn });
 }
@@ -242,6 +244,7 @@ async function setCfg(req, db, cfg, body) {
   if (!MODELS[n.model] || !MODELS[n.model].ok) return J(req, { ok: false, error: 'model' }, 400);
   if (/mistral/.test(n.model) && !n.allowMistral) return J(req, { ok: false, error: 'Mistral nur nach nachgewiesenem Nutzen (allowMistral=1)' }, 400);
   if (n.imgMax > MAX_SIDE || n.imgMax < 128 || n.imgQ < 30 || n.imgQ > 95 || ![1, 2].includes(n.promptV)) return J(req, { ok: false, error: 'bild/prompt' }, 400);
+  if (n.masterEnabled && !cfg.masterEnabled) { const pl = await db.prepare("SELECT v FROM meta WHERE k = 'plan'").first(); if (!pl || JSON.parse(pl.v).plan !== 'free') return J(req, { ok: false, error: 'Master-Online erst nach bestätigtem Free-Tarif' }, 400); }
   if (n.freeTotal > 10000) return J(req, { ok: false, error: 'freeTotal darf das kostenlose Kontingent (10000) nicht übersteigen' }, 400);
   if (n.poolUser + n.poolMaster + n.buffer > n.freeTotal) return J(req, { ok: false, error: 'Nutzer + Master + Puffer > Gesamt' }, 400);
   if (n.userDaily > 1000 || n.thrOnline > 100 || n.maxOut > 1500) return J(req, { ok: false, error: 'wert' }, 400);
@@ -284,6 +287,13 @@ export default {
         await db.prepare('INSERT INTO pool (d) VALUES (?) ON CONFLICT(d) DO NOTHING').bind(d).run(); const own = await db.prepare('SELECT u, m FROM pool WHERE d = ?').bind(d).first(); const ext = Math.max(0, total - own.u - own.m);
         await db.batch([db.prepare('UPDATE pool SET x = MAX(x, ?) WHERE d = ?').bind(ext, d), db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('acct', ?)").bind(JSON.stringify({ day: d, ts: Date.now(), account: +total.toFixed(1), external: +ext.toFixed(1), status: 'ok (GitHub-Abgleich)' }))]);
         return J(req, { ok: true, external: ext }); }
+      if (path === '/admin/plancheck') { // Tarif-Nachweis: Modelle, die Workers Paid verlangen, antworten im Free-Tarif mit 5035 → Überschreitung kann nichts kosten
+        let plan = 'unbekannt', detail = '';
+        try { await env.AI.run('@cf/moonshotai/kimi-k2.6', { messages: [{ role: 'user', content: 'ok' }], max_tokens: 1 }); plan = 'paid'; }
+        catch (e) { detail = String(e && e.message || e).slice(0, 160); plan = /5035|Paid plan|requires a Workers Paid/i.test(detail) ? 'free' : 'unbekannt'; }
+        await db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('plan', ?)").bind(JSON.stringify({ plan, detail, ts: Date.now() })).run();
+        if (plan !== 'free') await db.prepare("INSERT INTO cfg (k, v) VALUES ('masterEnabled', '0') ON CONFLICT(k) DO UPDATE SET v = '0'").run();
+        return J(req, { ok: true, plan, detail }); }
       if (path === '/admin/truth') { await db.prepare('UPDATE cmp SET truth = ? WHERE id = (SELECT MAX(id) FROM cmp)').bind(Math.round(+body.kcal)).run(); return J(req, { ok: true }); }
       if (path === '/admin/reset-day') {
         if (body.code) { const h = (await hmac(env.SALT, 'c|' + String(body.code).replace(/\D/g, ''))).slice(0, 24); await db.batch([db.prepare('DELETE FROM uq WHERE d = ? AND uid = ?').bind(day(), h), db.prepare('UPDATE codes SET active = 0 WHERE h = ?').bind(await hmac(env.SALT, 'c|' + String(body.code).replace(/\D/g, '')))]); return J(req, { ok: true, one: true }); } // nur Testcode (danach deaktiviert)

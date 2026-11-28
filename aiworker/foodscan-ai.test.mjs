@@ -1,8 +1,8 @@
-// Lauf: node worker/foodscan-ai.test.mjs
-// Last-, Gleichzeitigkeits- und Umgehungstests für worker/foodscan-ai-worker.js (lokal, D1 über node:sqlite, KI simuliert)
+// Lauf: node aiworker/foodscan-ai.test.mjs
+// Last-, Gleichzeitigkeits- und Umgehungstests für aiworker/foodscan-ai-worker.js (lokal, D1 über node:sqlite, KI simuliert)
 // Jede DB-Anweisung wird asynchron verzögert → Anfragen verschränken sich wie bei echter Gleichzeitigkeit.
 import { DatabaseSync } from 'node:sqlite'; import path from 'node:path';
-const W = (await import(path.resolve('worker/foodscan-ai-worker.js'))).default;
+const W = (await import(path.resolve('aiworker/foodscan-ai-worker.js'))).default;
 const tick = () => new Promise((r) => setImmediate(r));
 function makeD1() { const db = new DatabaseSync(':memory:'); let n = 0;
   const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async () => { await tick(); n++; const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
@@ -14,7 +14,7 @@ function D1() { const d = makeD1(); const p = d.prepare; d.prepare = (sql) => { 
   d.batch = async (a) => { await tick(); d.raw.exec('BEGIN'); try { const o = a.map((s) => ({ results: d.raw.prepare(s._sql).all(...s._args) })); d.raw.exec('COMMIT'); return o; } catch (e) { d.raw.exec('ROLLBACK'); throw e; } }; return d; }
 
 let aiCalls = 0, aiFail = null;
-const AI = { run: async (model, inp) => { aiCalls++; await tick(); if (aiFail) throw new Error(aiFail);
+const AI = { run: async (model, inp) => { if (/kimi/.test(model)) throw new Error('AiError: 5035: This model requires a Workers Paid plan'); aiCalls++; await tick(); if (aiFail) throw new Error(aiFail);
   return { response: JSON.stringify({ items: [{ name: 'Nudeln mit Tomatensoße', grams: 350, kcal: 480, protein: 16, carbs: 82, fat: 10 }], confidence: 70 }), usage: { prompt_tokens: 1400, completion_tokens: 90 } }; } };
 const IMG = Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x01,0x68,0x01,0xe0,0x03]), Buffer.alloc(3000, 7)]).toString('base64');
 const BIG = Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x0f,0xa0,0x0b,0xb8,0x03]), Buffer.alloc(3000, 7)]).toString('base64');
@@ -22,7 +22,7 @@ const mk = () => ({ DB: D1(), AI, SALT: 'testsalt', ADMIN_KEY: 'master-geheim-12
 const O = 'https://muskel-coach-beta.cimi80.workers.dev';
 const call = async (env, p, body, h = {}) => { const r = await W.fetch(new Request('https://x' + p, { method: body ? 'POST' : 'GET', headers: { Origin: O, 'Content-Type': 'application/json', 'CF-Connecting-IP': h.ip || '1.1.1.1', ...h }, body: body ? JSON.stringify(body) : undefined }), env); return { s: r.status, j: await r.json().catch(() => null) }; };
 const ok = (c, m) => { console.log((c ? '✅' : '❌') + ' ' + m); if (!c) process.exitCode = 1; };
-const login = async (env) => (await call(env, '/master/login', { key: 'master-geheim-123' })).j.token;
+const login = async (env, enable = true) => { const t = (await call(env, '/master/login', { key: 'master-geheim-123' })).j.token; if (enable) { const pc = await call(env, '/admin/plancheck', {}, { Authorization: 'Bearer ' + t }); await call(env, '/admin/cfg', { cfg: { masterEnabled: 1 } }, { Authorization: 'Bearer ' + t }); } return t; };
 const codes = async (env, tok, n) => { const out = []; while (out.length < n) out.push(...(await call(env, '/admin/codes', { n: Math.min(200, n - out.length) }, { Authorization: 'Bearer ' + tok })).j.codes); return out; };
 let uniq = 0; const scan = (env, code, extra = {}, h = {}) => call(env, '/scan', { img: IMG + 'A' + (uniq++).toString(36).replace(/[^A-Za-z0-9]/g,''), conf: 20, ...extra }, { 'X-FS-Code': code, ...h });
 
@@ -94,3 +94,10 @@ for (const N of [100, 1000, 5000, 10000]) {
   ok(dd.offlineToday === 1, 'Offline-Meldungen nur mit gültigem Code gezählt');
   ok((await call(env, '/admin/cfg', { cfg: { model: '@cf/mistralai/mistral-small-3.1-24b-instruct' } }, { Authorization: 'Bearer ' + tok })).s === 400, 'Mistral nur nach Freigabe (allowMistral)');
   ok((await call(env, '/admin/cfg', { cfg: { model: '@cf/meta/llama-4-scout-17b-16e-instruct' } }, { Authorization: 'Bearer ' + tok })).s === 400, 'Llama (EU-Lizenz) nicht wählbar'); }
+// ---- 7. Kostenfreiheit: Master-Online nur bei bestätigtem Free-Tarif ----
+{ const env = mk(); const t = await login(env, false);
+  ok((await call(env, '/scan', { img: IMG + 'Ax1', conf: 0, force: true }, { Authorization: 'Bearer ' + t })).j.why === 'aus', 'ohne Tarif-Nachweis: Master-Online aus');
+  ok((await call(env, '/admin/cfg', { cfg: { masterEnabled: 1 } }, { Authorization: 'Bearer ' + t })).s === 400, 'Master-Online lässt sich ohne Nachweis nicht einschalten');
+  const env2 = { ...mk(), AI: { run: async () => ({ response: '{}' }) } }; const t2 = (await call(env2, '/master/login', { key: 'master-geheim-123' })).j.token;
+  const pc = await call(env2, '/admin/plancheck', {}, { Authorization: 'Bearer ' + t2 }); ok(pc.j.plan === 'paid' && (await call(env2, '/admin/cfg', { cfg: { masterEnabled: 1 } }, { Authorization: 'Bearer ' + t2 })).s === 400, 'Paid-Tarif erkannt → Master-Online bleibt aus');
+  const t3 = await login(env); ok((await call(env, '/scan', { img: IMG + 'Ax2', conf: 0, force: true }, { Authorization: 'Bearer ' + t3 })).j.online === true, 'Free-Tarif bestätigt → Master-Online an'); }
