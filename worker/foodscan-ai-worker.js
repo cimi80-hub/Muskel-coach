@@ -12,7 +12,7 @@ const DEF = { // alle Werte im Dashboard änderbar (Tabelle cfg)
   enabled: 1, userDaily: 10, freeTotal: 10000, poolUser: 8000, poolMaster: 1500, buffer: 500,
   thrOnline: 55,        // App fragt online, wenn Sicherheit < thrOnline
   model: '@cf/google/gemma-4-26b-a4b-it', maxOut: 450, dynamic: 1, cacheDays: 14, maxFail: 8,
-  useLocalHints: 1, allowDry: 0
+  useLocalHints: 0, allowDry: 0
 };
 // Neuronen je 1 Mio. Tokens (Cloudflare-Preisliste) und Lizenzhinweis. imgTok = konservative Obergrenze je Bild.
 const MODELS = {
@@ -135,7 +135,9 @@ function plausible(o) { // nur geprüfte Ergebnisse werden zurückgegeben
 async function callAI(env, model, cfg, img, hints) {
   const text = 'Schätze Bestandteile, Gewicht und Nährwerte.' + (hints && hints.length ? ` Lokale Erkennung (kann falsch sein): ${hints.slice(0, 4).join(', ')}.` : '');
   const messages = [{ role: 'system', content: SYS }, { role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }];
-  const t0 = Date.now(); const r = await env.AI.run(model, { messages, max_tokens: cfg.maxOut, temperature: 0.1 });
+  const inp = { messages, max_tokens: cfg.maxOut, temperature: 0.1 };
+  if (/gemma-4/.test(model)) { inp.chat_template_kwargs = { enable_thinking: false }; inp.max_completion_tokens = cfg.maxOut; delete inp.max_tokens; } // ohne Denkphase (sonst leere Antwort)
+  const t0 = Date.now(); const r = await env.AI.run(model, inp);
   const u = r && (r.usage || r.result?.usage); const m = MODELS[model];
   const neur = u && u.neurons != null ? +u.neurons : u && u.prompt_tokens != null ? (u.prompt_tokens * m.in + (u.completion_tokens || 0) * m.out) / 1e6 : null; // Cloudflare liefert den echten Verbrauch mit
   return { raw: r, parsed: parseAI(r), neur, usage: u || null, ms: Date.now() - t0 };
