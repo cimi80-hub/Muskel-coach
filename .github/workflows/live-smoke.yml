@@ -1,0 +1,16 @@
+name: Live-Prüfung nach Release
+on:
+  push:
+    branches: [foodscan]
+    paths: ['release/smoke.py', '.github/workflows/live-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Live-App testen
+        run: |
+          pip install playwright >/dev/null 2>&1 && python -m playwright install --with-deps chromium >/dev/null 2>&1
+          for i in 1 2 3; do python3 release/smoke.py && break; sleep 60; done
