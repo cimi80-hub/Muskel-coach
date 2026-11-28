@@ -3,14 +3,14 @@
  "validation": {
   "A": [
    67.8,
-   83.3
+   83.5
   ],
   "B": [
-   70,
-   84.3
+   69.4,
+   84.7
   ]
  },
- "overallTop1": 68.2,
+ "overallTop1": 68.4,
  "overallTop3": 85.9,
  "n": 510,
  "perClass": {
@@ -18,7 +18,7 @@
    "top1": 80,
    "top3": 100,
    "n": 10,
-   "oft": "pizza:8 lahmacun:1"
+   "oft": "pizza:8 pide:1"
   },
   "hamburger": {
    "top1": 80,
@@ -76,7 +76,7 @@
   },
   "spaghetti_bolognese": {
    "top1": 80,
-   "top3": 100,
+   "top3": 90,
    "n": 10,
    "oft": "spaghetti_tomato:8 cream_sauce:2"
   },
@@ -90,7 +90,7 @@
    "top1": 100,
    "top3": 100,
    "n": 10,
-   "oft": "chicken_wings:9 fried_chicken:1"
+   "oft": "chicken_wings:10"
   },
   "steak": {
    "top1": 30,
@@ -117,10 +117,10 @@
    "oft": "ice_cream:9 cake:1"
   },
   "chicken_curry": {
-   "top1": 90,
+   "top1": 80,
    "top3": 100,
    "n": 10,
-   "oft": "curry:9 rice:1"
+   "oft": "curry:8 rice:1"
   },
   "ramen": {
    "top1": 100,
@@ -141,10 +141,10 @@
    "oft": "noodles_asian:8 spaetzle:1"
   },
   "greek_salad": {
-   "top1": 60,
+   "top1": 80,
    "top3": 100,
    "n": 10,
-   "oft": "mixed_salad:5 salad:1"
+   "oft": "mixed_salad:7 salad:1"
   },
   "caesar_salad": {
    "top1": 90,
@@ -226,7 +226,7 @@
   },
   "french_toast": {
    "top1": 60,
-   "top3": 80,
+   "top3": 90,
    "n": 10,
    "oft": "toast:5 ham:2"
   },
@@ -256,7 +256,7 @@
   },
   "caprese_salad": {
    "top1": 60,
-   "top3": 70,
+   "top3": 60,
    "n": 10,
    "oft": "mozzarella:5 tomato:1"
   },
@@ -274,7 +274,7 @@
   },
   "apple_pie": {
    "top1": 50,
-   "top3": 80,
+   "top3": 90,
    "n": 10,
    "oft": "strudel:4 cake:1"
   },
@@ -294,7 +294,7 @@
    "top1": 80,
    "top3": 90,
    "n": 10,
-   "oft": "fries:8 manti:1"
+   "oft": "fries:8 carrots:1"
   },
   "tacos": {
    "top1": 20,
@@ -306,13 +306,13 @@
    "top1": 20,
    "top3": 30,
    "n": 10,
-   "oft": "noodle_soup:3 noodles_asian:2"
+   "oft": "noodle_soup:2 mixed_salad:2"
   },
   "beef_tartare": {
    "top1": 40,
    "top3": 50,
    "n": 10,
-   "oft": "ground_beef:4 leberkaese:1"
+   "oft": "ground_beef:4 burger:2"
   },
   "pulled_pork_sandwich": {
    "top1": 60,
