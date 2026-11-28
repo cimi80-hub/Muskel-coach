@@ -25,10 +25,11 @@
       S.tf = tf;
       const prog = (p) => { if (onProgress && p && p.status === 'progress' && /\.onnx$/.test(p.file || '')) onProgress(Math.round(p.progress || 0)); };
       S.proc = await tf.AutoProcessor.from_pretrained(MODEL);
-      let dev = 'wasm';
-      if (navigator.gpu) { try { const a = await navigator.gpu.requestAdapter(); if (a) dev = 'webgpu'; } catch (e) {} }
-      try { S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: 'q8', device: dev, progress_callback: prog }); }
-      catch (e) { if (dev === 'wasm') throw e; dev = 'wasm'; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: 'q8', device: 'wasm', progress_callback: prog }); }
+      let dev = window.FOODSCAN_DEVICE || 'wasm'; const DT = window.FOODSCAN_DTYPE || 'q8';
+      if (!window.FOODSCAN_DEVICE && navigator.gpu) { try { const a = await navigator.gpu.requestAdapter(); if (a) dev = 'webgpu'; } catch (e) {} }
+      try { S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: dev, progress_callback: prog }); }
+      catch (e) { if (dev === 'wasm') throw e; dev = 'wasm'; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: 'wasm', progress_callback: prog }); }
+      S.dtype = DT;
       S.device = dev; S.loadMs = Math.round(performance.now() - S.tLoad0);
       if (M2 && M2.needDepth) { S.depth = await tf.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { dtype: M2.depthDtype || 'q8', device: dev === 'webgpu' ? 'webgpu' : 'wasm', progress_callback: prog }).catch(() => null); }
       return S;

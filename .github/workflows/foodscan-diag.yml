@@ -25,11 +25,11 @@ jobs:
         run: ln -sf /tmp/fs/node_modules node_modules && node diag/quant.mjs 2>&1 | tail -80
       - name: Browser (Chrome, wie in der App) vs. Node
         run: |
-          rm -f node_modules; mkdir -p diagimg && cp /tmp/diag/*.png diagimg/
+          rm -f node_modules; mkdir -p diagimg && cp /tmp/diag/*.png diagimg/; cp -n /tmp/hf/Xenova/clip-vit-base-patch32/onnx/vision_model_fp16.onnx foodscan/models/Xenova/clip-vit-base-patch32/onnx/ || true
           (python3 -m http.server 8800 --bind 127.0.0.1 > /tmp/http.log 2>&1 &); sleep 2
           python3 diag/browser.py
       - name: Bericht speichern
         if: always()
         run: |
-          rm -rf diagimg node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          rm -rf diagimg node_modules foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_fp16.onnx; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
           git add foodscan/quant-diag-report.json; git commit -m "FoodScan: Ursachenanalyse Quantisierung" || true; git pull --rebase -X theirs || true; git push
