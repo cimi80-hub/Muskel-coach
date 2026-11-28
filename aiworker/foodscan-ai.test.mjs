@@ -14,7 +14,7 @@ function D1() { const d = makeD1(); const p = d.prepare; d.prepare = (sql) => { 
   d.batch = async (a) => { await tick(); d.raw.exec('BEGIN'); try { const o = a.map((s) => ({ results: d.raw.prepare(s._sql).all(...s._args) })); d.raw.exec('COMMIT'); return o; } catch (e) { d.raw.exec('ROLLBACK'); throw e; } }; return d; }
 
 let aiCalls = 0, aiFail = null;
-const AI = { run: async (model, inp) => { if (/kimi/.test(model)) throw new Error('AiError: 5035: This model requires a Workers Paid plan'); aiCalls++; await tick(); if (aiFail) throw new Error(aiFail);
+const AI = { run: async (model, inp) => { if (/kimi|glm/.test(model)) throw new Error('AiError: 5035: This model requires a Workers Paid plan'); aiCalls++; await tick(); if (aiFail) throw new Error(aiFail);
   return { response: JSON.stringify({ items: [{ name: 'Nudeln mit Tomatensoße', grams: 350, kcal: 480, protein: 16, carbs: 82, fat: 10 }], confidence: 70 }), usage: { prompt_tokens: 1400, completion_tokens: 90 } }; } };
 const IMG = Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x01,0x68,0x01,0xe0,0x03]), Buffer.alloc(3000, 7)]).toString('base64');
 const BIG = Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x0f,0xa0,0x0b,0xb8,0x03]), Buffer.alloc(3000, 7)]).toString('base64');

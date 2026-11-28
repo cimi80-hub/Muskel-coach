@@ -69,6 +69,7 @@ jobs:
           for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
           okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
           p "30 parallele Anfragen (echte D1): $okn angenommen, $lim Tageslimit (erwartet 10/20)"
+          echo "Antworten: $(cat /tmp/r*.json | jq -sc 'group_by(.why // .error // (if .dry then "dry" else "?" end)) | map({k:(.[0].why // .[0].error // (if .[0].dry then "dry" else "?" end)), n:length})') Dateien: $(ls /tmp/r*.json | wc -l)"
           curl -s -X POST $URL/admin/reset-day -H "$A" -d "{\"code\":\"$CODE\"}" >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
           # Echte KI-Aufrufe (Master, erzwungen) – misst den tatsächlichen Verbrauch
           for M in $([ "$PLAN" = free ] && echo "@cf/google/gemma-4-26b-a4b-it"); do
