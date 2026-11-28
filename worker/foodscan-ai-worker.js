@@ -285,7 +285,9 @@ export default {
         await db.batch([db.prepare('UPDATE pool SET x = MAX(x, ?) WHERE d = ?').bind(ext, d), db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('acct', ?)").bind(JSON.stringify({ day: d, ts: Date.now(), account: +total.toFixed(1), external: +ext.toFixed(1), status: 'ok (GitHub-Abgleich)' }))]);
         return J(req, { ok: true, external: ext }); }
       if (path === '/admin/truth') { await db.prepare('UPDATE cmp SET truth = ? WHERE id = (SELECT MAX(id) FROM cmp)').bind(Math.round(+body.kcal)).run(); return J(req, { ok: true }); }
-      if (path === '/admin/reset-day') { await db.batch([db.prepare('DELETE FROM uq WHERE d = ?').bind(day()), db.prepare('UPDATE pool SET locked = 0 WHERE d = ?').bind(day())]); return J(req, { ok: true }); }
+      if (path === '/admin/reset-day') {
+        if (body.code) { const h = (await hmac(env.SALT, 'c|' + String(body.code).replace(/\D/g, ''))).slice(0, 24); await db.batch([db.prepare('DELETE FROM uq WHERE d = ? AND uid = ?').bind(day(), h), db.prepare('UPDATE codes SET active = 0 WHERE h = ?').bind(await hmac(env.SALT, 'c|' + String(body.code).replace(/\D/g, '')))]); return J(req, { ok: true, one: true }); } // nur Testcode (danach deaktiviert)
+        await db.batch([db.prepare('DELETE FROM uq WHERE d = ?').bind(day()), db.prepare('UPDATE pool SET locked = 0 WHERE d = ?').bind(day())]); return J(req, { ok: true }); }
     }
     return J(req, { ok: false, error: '404' }, 404);
   }

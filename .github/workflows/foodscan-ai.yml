@@ -3,7 +3,7 @@ name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
 on:
   push:
     branches: [foodscan]
-    paths: ['worker/foodscan-ai-worker.js', 'worker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
+    paths: ['worker/foodscan-ai-worker.js', 'worker/foodscan-ai-cfg.json', 'worker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
 permissions:
   contents: read
 concurrency: foodscan-ai
@@ -61,13 +61,14 @@ jobs:
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
           p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
           B=$(base64 -w0 worker/ai-sample.jpg)
+          p "Einstellungen (worker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' worker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
           # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
           curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10}}' | jq -c .ok
           CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
           for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
           okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
           p "30 parallele Anfragen (echte D1): $okn angenommen, $lim Tageslimit (erwartet 10/20)"
-          curl -s -X POST $URL/admin/reset-day -H "$A" -d '{}' >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
+          curl -s -X POST $URL/admin/reset-day -H "$A" -d "{\"code\":\"$CODE\"}" >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
           # Echte KI-Aufrufe (Master, erzwungen) – misst den tatsächlichen Verbrauch
           for M in "@cf/google/gemma-4-26b-a4b-it" "@cf/mistralai/mistral-small-3.1-24b-instruct"; do
             r=$(printf '{"img":"%s","conf":99,"force":true,"model":"%s","hints":["Nudeln"]}' "$B" "$M" | curl -s -X POST $URL/scan -H "$A" -H 'Content-Type: application/json' --data-binary @-)
