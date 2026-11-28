@@ -1,3 +1,4 @@
+// Lauf: node worker/foodscan-ai.test.mjs
 // Last-, Gleichzeitigkeits- und Umgehungstests für worker/foodscan-ai-worker.js (lokal, D1 über node:sqlite, KI simuliert)
 // Jede DB-Anweisung wird asynchron verzögert → Anfragen verschränken sich wie bei echter Gleichzeitigkeit.
 import { DatabaseSync } from 'node:sqlite'; import path from 'node:path';
@@ -78,3 +79,18 @@ for (const N of [100, 1000, 5000, 10000]) {
 { const env = mk(); const tok = await login(env); let on = 0; const rs = await Promise.all(Array.from({ length: 2000 }, (_, i) => call(env, '/scan', { img: IMG + 'Aq' + i, conf: 0, force: true }, { Authorization: 'Bearer ' + tok })));
   on = rs.filter((r) => r.j.online).length; const d = (await call(env, '/admin/dash', {}, { Authorization: 'Bearer ' + tok })).j;
   ok(d.neuronsUsed <= 9500 && rs.some((r) => r.j.why === 'kontingent'), `Master 2000× parallel: ${on} online, dann gesperrt – Neuronen ${d.neuronsUsed} ≤ 9500 (Puffer 500 unangetastet)`); }
+// ---- 5. Fremdverbrauch des Kontos (z. B. Entwicklung/Benchmarks) zählt in die 9.500-Grenze ----
+{ const env = mk(); const tok = await login(env); const [c] = await codes(env, tok, 1); const d = new Date().toISOString().slice(0, 10);
+  env.DB.raw.prepare('INSERT INTO pool (d, u, m, x) VALUES (?, 0, 0, 9450)').run(d);
+  const r = await scan(env, c); const dash = (await call(env, '/admin/dash', {}, { Authorization: 'Bearer ' + tok })).j;
+  console.log(JSON.stringify(r.j).slice(0,200)); ok(r.j.why === 'kontingent' && dash.neuronsUsed <= 9500, `9.450 Neuronen anderswo verbraucht → keine Online-Anfrage mehr (gesamt ${dash.neuronsUsed} ≤ 9500)`); }
+// ---- 6. Direkte API-Aufrufe ohne Browser/CORS, gefälschte Werte ----
+{ const env = mk(); const tok = await login(env); const [c] = await codes(env, tok, 1);
+  const direct = async (b, h) => { const r = await W.fetch(new Request('https://x/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '7.7.7.7', ...h }, body: JSON.stringify(b) }), env); return r.json(); };
+  ok((await direct({ img: IMG, conf: 0, force: true, model: '@cf/meta/llama-4-scout-17b-16e-instruct', promptV: 2 }, { 'X-FS-Code': '87654321' })).why === 'code', 'direkter Aufruf ohne Herkunft + erfundener Code → kein Online');
+  let n = 0; for (let i = 0; i < 14; i++) { const r = await direct({ img: IMG + 'Ad' + i, conf: 0, force: true, model: '@cf/mistralai/mistral-small-3.1-24b-instruct' }, { 'X-FS-Code': c }); if (r.online) { n++; if (r.model !== '@cf/google/gemma-4-26b-a4b-it') n += 100; } }
+  ok(n === 10, `direkter Aufruf mit echtem Code: nur 10 online, Modellwahl/Erzwingen ignoriert (${n})`);
+  await call(env, '/ev', { t: 'off' }); await call(env, '/ev', { t: 'off' }, { 'X-FS-Code': c }); const dd = (await call(env, '/admin/dash', {}, { Authorization: 'Bearer ' + tok })).j;
+  ok(dd.offlineToday === 1, 'Offline-Meldungen nur mit gültigem Code gezählt');
+  ok((await call(env, '/admin/cfg', { cfg: { model: '@cf/mistralai/mistral-small-3.1-24b-instruct' } }, { Authorization: 'Bearer ' + tok })).s === 400, 'Mistral nur nach Freigabe (allowMistral)');
+  ok((await call(env, '/admin/cfg', { cfg: { model: '@cf/meta/llama-4-scout-17b-16e-instruct' } }, { Authorization: 'Bearer ' + tok })).s === 400, 'Llama (EU-Lizenz) nicht wählbar'); }

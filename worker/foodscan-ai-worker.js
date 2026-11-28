@@ -279,6 +279,11 @@ export default {
         for (const c of out) await db.prepare('INSERT OR IGNORE INTO codes (h, created, note, active) VALUES (?, ?, ?, 1)').bind(await hmac(env.SALT, 'c|' + c), Date.now(), String(body.note || '').slice(0, 40)).run();
         return J(req, { ok: true, codes: out });
       }
+      if (path === '/admin/acct') { // Konto-Gesamtverbrauch heute (aus GitHub-Actions per GraphQL gemeldet) → Fremdverbrauch x
+        const d = day(), total = +body.total; if (!Number.isFinite(total) || total < 0 || body.day !== d) return J(req, { ok: false, error: 'wert' }, 400);
+        await db.prepare('INSERT INTO pool (d) VALUES (?) ON CONFLICT(d) DO NOTHING').bind(d).run(); const own = await db.prepare('SELECT u, m FROM pool WHERE d = ?').bind(d).first(); const ext = Math.max(0, total - own.u - own.m);
+        await db.batch([db.prepare('UPDATE pool SET x = MAX(x, ?) WHERE d = ?').bind(ext, d), db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('acct', ?)").bind(JSON.stringify({ day: d, ts: Date.now(), account: +total.toFixed(1), external: +ext.toFixed(1), status: 'ok (GitHub-Abgleich)' }))]);
+        return J(req, { ok: true, external: ext }); }
       if (path === '/admin/truth') { await db.prepare('UPDATE cmp SET truth = ? WHERE id = (SELECT MAX(id) FROM cmp)').bind(Math.round(+body.kcal)).run(); return J(req, { ok: true }); }
       if (path === '/admin/reset-day') { await db.batch([db.prepare('DELETE FROM uq WHERE d = ?').bind(day()), db.prepare('UPDATE pool SET locked = 0 WHERE d = ?').bind(day())]); return J(req, { ok: true }); }
     }

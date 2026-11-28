@@ -1,4 +1,4 @@
-/* Dr. Muskel Coach – FoodScan (on-device). Lädt Modell & Bibliothek vom eigenen Server (GitHub Pages),
+/* Dr. Muskel Coach – FoodScan (on-device, Modell 4 mit q8-Merkmalen + Sicherheitswert). Lädt Modell & Bibliothek vom eigenen Server (GitHub Pages),
  * speichert sie im Gerät (Cache Storage) und rechnet komplett lokal: WebGPU wenn verfügbar, sonst WebAssembly. */
 (function () {
   const BASE = new URL('./', document.currentScript ? document.currentScript.src : location.href).href; // …/foodscan/

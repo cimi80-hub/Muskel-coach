@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>diag</title>
+<script>window.FOODSCAN_MODEL_BASE = location.origin + '/foodscan/models/';</script>
+<script src="/foodscan/foodscan-core.js"></script><script src="/foodscan/foodscan.js"></script>
+<script>
+window.runDiag = async (ids) => { await FoodScan.load(); const out = [];
+  for (const id of ids) { const b = await (await fetch('/diagimg/' + id + '.png')).blob(); const f = new File([b], id + '.png', { type: 'image/png' });
+    const r = await FoodScan.scan(f, {}); out.push({ id, kcal: r.est.kcal, conf: r.conf, emb0: r.embWhole.slice(0, 512), ms: r.ms, device: r.device, w: r.canvas.width, h: r.canvas.height }); }
+  return out; };
+</script>

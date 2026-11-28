@@ -49,6 +49,7 @@ jobs:
           r=$(jq -nc --arg q "$Q" --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg s "${D}T00:00:00Z" --arg e "$(date -u +%FT%TZ)" '{query:$q,variables:{a:$a,s:$s,e:$e}}' | curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
           echo "$r" | jq -c '{errors:[.errors[]?.message], models:[.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]? | {m:.dimensions.modelId, n:.sum.totalNeurons}], total:([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add)}' || echo "$r" | head -c 400
           echo "- Konto-Verbrauch heute (GraphQL): $(echo "$r" | jq -c '([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add) // .errors[0].message')" >> $GITHUB_STEP_SUMMARY
+          echo "ACCT=$(echo "$r" | jq -r '([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add) // 0')" >> $GITHUB_ENV
       - name: Tests am echten Server
         run: |
           sleep 8; S="### 🧪 KI-Routing (Testversion)"; echo "$S" >> $GITHUB_STEP_SUMMARY; p(){ echo "$1"; echo "- $1" >> $GITHUB_STEP_SUMMARY; }
@@ -58,6 +59,7 @@ jobs:
           p "Falscher Master-Code: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/master/login -d '{"key":"falsch"}')"
           TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
+          p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
           B=$(base64 -w0 worker/ai-sample.jpg)
           # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
           curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10}}' | jq -c .ok
@@ -84,8 +86,8 @@ jobs:
     env:
       MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
       URL: https://muskel-coach-fs-ai.cimi80.workers.dev
-      EVAL_N: '40'
-      EVAL_MODELS: '@cf/google/gemma-4-26b-a4b-it,@cf/mistralai/mistral-small-3.1-24b-instruct'
+      NCAL: '50'
+      KEEP_NEURONS: '2500'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,7 +96,7 @@ jobs:
         run: |
           export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
           mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
-          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval.mjs 2>&1 | tail -150
+          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval.mjs 2>&1 | tail -250
       - name: Bericht speichern
         if: always()
         run: |
