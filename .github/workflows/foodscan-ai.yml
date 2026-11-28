@@ -43,6 +43,12 @@ jobs:
           printf '%s' "$MC_ADMIN_KEY" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null
           if ! wrangler secret list --name "$NAME" | grep -q '"SALT"'; then openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME" >/dev/null; fi
           wrangler secret list --name "$NAME" | jq -r '.[].name'
+      - name: Konto-Verbrauch heute (Cloudflare GraphQL, nur Lesen)
+        run: |
+          D=$(date -u +%F); Q='query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){aiInferenceAdaptiveGroups(limit:1000,filter:{datetime_geq:$s,datetime_leq:$e}){sum{totalNeurons} dimensions{modelId}}}}}'
+          r=$(jq -nc --arg q "$Q" --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg s "${D}T00:00:00Z" --arg e "$(date -u +%FT%TZ)" '{query:$q,variables:{a:$a,s:$s,e:$e}}' | curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
+          echo "$r" | jq -c '{errors:[.errors[]?.message], models:[.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]? | {m:.dimensions.modelId, n:.sum.totalNeurons}], total:([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add)}' || echo "$r" | head -c 400
+          echo "- Konto-Verbrauch heute (GraphQL): $(echo "$r" | jq -c '([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add) // .errors[0].message')" >> $GITHUB_STEP_SUMMARY
       - name: Tests am echten Server
         run: |
           sleep 8; S="### 🧪 KI-Routing (Testversion)"; echo "$S" >> $GITHUB_STEP_SUMMARY; p(){ echo "$1"; echo "- $1" >> $GITHUB_STEP_SUMMARY; }

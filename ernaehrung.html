@@ -541,12 +541,13 @@ async function fsOnline(res,items,rerender,tot){
   const box=$('#fsAi'); if(!window.FOODSCAN_AI||!box) return;
   const code=localStorage.getItem('dmc_fs_code')||''; const ev=t=>{ try{ fsApi('/ev',{t}); }catch(e){} };
   if(res.memory&&res.memory.weighed&&!fsForce){ ev('mem'); return; }
-  const thr=res.confThr; const need=fsForce&&fsMT || (res.conf!=null&&thr!=null&&res.conf<thr);
+  if(!fsOnline.pub){ try{ fsOnline.pub=await fsApi('/pub'); }catch(e){ fsOnline.pub={}; } }
+  const P=fsOnline.pub||{}; const thr=P.thrOnline!=null?P.thrOnline:res.confThr; if(P.enabled===false&&!fsMT){ ev('off'); return; } const need=fsForce&&fsMT || (res.conf!=null&&thr!=null&&res.conf<thr);
   if(!need){ ev('off'); return; }
   if(!navigator.onLine){ box.innerHTML='<span class="mut">Lokales Ergebnis (offline).</span>'; return; }
   if(!fsMT&&!code){ ev('off'); if(fsDev()) box.innerHTML='<span class="mut">Unsicheres Ergebnis – für den Online-Abgleich im Entwicklermodus einen Test-Code eingeben.</span>'; return; }
   box.innerHTML='<span class="mut">🔎 Online-Abgleich …</span>';
-  let r; try{ r=await fsApi('/scan',{img:FoodScan.jpegB64(res.canvas),conf:res.conf||0,reason:fsForce?'master':'unsicher',force:fsForce,model:fsModel||undefined,hints:items.map(x=>x.de),localKcal:tot().k,portion:1},code?{'X-FS-Code':code}:{}); }catch(e){ r=null; }
+  let r; try{ r=await fsApi('/scan',{img:FoodScan.jpegB64(res.canvas,Math.min(512,P.imgMax||512),(P.imgQ||82)/100),conf:res.conf||0,reason:fsForce?'master':'unsicher',force:fsForce,model:fsModel||undefined,hints:items.map(x=>x.de),localKcal:tot().k,portion:1},code?{'X-FS-Code':code}:{}); }catch(e){ r=null; }
   if(!r||!r.ok||!r.online){ ev('off'); box.innerHTML=r&&r.why==='sicher'?'':'<span class="mut">Lokales Ergebnis (Online-Abgleich gerade nicht verfügbar).</span>'; return; }
   const t=r.total, loc=tot().k, inR=res.est&&res.est.lo!=null&&t.kcal>=res.est.lo&&t.kcal<=res.est.hi;
   box.innerHTML=`<div style="border:1px solid var(--line,#333);border-radius:10px;padding:8px;margin:6px 0">☁️ <b>Online-KI:</b> ≈ <b>${fmt(t.kcal)} kcal</b> · E ${fmt(t.p)} g · KH ${fmt(t.c)} g · F ${fmt(t.f)} g<br><span class="mut">${r.items.map(x=>esc(x.name)+' '+fmt(x.grams)+' g').join(', ')}${r.cached?' · gespeichert':''}</span><br>
