@@ -467,18 +467,15 @@ async function fsStart(){
   if(!window.FoodScan){ toast('Foto-Scan lädt noch – bitte gleich nochmal'); return; }
   const cached=await FoodScan.isCached(); let mb='';
   if(!cached){ const sz=await FoodScan.modelSize(); mb=sz?` (${Math.round(sz/1048576)} MB, einmalig – WLAN empfohlen)`:''; }
-  openSheet(`<h2 style="margin:0 0 6px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
-    <p class="small mut" style="margin:0 0 8px">Fotografiere deinen Teller <b>von oben</b>, ganz im Bild. Die KI läuft nur auf deinem Handy – das Foto wird nirgendwohin gesendet.</p>
-    <label>Tellergröße</label><div class="fsplate">${[[20,'Klein 20 cm'],[26,'Normal 26 cm'],[30,'Groß 30 cm']].map(([v,l])=>`<button data-pl="${v}" class="${fsPlate===v?'on':''}">${l}</button>`).join('')}</div>
-    <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden>
-    <button class="pri" id="fsCam" style="width:100%;margin-top:8px">📸 Foto aufnehmen${cached?'':mb}</button>
-    <button id="fsPick" style="width:100%;margin-top:6px">🖼️ Aus Galerie wählen</button>
-    <input type="file" id="ocrFile" accept="image/*" capture="environment" hidden><button id="ocrBtn" style="width:100%;margin-top:6px">📄 Nährwerttabelle einer Verpackung scannen (genau)</button>
-    <p class="small mut" style="margin-top:10px">Ergebnis ist eine <b>Schätzung</b> der Portionen – bitte vor dem Eintragen prüfen und anpassen. Genauigkeit: siehe „Messwerte“ unten.</p>
-    <details class="small mut"><summary>Messwerte & Technik</summary><div id="fsInfo">…</div></details>
-    ${fsDev()?`<div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.2)"><b class="small">🧪 Entwicklermodus</b><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen (gewogen)</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Geschwindigkeits-Benchmark (5 Scans)</button></div>`:''}`);
-  if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
-  if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats;
+  openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
+    <p class="small mut" style="margin:0 0 8px">Teller <b>von oben</b>, ganz im Bild · KI läuft nur auf deinem Handy.</p>
+    <div class="fsplate">${[[20,'S · 20 cm'],[26,'M · 26 cm'],[30,'L · 30 cm']].map(([v,l])=>`<button data-pl="${v}" class="${fsPlate===v?'on':''}">${l}</button>`).join('')}</div>
+    <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden><input type="file" id="ocrFile" accept="image/*" capture="environment" hidden>
+    <button class="pri" id="fsCam" style="width:100%;margin-top:6px;padding:14px">📸 Foto aufnehmen${cached?'':`<br><span class="small">${mb.replace(/^ \(|\)$/g,'')}</span>`}</button>
+    <div class="row" style="gap:6px;margin-top:6px"><button id="fsPick" style="flex:1">🖼️ Galerie</button><button id="ocrBtn" style="flex:1">📄 Nährwerttabelle</button></div>
+    <details class="small mut" style="margin-top:10px"><summary>Genauigkeit & Technik</summary><div id="fsInfo">…</div></details>
+    ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button></details>`:''}`);
+  if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats; if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
   $$('#sheetBody [data-pl]').forEach(b=>b.onclick=()=>{ fsPlate=+b.dataset.pl; localStorage.setItem('dmc_fs_plate',fsPlate); $$('#sheetBody [data-pl]').forEach(x=>x.classList.toggle('on',x===b)); });
   $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
   $('#ocrBtn').onclick=()=>$('#ocrFile').click(); $('#ocrFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) ocrRun(f); };
