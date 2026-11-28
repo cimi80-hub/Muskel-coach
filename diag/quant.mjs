@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url); const Core = require(path.resolv
 env.cacheDir = '/tmp/hf'; env.allowLocalModels = false;
 const BASE = 'https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset', N = +(process.env.DIAG_N || 30);
 const T = JSON.parse(fs.readFileSync('foodscan/text-emb.json', 'utf8')), M = JSON.parse(fs.readFileSync('foodscan/model4.json', 'utf8'));
+const MD = (dt) => { const f = `foodscan/model4-${dt}.json`; return fs.existsSync(f) ? (MD[dt] = MD[dt] || JSON.parse(fs.readFileSync(f, 'utf8'))) : M; };
 const D = new Map(); for (const l of (await (await fetch(`${BASE}/metadata/dish_metadata_cafe1.csv`)).text()).split('\n')) { const f = l.split(','); if (f.length > 5 && /^dish_/.test(f[0])) D.set(f[0], { id: f[0], kcal: +f[1], mass: +f[2] }); }
 const test = (await (await fetch(`${BASE}/dish_ids/splits/rgb_test_ids.txt`)).text()).split(/\s+/).filter((x) => D.has(x) && D.get(x).mass >= 10 && D.get(x).kcal > 0);
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; const order = test.sort(() => rnd() - 0.5);
@@ -23,8 +24,9 @@ for (const id of ids) { const r = await fetch(`${BASE}/imagery/realsense_overhea
   const row = { id, truth: D.get(id).kcal, k: {}, cosToFp32: {} }; let ref = null;
   if (models.fp32) { ref = await embed(models.fp32, await RawImage.fromBlob(new Blob([buf]))); }
   for (const [dt, vm] of Object.entries(models)) { if (!vm) continue; for (const [vn, fn] of Object.entries(variants)) { if (!['q8', 'fp16'].includes(dt) && vn !== 'png') continue; if (dt === 'fp16' && !['png', 'jpeg92'].includes(vn)) continue;
-    const img = await RawImage.fromBlob(new Blob([await fn(buf)])); const t0 = Date.now(); const e = await embed(vm, img); (speed[dt] = speed[dt] || []).push(Date.now() - t0); const key = dt + ':' + vn; row.k[key] = Core.estimate4(e, T, M, {}).kcal;
+    const img = await RawImage.fromBlob(new Blob([await fn(buf)])); const t0 = Date.now(); const e = await embed(vm, img); (speed[dt] = speed[dt] || []).push(Date.now() - t0); const key = dt + ':' + vn; row.k[key] = Core.estimate4(e, T, MD(dt), {}).kcal;
     if (ref) row.cosToFp32[key] = +(e.reduce((a, v, i) => a + cos(v, ref[i]), 0) / e.length).toFixed(4);
+    if (key === 'uint8:png') { row.embU8 = e[0].map((x) => +x.toFixed(5)); }
     if (key === 'q8:png') { row.embQ8 = e[0].map((x) => +x.toFixed(5)); row.conf = M.conf ? Core.confidence(Core.confFeat(e, T, M, row.k[key]), M.conf) : null; } } }
   const fp = `/tmp/fscache/${id}.json.gz`; if (fs.existsSync(fp)) { const o = JSON.parse(zlib.gunzipSync(fs.readFileSync(fp))); row.k['cache'] = Core.estimate4(o.embs, T, M, {}).kcal; }
   rows.push(row); console.log(rows.length, id, Math.round(row.truth), JSON.stringify(row.k), JSON.stringify(row.cosToFp32)); }

@@ -4,7 +4,9 @@
   const BASE = new URL('./', document.currentScript ? document.currentScript.src : location.href).href; // …/foodscan/
   const MODEL = 'Xenova/clip-vit-base-patch32';
   const MODEL_BASE = window.FOODSCAN_MODEL_BASE || BASE + 'models/';
-  const MODEL_FILE = MODEL_BASE + MODEL + '/onnx/vision_model_quantized.onnx';
+  const DTYPE = window.FOODSCAN_DTYPE || 'uint8'; // Benchmark: uint8 genauer als "quantized" (q8) bei gleicher Größe (85 MB)
+  const ONNX = { q8: 'vision_model_quantized.onnx', uint8: 'vision_model_uint8.onnx', fp16: 'vision_model_fp16.onnx' };
+  const MODEL_FILE = MODEL_BASE + MODEL + '/onnx/' + (ONNX[DTYPE] || ONNX.uint8);
   const S = { tf: null, proc: null, model: null, T: null, C: null, device: null, loading: null };
 
   async function isCached() { try { const c = await caches.open('transformers-cache'); return !!(await c.match(MODEL_FILE)); } catch (e) { return false; } }
@@ -17,7 +19,7 @@
     if (S.loading) return S.loading;
     S.loading = (async () => {
       const [T, C, M2] = await Promise.all([fetch(BASE + 'text-emb.json').then((r) => r.json()), fetch(BASE + 'calib.json').then((r) => r.json()), fetch(BASE + 'model2.json').then((r) => r.ok ? r.json() : null).catch(() => null)]);
-      S.T = T; S.C = C; S.M2 = M2; S.M4 = await fetch(BASE + 'model4.json').then((r) => r.ok ? r.json() : null).catch(() => null); if (!S.M4) S.M3 = await fetch(BASE + 'model3.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+      S.T = T; S.C = C; S.M2 = M2; S.M4 = await fetch(BASE + (DTYPE === 'q8' ? 'model4.json' : 'model4-' + DTYPE + '.json')).then((r) => r.ok ? r.json() : null).catch(() => null); if (!S.M4) S.M3 = await fetch(BASE + 'model3.json').then((r) => r.ok ? r.json() : null).catch(() => null);
       const tf = await import(BASE + 'vendor/transformers.min.js');
       tf.env.allowRemoteModels = false; tf.env.allowLocalModels = true; tf.env.localModelPath = MODEL_BASE; tf.env.useBrowserCache = true;
       tf.env.backends.onnx.wasm.wasmPaths = BASE + 'vendor/';
@@ -25,11 +27,13 @@
       S.tf = tf;
       const prog = (p) => { if (onProgress && p && p.status === 'progress' && /\.onnx$/.test(p.file || '')) onProgress(Math.round(p.progress || 0)); };
       S.proc = await tf.AutoProcessor.from_pretrained(MODEL);
-      let dev = window.FOODSCAN_DEVICE || 'wasm'; const DT = window.FOODSCAN_DTYPE || 'q8';
+      let dev = window.FOODSCAN_DEVICE || 'wasm'; const DT = DTYPE;
       if (!window.FOODSCAN_DEVICE && navigator.gpu) { try { const a = await navigator.gpu.requestAdapter(); if (a) dev = 'webgpu'; } catch (e) {} }
       try { S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: dev, progress_callback: prog }); }
       catch (e) { if (dev === 'wasm') throw e; dev = 'wasm'; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: 'wasm', progress_callback: prog }); }
       S.dtype = DT;
+      // altes Modell (q8) aus dem Gerätespeicher entfernen, damit nicht 2 × 85 MB belegt bleiben
+      if (DT !== 'q8') { try { const c = await caches.open('transformers-cache'); await c.delete(MODEL_BASE + MODEL + '/onnx/' + ONNX.q8); } catch (e) {} }
       // WebGPU-Selbsttest: Bild mit bekanntem Ergebnis (aus WASM) – manche WebGPU-Umgebungen rechnen 8-Bit-Modelle falsch (Kosinus 0,3 statt ≈1)
       if (dev === 'webgpu') { const key = 'dmc_fs_gpu1_' + DT; let ok = null; try { ok = localStorage.getItem(key); } catch (e) {}
         if (ok === null) { ok = (await gpuSelfTest(tf, DT)) ? '1' : '0'; try { localStorage.setItem(key, ok); } catch (e) {} }

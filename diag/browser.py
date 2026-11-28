@@ -12,12 +12,12 @@ async def run(p, dev, dt, n):
         await b.close(); return {'error':str(e)[:200]}
     await b.close(); rows=[]
     for r in res:
-        nd=node[r['id']]; rows.append({'id':r['id'],'truth':nd['truth'],'browser':r['kcal'],'nodeQ8':nd['k']['q8:png'],'cosEmb0_vs_nodeQ8':round(cos(r['emb0'],nd['embQ8']),4),'conf':r['conf'],'device':r['device'],'dtype':r['dtype'],'ms':r['ms']})
-    return {'n':len(rows),'device':rows[0]['device'] if rows else None,'dtype':rows[0]['dtype'] if rows else None,'medCos_vs_nodeQ8':med([r['cosEmb0_vs_nodeQ8'] for r in rows]),'medRatio_to_nodeQ8':round(med([r['browser']/max(1,r['nodeQ8']) for r in rows]),3),'medRatio_to_truth':round(med([r['browser']/r['truth'] for r in rows]),3),'medAPE':round(med([abs(r['browser']-r['truth'])/r['truth'] for r in rows])*100,1),'medMs':med([r['ms'] for r in rows]),'errors':errs[:2],'rows':rows}
+        nd=node[r['id']]; rows.append({'id':r['id'],'truth':nd['truth'],'browser':r['kcal'],'nodeQ8':nd['k']['q8:png'],'nodeU8':nd['k'].get('uint8:png'),'cosEmb0_vs_nodeQ8':round(cos(r['emb0'],nd['embQ8']),4),'cosEmb0_vs_nodeU8':round(cos(r['emb0'],nd['embU8']),4),'conf':r['conf'],'device':r['device'],'dtype':r['dtype'],'ms':r['ms']})
+    return {'n':len(rows),'device':rows[0]['device'] if rows else None,'dtype':rows[0]['dtype'] if rows else None,'medCos_vs_nodeQ8':med([r['cosEmb0_vs_nodeQ8'] for r in rows]),'medRatio_to_nodeQ8':round(med([r['browser']/max(1,r['nodeQ8']) for r in rows]),3),'medCos_vs_nodeU8':med([r['cosEmb0_vs_nodeU8'] for r in rows]),'medRatio_to_nodeU8':round(med([r['browser']/max(1,r['nodeU8']) for r in rows]),3),'medRatio_to_truth':round(med([r['browser']/r['truth'] for r in rows]),3),'medAPE':round(med([abs(r['browser']-r['truth'])/r['truth'] for r in rows])*100,1),'medMs':med([r['ms'] for r in rows]),'errors':errs[:2],'rows':rows}
 async def main():
     async with async_playwright() as p:
         out={}
-        for dev,dt,n in [('wasm','q8',23),('webgpu','q8',8),('webgpu','fp16',8),('wasm','fp16',8)]:
+        for dev,dt,n in [('wasm','uint8',23),('webgpu','uint8',8),('wasm','q8',8)]:
             out[dev+':'+dt]=await run(p,dev,dt,n); print(dev,dt,json.dumps({k:v for k,v in out[dev+':'+dt].items() if k!='rows'}))
         rep=json.load(open('foodscan/quant-diag-report.json')); rep['browser']=out; json.dump(rep,open('foodscan/quant-diag-report.json','w'),indent=1)
 asyncio.run(main())
