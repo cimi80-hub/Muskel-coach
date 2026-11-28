@@ -1,0 +1,42 @@
+name: FoodScan Testversion (Cloudflare, getrennt von Live)
+# Eigene Adresse muskel-coach-beta.<sub>.workers.dev – die Live-App (GitHub Pages), Codes, Kundendaten und Datenbanken bleiben unverändert.
+# Die Beta läuft auf einer anderen Adresse → eigener Gerätespeicher; der Live-Server blockt fremde Adressen (keine Daten in Produktion).
+on:
+  push:
+    branches: [foodscan]
+    paths: ['foodscan/**', 'ernaehrung.html', 'food-engine.js', '.github/workflows/foodscan-beta.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: foodscan-beta
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testseite zusammenstellen
+        run: |
+          mkdir beta
+          git ls-files | grep -vE '^(foodscan/models/|tools/|worker/|\.github/|src/|AGENTS|package|tsconfig|app.json)' | while read f; do mkdir -p "beta/$(dirname "$f")"; cp "$f" "beta/$f"; done
+          rm -f beta/foodscan/eval-report.json beta/foodscan/text-emb-B.json beta/foodscan/model2.json
+          # Modell (85 MB) direkt von GitHub laden (Cloudflare-Dateien max. 25 MB)
+          sed -i 's#<script src="foodscan/foodscan.js" defer></script>#<script>window.FOODSCAN_MODEL_BASE="https://raw.githubusercontent.com/cimi80-hub/Muskel-coach/foodscan/foodscan/models/";window.FOODSCAN_BETA=1;</script><script src="foodscan/foodscan.js" defer></script>#' beta/ernaehrung.html
+          sed -i 's#<title>#<title>BETA · #' beta/ernaehrung.html beta/index.html
+          find beta -size +24M -print -delete
+          du -sh beta; find beta -type f | wc -l
+      - name: Veröffentlichen (eigener Worker, nur statische Dateien)
+        run: |
+          printf 'name = "muskel-coach-beta"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[assets]\ndirectory = "./beta"\n' > wrangler.toml
+          npx -y wrangler@4 deploy 2>&1 | tail -8
+      - name: Prüfen
+        run: |
+          U=https://muskel-coach-beta.cimi80.workers.dev
+          for i in 1 2 3 4 5 6; do c=$(curl -s -o /dev/null -w '%{http_code}' $U/ernaehrung.html); [ "$c" = 200 ] && break; sleep 10; done
+          echo "ernaehrung.html: $c"
+          echo "model3: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' $U/foodscan/model3.json)"
+          echo "wasm: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' $U/foodscan/vendor/ort-wasm-simd-threaded.jsep.wasm)"
+          echo "modell (github raw): $(curl -sI https://raw.githubusercontent.com/cimi80-hub/Muskel-coach/foodscan/foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_quantized.onnx | grep -iE '^HTTP|content-length|access-control-allow-origin' | tr '\r\n' ' ')"
+          { echo "### 📱 FoodScan-Testversion"; echo "$U/ernaehrung.html"; } >> $GITHUB_STEP_SUMMARY
