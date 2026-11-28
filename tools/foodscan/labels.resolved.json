@@ -2592,6 +2592,258 @@
 }
 },
 {
+"k": "coffee",
+"en": "cup of black coffee",
+"de": "Kaffee (schwarz)",
+"q": "Kaffee (Getränk)",
+"cat": "drink",
+"db": {
+"fid": "bls:N410100",
+"n": "Kaffee (Getränk)",
+"src": "bls",
+"kcal": 1,
+"p": 0.1,
+"c": 0,
+"f": 0,
+"unit": "ml",
+"portion": 200
+}
+},
+{
+"k": "cappuccino",
+"en": "cappuccino",
+"de": "Cappuccino",
+"q": "Cappuccino (Getränk) mit Milch",
+"cat": "drink",
+"db": {
+"fid": "bls:N414000",
+"n": "Cappuccino (Getränk) mit Milch 3,5 % Fett",
+"src": "bls",
+"kcal": 50,
+"p": 2.9,
+"c": 3.2,
+"f": 2.8,
+"unit": "ml",
+"portion": 200
+}
+},
+{
+"k": "latte",
+"en": "latte macchiato in a glass",
+"de": "Latte macchiato",
+"q": "Latte macchiato (Getränk)",
+"cat": "drink",
+"db": {
+"fid": "bls:N418000",
+"n": "Latte macchiato (Getränk) mit Milch 3,5 % Fett",
+"src": "bls",
+"kcal": 50,
+"p": 2.9,
+"c": 3.2,
+"f": 2.8,
+"unit": "ml",
+"portion": 300
+}
+},
+{
+"k": "tea",
+"en": "cup of tea",
+"de": "Tee",
+"q": "Schwarztee (Getränk)",
+"cat": "drink",
+"db": {
+"fid": "bls:N630000",
+"n": "Schwarztee (Getränk)",
+"src": "bls",
+"kcal": 0,
+"p": null,
+"c": 0,
+"f": 0,
+"unit": "ml",
+"portion": 100
+}
+},
+{
+"k": "juice_apple",
+"en": "glass of apple juice",
+"de": "Apfelsaft",
+"q": "Apfelsaft",
+"cat": "drink",
+"db": {
+"fid": "bls:F110600",
+"n": "Apfelsaft",
+"src": "bls",
+"kcal": 44,
+"p": 0.1,
+"c": 10.6,
+"f": null,
+"unit": "g",
+"portion": 200
+}
+},
+{
+"k": "cola",
+"en": "glass of cola",
+"de": "Cola",
+"q": "Colagetränk koffeinhaltig",
+"cat": "drink",
+"db": {
+"fid": "bls:N330000",
+"n": "Colagetränk koffeinhaltig",
+"src": "bls",
+"kcal": 41,
+"p": 0,
+"c": 10.3,
+"f": 0,
+"unit": "ml",
+"portion": 330
+}
+},
+{
+"k": "beer",
+"en": "glass of beer",
+"de": "Bier",
+"q": "Pilsner Bier",
+"cat": "drink",
+"db": {
+"fid": "bls:P163000",
+"n": "Pilsner Bier",
+"src": "bls",
+"kcal": 38,
+"p": 0.4,
+"c": 2.2,
+"f": null,
+"unit": "ml",
+"portion": 500
+}
+},
+{
+"k": "milk",
+"en": "glass of milk",
+"de": "Milch",
+"q": "Vollmilch frisch",
+"cat": "drink",
+"db": {
+"fid": "bls:M111300",
+"n": "Vollmilch frisch, 3,5 % Fett, pasteurisiert",
+"src": "bls",
+"kcal": 62,
+"p": 3.5,
+"c": 4,
+"f": 3.5,
+"unit": "g",
+"portion": 200
+}
+},
+{
+"k": "ayran",
+"en": "glass of ayran yogurt drink",
+"de": "Ayran",
+"q": "Ayran, Joghurtgetränk",
+"cat": "drink",
+"db": {
+"fid": "bls:M2S8300",
+"n": "Ayran, Joghurtgetränk, gesalzen",
+"src": "bls",
+"kcal": 39,
+"p": 2.3,
+"c": 2.7,
+"f": 2,
+"unit": "g",
+"portion": 250
+}
+},
+{
+"k": "smoothie",
+"en": "fruit smoothie",
+"de": "Smoothie",
+"q": "Smoothie gelb",
+"cat": "drink",
+"db": {
+"fid": "bls:F033600",
+"n": "Smoothie gelb (Früchte)",
+"src": "bls",
+"kcal": 50,
+"p": 0.7,
+"c": 9.7,
+"f": 0.2,
+"unit": "g",
+"portion": 200
+}
+},
+{
+"k": "wine",
+"en": "glass of red wine",
+"de": "Rotwein",
+"q": "Rotwein trocken",
+"cat": "drink",
+"db": {
+"fid": "bls:P2A3000",
+"n": "Rotwein trocken",
+"src": "bls",
+"kcal": 70,
+"p": 0.2,
+"c": 0.7,
+"f": null,
+"unit": "ml",
+"portion": 150
+}
+},
+{
+"k": "water",
+"en": "glass of water",
+"de": "Wasser",
+"q": "Natürliches Mineralwasser",
+"cat": "drink",
+"db": {
+"fid": "bls:N127000",
+"n": "Natürliches Mineralwasser mit Kohlensäure",
+"src": "bls",
+"kcal": 0,
+"p": 0,
+"c": 0,
+"f": 0,
+"unit": "ml",
+"portion": 200
+}
+},
+{
+"k": "cocoa",
+"en": "cup of hot chocolate",
+"de": "Kakao",
+"q": "Milchmischgetränk Kakao",
+"cat": "drink",
+"db": {
+"fid": "bls:M206300",
+"n": "Milchmischgetränk 3,5 % Fett, mit Kakao/Schokolade, gesüßt",
+"src": "bls",
+"kcal": 78,
+"p": 3.7,
+"c": 7.6,
+"f": 3.5,
+"unit": "g",
+"portion": 200
+}
+},
+{
+"k": "icetea",
+"en": "glass of iced tea",
+"de": "Eistee",
+"q": "Eistee mit Zitronen",
+"cat": "drink",
+"db": {
+"fid": "bls:N019000",
+"n": "Eistee mit Zitronen-/Pfirsichgeschmack, gesüßt",
+"src": "bls",
+"kcal": 25,
+"p": 0,
+"c": 6.2,
+"f": null,
+"unit": "ml",
+"portion": 330
+}
+},
+{
 "k": "plate",
 "en": "empty white plate",
 "de": "–",
@@ -2633,7 +2885,31 @@
 },
 {
 "k": "cup",
-"en": "cup or glass",
+"en": "empty cup",
+"de": "–",
+"q": "",
+"cat": "nonfood",
+"db": null
+},
+{
+"k": "glass",
+"en": "empty drinking glass",
+"de": "–",
+"q": "",
+"cat": "nonfood",
+"db": null
+},
+{
+"k": "mug",
+"en": "empty mug",
+"de": "–",
+"q": "",
+"cat": "nonfood",
+"db": null
+},
+{
+"k": "bottle",
+"en": "bottle",
 "de": "–",
 "q": "",
 "cat": "nonfood",

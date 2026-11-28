@@ -172,3 +172,22 @@ exp.train = { dim, n: N.all.length, q: q8.toString('base64'), scale: 1 / 254, ..
 exp.measured = { date: new Date().toISOString(), test1: R.p4.test1_known, coverage: R.p4.test1_intervalCoverage, split: R.split };
 fs.writeFileSync('foodscan/model4.json', JSON.stringify(exp)); fs.writeFileSync('foodscan/bench4-report.json', JSON.stringify(R, null, 1));
 console.log(JSON.stringify(R, null, 1)); log('model4.json', Math.round(fs.statSync('foodscan/model4.json').size / 1024), 'KB');
+
+// ---------- Quantisierung: INT8 (aktuell) vs. FP16 / FP32 / Q4 – gleiche 120 Validierungsgerichte, gleiches Endmodell ----------
+try {
+  const M = exp; const sub = val.slice(0, 120); const imgs = [];
+  for (const d of sub) { const r = await get(`${BASE}/imagery/realsense_overhead/${d.id}/rgb.png`); if (r) imgs.push([d, await RawImage.fromBlob(new Blob([Buffer.from(await r.arrayBuffer())]))]); }
+  const qres = {};
+  for (const dt of ['q8', 'fp16', 'fp32', 'q4']) {
+    let mdl; try { mdl = await CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32', { dtype: dt }); } catch (e) { qres[dt] = { error: String(e.message).slice(0, 80) }; continue; }
+    const pk = [], tt = []; let ms = 0;
+    for (const [d, img] of imgs) { const cs = Core.crops(img.width, img.height); const crs = []; for (const c of cs) crs.push(await img.crop([c.x, c.y, c.x + c.w - 1, c.y + c.h - 1]));
+      const t0 = Date.now(); const { image_embeds } = await mdl(await proc(crs)); ms += Date.now() - t0; const dd = image_embeds.dims[1];
+      const embs = cs.map((_, i) => Array.from(image_embeds.data.subarray(i * dd, (i + 1) * dd))); pk.push(Core.estimate4(embs, T, M, {}).kcal); tt.push(d.kcal); }
+    const f = fs.readdirSync('foodscan/models/Xenova/clip-vit-base-patch32/onnx').find((x) => x.startsWith('vision_model') && (dt === 'q8' ? x.includes('quantized') : dt === 'fp32' ? x === 'vision_model.onnx' : x.includes(dt)));
+    qres[dt] = { ...metrics(pk, tt), msPerScanNode: Math.round(ms / imgs.length), fileMB: f ? Math.round(fs.statSync(`foodscan/models/Xenova/clip-vit-base-patch32/onnx/${f}`).size / 1048576) : null };
+    log('Quantisierung', dt, JSON.stringify(qres[dt]));
+  }
+  R.quantization = qres;
+} catch (e) { R.quantization = { error: String(e) }; }
+fs.writeFileSync('foodscan/bench4-report.json', JSON.stringify(R, null, 1));

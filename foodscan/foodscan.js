@@ -12,6 +12,8 @@
 
   async function load(onProgress) {
     if (S.model) return S;
+    try { if (navigator.storage && navigator.storage.persist) S.persisted = await navigator.storage.persist(); } catch (e) {}
+    S.tLoad0 = performance.now(); S.wasCached = await isCached();
     if (S.loading) return S.loading;
     S.loading = (async () => {
       const [T, C, M2] = await Promise.all([fetch(BASE + 'text-emb.json').then((r) => r.json()), fetch(BASE + 'calib.json').then((r) => r.json()), fetch(BASE + 'model2.json').then((r) => r.ok ? r.json() : null).catch(() => null)]);
@@ -27,7 +29,7 @@
       if (navigator.gpu) { try { const a = await navigator.gpu.requestAdapter(); if (a) dev = 'webgpu'; } catch (e) {} }
       try { S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: 'q8', device: dev, progress_callback: prog }); }
       catch (e) { if (dev === 'wasm') throw e; dev = 'wasm'; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: 'q8', device: 'wasm', progress_callback: prog }); }
-      S.device = dev;
+      S.device = dev; S.loadMs = Math.round(performance.now() - S.tLoad0);
       if (M2 && M2.needDepth) { S.depth = await tf.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { dtype: M2.depthDtype || 'q8', device: dev === 'webgpu' ? 'webgpu' : 'wasm', progress_callback: prog }).catch(() => null); }
       return S;
     })();
@@ -68,8 +70,10 @@
       // Persönliche Korrektur NUR für dasselbe Hauptlebensmittel (keine Übertragung auf andere Gerichte)
       const main = res.items[0] && res.items[0].k; const pf = main ? personalFactor(main) : null;
       if (pf && !mem) { res.est.kcal = Math.round(res.est.kcal * pf.f); res.est.lo = Math.round(res.est.lo * pf.f); res.est.hi = Math.round(res.est.hi * pf.f); res.est.personal = pf; }
-      const target = mem ? mem.kcal : res.est.kcal, cur = res.items.reduce((s, it) => s + (it.kcal || 0), 0);
-      if (cur > 0 && target > 0) { const f = target / cur; res.items.forEach((it) => { it.grams = Math.max(3, Math.round(it.grams * f)); it.kcal = it.db && it.db.kcal != null ? Math.round(it.db.kcal * it.grams / 100) : null; }); }
+      res.items.forEach((it) => { if (it.cat === 'drink') { it.grams = 250; it.kcal = it.db && it.db.kcal != null ? Math.round(it.db.kcal * 2.5) : null; } });
+      const food = res.items.filter((it) => it.cat !== 'drink'); res.hasDrink = food.length < res.items.length;
+      const target = mem ? mem.kcal : res.est.kcal, cur = food.reduce((s, it) => s + (it.kcal || 0), 0);
+      if (cur > 0 && target > 0) { const f = target / cur; food.forEach((it) => { it.grams = Math.max(3, Math.round(it.grams * f)); it.kcal = it.db && it.db.kcal != null ? Math.round(it.db.kcal * it.grams / 100) : null; }); }
       res.embWhole = embs[0];
     }
     res.ms = Math.round(performance.now() - t0); res.device = S.device; res.canvas = canvas; res.crops = cs;
