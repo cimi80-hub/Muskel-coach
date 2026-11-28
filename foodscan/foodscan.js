@@ -30,6 +30,10 @@
       try { S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: dev, progress_callback: prog }); }
       catch (e) { if (dev === 'wasm') throw e; dev = 'wasm'; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: 'wasm', progress_callback: prog }); }
       S.dtype = DT;
+      // WebGPU-Selbsttest: Bild mit bekanntem Ergebnis (aus WASM) – manche WebGPU-Umgebungen rechnen 8-Bit-Modelle falsch (Kosinus 0,3 statt ≈1)
+      if (dev === 'webgpu') { const key = 'dmc_fs_gpu1_' + DT; let ok = null; try { ok = localStorage.getItem(key); } catch (e) {}
+        if (ok === null) { ok = (await gpuSelfTest(tf, DT)) ? '1' : '0'; try { localStorage.setItem(key, ok); } catch (e) {} }
+        if (ok !== '1') { try { S.model.dispose && S.model.dispose(); } catch (e) {} dev = 'wasm'; S.gpuRejected = true; S.model = await tf.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: DT, device: 'wasm', progress_callback: prog }); } }
       S.device = dev; S.loadMs = Math.round(performance.now() - S.tLoad0);
       if (M2 && M2.needDepth) { S.depth = await tf.pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { dtype: M2.depthDtype || 'q8', device: dev === 'webgpu' ? 'webgpu' : 'wasm', progress_callback: prog }).catch(() => null); }
       return S;
@@ -47,6 +51,12 @@
 
   function jpegB64(canvas, max = 512, q = 0.82) { const sc = Math.min(1, max / Math.max(canvas.width, canvas.height)); const c = document.createElement('canvas'); c.width = Math.round(canvas.width * sc); c.height = Math.round(canvas.height * sc);
     c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; }
+  async function gpuSelfTest(tf, DT) {
+    try { const ref = await fetch(BASE + 'selftest-' + DT + '.json').then((r) => r.ok ? r.json() : null); if (!ref) return false;
+      const blob = await fetch(BASE + ref.image).then((r) => r.blob()); const { raw } = await toRaw(blob); const c = FoodScanCore.crops(raw.width, raw.height)[0];
+      const { image_embeds } = await S.model(await S.proc([await raw.crop([c.x, c.y, c.x + c.w - 1, c.y + c.h - 1])])); const e = Array.from(image_embeds.data.subarray(0, image_embeds.dims[1]));
+      let s = 0, x = 0, y = 0; for (let i = 0; i < e.length; i++) { s += e[i] * ref.emb[i]; x += e[i] ** 2; y += ref.emb[i] ** 2; } S.gpuCos = Math.round(s / Math.sqrt(x * y) * 1000) / 1000; return S.gpuCos >= 0.95;
+    } catch (err) { return false; } }
   async function scan(file, opt = {}) {
     await load(opt.onProgress);
     const t0 = performance.now();

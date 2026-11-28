@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import { env, AutoProcessor, CLIPVisionModelWithProjection, RawImage } from '@huggingface/transformers';
 const require = createRequire(import.meta.url); const Core = require(path.resolve('foodscan/foodscan-core.js'));
 env.cacheDir = path.resolve('foodscan/models'); env.allowLocalModels = false;
-const CACHE = '/tmp/fscache'; fs.mkdirSync(CACHE, { recursive: true });
+const DT = process.env.FEAT_DTYPE || 'q8'; const SUF = DT === 'q8' ? '' : '-' + DT; const CACHE = DT === 'q8' ? '/tmp/fscache' : '/tmp/fscache-' + DT; fs.mkdirSync(CACHE, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const T = JSON.parse(fs.readFileSync('foodscan/text-emb.json', 'utf8'));
 const BASE = 'https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset';
@@ -16,11 +16,13 @@ for (const cafe of ['cafe1', 'cafe2']) { const txt = await (await get(`${BASE}/m
 const ids = async (n) => (await (await get(`${BASE}/dish_ids/splits/${n}`)).text()).split(/\s+/).filter((x) => D.has(x));
 const okD = (id) => { const d = D.get(id); return d.mass >= 10 && d.kcal > 0; };
 const tr1 = (await ids('rgb_train_ids.txt')).filter((id) => D.get(id).cafe === 'cafe1' && okD(id)), te1 = (await ids('rgb_test_ids.txt')).filter((id) => D.get(id).cafe === 'cafe1' && okD(id));
+// 40 Abschluss-Testgerichte (Seed-7-Reihenfolge, Plätze 0–39) werden hier NIE verwendet – auch nicht für Testberichte
+{ let sd = 7; const rr = () => (sd = (sd * 1103515245 + 12345) % 2147483648) / 2147483648; const hold = new Set([...te1].sort(() => rr() - 0.5).slice(0, 40)); te1.splice(0, te1.length, ...te1.filter((id) => !hold.has(id))); }
 const c2 = [...D.values()].filter((d) => d.cafe === 'cafe2' && okD(d.id)).map((d) => d.id);
 log('Cafe1 train', tr1.length, 'test', te1.length, '· Cafe2 (neu)', c2.length);
 
 const proc = await AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
-const vm = await CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32', { dtype: 'q8' });
+const vm = await CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32', { dtype: DT });
 async function embedImg(img) { const cs = Core.crops(img.width, img.height); const crs = []; for (const c of cs) crs.push(await img.crop([c.x, c.y, c.x + c.w - 1, c.y + c.h - 1]));
   const { image_embeds } = await vm(await proc(crs)); const d = image_embeds.dims[1]; return cs.map((_, i) => Array.from(image_embeds.data.subarray(i * d, (i + 1) * d), (x) => Math.round(x * 1e4) / 1e4)); }
 const imgCache = new Map();
@@ -189,8 +191,8 @@ exp.measured = { date: new Date().toISOString(), test1: R.p4.test1_known, covera
   const lowI = st.map((s, i) => i).filter((i) => st[i] < thr), hiI = st.map((s, i) => i).filter((i) => st[i] >= thr);
   R.confidence = { trainedOn: 'val (fit-Modelle)', valAUC: auc(sv, yv), testAUC: auc(st, yt), thrOnline: thr, test: { routedShare: +(lowI.length / st.length * 100).toFixed(1), MedAPE_routed: med(lowI.map((i) => ae[i])), MedAPE_kept: med(hiI.map((i) => ae[i])), MedAPE_all: med(ae) }, testQuartiles: buckets, weights: Object.fromEntries(K.map((k, j) => [k, C.w[j]])) };
   log('Sicherheitswert', JSON.stringify(R.confidence)); }
-fs.writeFileSync('foodscan/model4.json', JSON.stringify(exp)); fs.writeFileSync('foodscan/bench4-report.json', JSON.stringify(R, null, 1));
-console.log(JSON.stringify(R, null, 1)); log('model4.json', Math.round(fs.statSync('foodscan/model4.json').size / 1024), 'KB');
+exp.featDtype = DT; R.featDtype = DT; fs.writeFileSync(`foodscan/model4${SUF}.json`, JSON.stringify(exp)); fs.writeFileSync(`foodscan/bench4-report${SUF}.json`, JSON.stringify(R, null, 1));
+console.log(JSON.stringify(R, null, 1)); log('model4', DT, Math.round(fs.statSync(`foodscan/model4${SUF}.json`).size / 1024), 'KB'); if (process.env.SKIP_QUANT) process.exit(0);
 
 // ---------- Quantisierung: INT8 (aktuell) vs. FP16 / FP32 / Q4 – gleiche 120 Validierungsgerichte, gleiches Endmodell ----------
 try {
@@ -209,4 +211,4 @@ try {
   }
   R.quantization = qres;
 } catch (e) { R.quantization = { error: String(e) }; }
-fs.writeFileSync('foodscan/bench4-report.json', JSON.stringify(R, null, 1));
+fs.writeFileSync(`foodscan/bench4-report${SUF}.json`, JSON.stringify(R, null, 1));

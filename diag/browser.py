@@ -1,4 +1,4 @@
-# Browser-Inferenz (Chrome wie in der App): WASM/WebGPU × q8/fp16 vs. Node auf denselben Bildern
+# Browser-Inferenz (Chrome wie in der App): WASM/WebGPU × q8/fp16 vs. Node – inkl. WebGPU-Selbsttest (Rückfall auf WASM)
 import asyncio, json, math
 from playwright.async_api import async_playwright
 ids=json.load(open('/tmp/diag/ids.json')); node={r['id']:r for r in json.load(open('/tmp/diag/node.json'))}

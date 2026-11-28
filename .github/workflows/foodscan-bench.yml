@@ -1,8 +1,10 @@
 name: FoodScan Phase 4 – Benchmark
+# Je Modell-Genauigkeit (q8 / uint8 / fp16) eigene Merkmale + eigenes Schätzmodell. Text-Embeddings bleiben fest (Vorlagensatz B).
+# Die 40 Abschluss-Testgerichte werden in keinem Job verwendet.
 on:
   push:
     branches: [foodscan]
-    paths: ['tools/foodscan/**', '.github/workflows/foodscan-bench.yml']
+    paths: ['tools/foodscan/bench4.mjs', '.github/workflows/foodscan-bench.yml']
 permissions:
   contents: write
 concurrency:
@@ -11,46 +13,36 @@ concurrency:
 jobs:
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dt: [q8, uint8, fp16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - name: Abhängigkeiten
-        run: |
-          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 2>&1 | tail -1
-          pip install pyarrow >/dev/null 2>&1 && echo pyarrow ok
+        run: mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 2>&1 | tail -1
       - name: Merkmal-Cache laden
         uses: actions/cache/restore@v4
         with:
-          path: /tmp/fscache
-          key: n5k-feat-v3-${{ github.run_id }}
-          restore-keys: |
-            n5k-feat-v4-
-            n5k-feat-v3-
-      - name: Text-Embeddings (2 Vorlagen-Sätze)
-        env: { N_DISH: '0' }
-        run: ln -sf /tmp/fs/node_modules node_modules && node tools/foodscan/build.mjs 2>&1 | tail -3
-      - name: Merkmale = Browser-Weg (q8)? Prüfung
-        run: |
-          node tools/foodscan/embcheck.mjs > /tmp/ec.log 2>&1 || true; grep -E "^\{|REBUILD" /tmp/ec.log
-          if grep -q "REBUILD=1" /tmp/ec.log; then mv /tmp/fscache /tmp/fscache_old 2>/dev/null; mkdir -p /tmp/fscache; echo "Cache wird mit q8 neu aufgebaut"; fi
-          cp /tmp/embcheck.json foodscan/embcheck-report.json
-      - name: Erkennung Food-101 (Auswahl auf 1–10, Test auf 11–20)
-        run: python3 tools/foodscan/f101.py 20 && node tools/foodscan/f101.mjs 2>&1 | grep -E "chosen|overall|validation" | head
-      - name: Benchmark Phase 4 (adaptiv, Makros, DB-Hybrid)
-        run: node --max-old-space-size=6500 tools/foodscan/bench4.mjs 2>&1 | tee /tmp/bench.log | grep -vE '^\s+"?-?[0-9]' | tail -300
+          path: ${{ matrix.dt == 'q8' && '/tmp/fscache' || format('/tmp/fscache-{0}', matrix.dt) }}
+          key: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-${{ github.run_id }}
+          restore-keys: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-
+      - name: Benchmark (${{ matrix.dt }})
+        env: { FEAT_DTYPE: '${{ matrix.dt }}', SKIP_QUANT: '1' }
+        run: ln -sf /tmp/fs/node_modules node_modules && node --max-old-space-size=6500 tools/foodscan/bench4.mjs 2>&1 | tee /tmp/bench.log | grep -vE '^\s+"?-?[0-9]' | tail -120
       - name: Merkmal-Cache speichern
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: /tmp/fscache
-          key: n5k-feat-v4-${{ github.run_id }}
+          path: ${{ matrix.dt == 'q8' && '/tmp/fscache' || format('/tmp/fscache-{0}', matrix.dt) }}
+          key: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-${{ github.run_id }}
       - name: Ergebnisse speichern
-        if: always()
+        if: success()
         run: |
-          rm -f node_modules
-          find foodscan/models -name "*.onnx" ! -name "vision_model_quantized.onnx" -delete; rm -rf foodscan/models/onnx-community
+          rm -f node_modules; git checkout -- foodscan/text-emb.json 2>/dev/null || true
+          S=$([ "${{ matrix.dt }}" = q8 ] && echo "" || echo "-${{ matrix.dt }}")
           git config user.name "foodscan-bot"; git config user.email "actions@github.com"
-          git add foodscan; git commit -m "FoodScan Phase 3: Benchmark-Ergebnisse" || true
-          git pull --rebase -X theirs || true; git push
+          for i in 1 2 3 4 5; do git add foodscan/model4$S.json foodscan/bench4-report$S.json; git commit -m "FoodScan Benchmark (${{ matrix.dt }})" || true; git pull --rebase -X theirs && git push && break; sleep $((RANDOM % 20 + 5)); done
