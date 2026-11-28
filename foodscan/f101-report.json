@@ -2,16 +2,16 @@
  "chosen": "B (7 Vorlagen)",
  "validation": {
   "A": [
-   68,
-   84.1
+   67.8,
+   83.3
   ],
   "B": [
-   70.2,
-   84.7
+   70,
+   84.3
   ]
  },
- "overallTop1": 68.4,
- "overallTop3": 86.5,
+ "overallTop1": 68.2,
+ "overallTop3": 85.9,
  "n": 510,
  "perClass": {
   "pizza": {
@@ -214,7 +214,7 @@
   },
   "baklava": {
    "top1": 50,
-   "top3": 90,
+   "top3": 80,
    "n": 10,
    "oft": "baklava:5 salmon:1"
   },
@@ -243,14 +243,14 @@
    "oft": "soup:6 noodle_soup:3"
   },
   "miso_soup": {
-   "top1": 40,
+   "top1": 30,
    "top3": 100,
    "n": 10,
-   "oft": "noodle_soup:4 soup:4"
+   "oft": "noodle_soup:4 soup:3"
   },
   "french_onion_soup": {
    "top1": 20,
-   "top3": 40,
+   "top3": 20,
    "n": 10,
    "oft": "soup:2 gravy:1"
   },
