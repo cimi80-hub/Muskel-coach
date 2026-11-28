@@ -1,0 +1,48 @@
+name: FoodScan Phase 4 – Benchmark
+# Je Modell-Genauigkeit (q8 / uint8 / fp16) eigene Merkmale + eigenes Schätzmodell. Text-Embeddings bleiben fest (Vorlagensatz B).
+# Die 40 Abschluss-Testgerichte werden in keinem Job verwendet.
+on:
+  push:
+    branches: [foodscan]
+    paths: ['tools/foodscan/bench4.mjs', '.github/workflows/foodscan-bench.yml']
+permissions:
+  contents: write
+concurrency:
+  group: foodscan-bench
+  cancel-in-progress: true
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dt: [q8, uint8, fp16]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Abhängigkeiten
+        run: mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 2>&1 | tail -1
+      - name: Merkmal-Cache laden
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ matrix.dt == 'q8' && '/tmp/fscache' || format('/tmp/fscache-{0}', matrix.dt) }}
+          key: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-${{ github.run_id }}
+          restore-keys: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-
+      - name: Benchmark (${{ matrix.dt }})
+        env: { FEAT_DTYPE: '${{ matrix.dt }}', SKIP_QUANT: '1' }
+        run: ln -sf /tmp/fs/node_modules node_modules && node --max-old-space-size=6500 tools/foodscan/bench4.mjs 2>&1 | tee /tmp/bench.log | grep -vE '^\s+"?-?[0-9]' | tail -120
+      - name: Merkmal-Cache speichern
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ matrix.dt == 'q8' && '/tmp/fscache' || format('/tmp/fscache-{0}', matrix.dt) }}
+          key: n5k-feat-${{ matrix.dt == 'q8' && 'v4' || format('{0}-v1', matrix.dt) }}-${{ github.run_id }}
+      - name: Ergebnisse speichern
+        if: success()
+        run: |
+          rm -f node_modules; git checkout -- foodscan/text-emb.json 2>/dev/null || true
+          S=$([ "${{ matrix.dt }}" = q8 ] && echo "" || echo "-${{ matrix.dt }}")
+          git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          for i in 1 2 3 4 5; do git add foodscan/model4$S.json foodscan/bench4-report$S.json; git commit -m "FoodScan Benchmark (${{ matrix.dt }})" || true; git pull --rebase -X theirs && git push && break; sleep $((RANDOM % 20 + 5)); done

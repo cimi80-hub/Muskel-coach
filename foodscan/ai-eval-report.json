@@ -1,0 +1,5182 @@
+{
+ "date": "2026-11-28T17:20:50.502Z",
+ "design": "Nutrition5k cafe1 Test, Seed 7: 0–39 Abschluss (gesperrt), 40–89 Kalibrierung",
+ "calibration": {
+  "n": 37,
+  "local": {
+   "n": 37,
+   "MedAPE": 38.1,
+   "WAPE": 31.2,
+   "bias": 9.3,
+   "lt20": 29.7,
+   "MAE": 82.8
+  },
+  "variants": {
+   "gem_p1_512": {
+    "kcal": {
+     "n": 37,
+     "MedAPE": 26.4,
+     "WAPE": 25.9,
+     "bias": -4.6,
+     "lt20": 40.5,
+     "MAE": 68.7
+    },
+    "avgNeurons": 7.84,
+    "avgMs": 3970,
+    "failed": 0
+   },
+   "gem_p2_512": {
+    "kcal": {
+     "n": 31,
+     "MedAPE": 35.6,
+     "WAPE": 37.7,
+     "bias": 0.8,
+     "lt20": 35.5,
+     "MAE": 91.8
+    },
+    "avgNeurons": 4.78,
+    "avgMs": 2041,
+    "failed": 6
+   },
+   "gem_p2_384": {
+    "kcal": {
+     "n": 30,
+     "MedAPE": 36.7,
+     "WAPE": 39.5,
+     "bias": -14.8,
+     "lt20": 36.7,
+     "MAE": 96.6
+    },
+    "avgNeurons": 4.9,
+    "avgMs": 1956,
+    "failed": 7
+   },
+   "gem_p2_256": {
+    "kcal": {
+     "n": 31,
+     "MedAPE": 35.6,
+     "WAPE": 39.4,
+     "bias": -13.4,
+     "lt20": 25.8,
+     "MAE": 98.2
+    },
+    "avgNeurons": 4.8,
+    "avgMs": 2268,
+    "failed": 6
+   },
+   "mis_p1_512": {
+    "kcal": {
+     "n": 37,
+     "MedAPE": 39,
+     "WAPE": 40.6,
+     "bias": 2.5,
+     "lt20": 32.4,
+     "MAE": 107.7
+    },
+    "avgNeurons": 22.61,
+    "avgMs": 2983,
+    "failed": 0
+   }
+  },
+  "chosenVariant": "gem_p1_512",
+  "routingGrid": [
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 277.8,
+    "neurPerScan": 0.15
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 31,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": 78.4,
+    "neurPerScan": 0.88
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 30,
+    "MedAPE": 33.5,
+    "kcalErrRemovedPer100Neurons": 242.7,
+    "neurPerScan": 1.35
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 30.2,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": 152.3,
+    "neurPerScan": 1.81
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 30.5,
+    "MedAPE": 33.5,
+    "kcalErrRemovedPer100Neurons": 69.9,
+    "neurPerScan": 2.71
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 28,
+    "MedAPE": 27,
+    "kcalErrRemovedPer100Neurons": 216.2,
+    "neurPerScan": 3.97
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 27.4,
+    "MedAPE": 29.1,
+    "kcalErrRemovedPer100Neurons": 188.2,
+    "neurPerScan": 5.44
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 22.8,
+    "MedAPE": 26.2,
+    "kcalErrRemovedPer100Neurons": 301.5,
+    "neurPerScan": 7.43
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 25.9,
+    "MedAPE": 26.4,
+    "kcalErrRemovedPer100Neurons": 179.4,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 138.9,
+    "neurPerScan": 0.15
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 30.5,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": 213.6,
+    "neurPerScan": 0.88
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 29.1,
+    "MedAPE": 31.5,
+    "kcalErrRemovedPer100Neurons": 417.5,
+    "neurPerScan": 1.35
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 28.6,
+    "MedAPE": 26.2,
+    "kcalErrRemovedPer100Neurons": 389.6,
+    "neurPerScan": 1.81
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 28.7,
+    "MedAPE": 25.1,
+    "kcalErrRemovedPer100Neurons": 244.3,
+    "neurPerScan": 2.71
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 26.8,
+    "MedAPE": 25.1,
+    "kcalErrRemovedPer100Neurons": 293,
+    "neurPerScan": 3.97
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 26.3,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 237.9,
+    "neurPerScan": 5.44
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 23.5,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 276.5,
+    "neurPerScan": 7.43
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "mean",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 25,
+    "MedAPE": 24.8,
+    "kcalErrRemovedPer100Neurons": 209,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 155.1,
+    "neurPerScan": 0.15
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 30.5,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": 212.8,
+    "neurPerScan": 0.88
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 29.5,
+    "MedAPE": 33.5,
+    "kcalErrRemovedPer100Neurons": 338.1,
+    "neurPerScan": 1.35
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 28.8,
+    "MedAPE": 31.5,
+    "kcalErrRemovedPer100Neurons": 350.8,
+    "neurPerScan": 1.81
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 29,
+    "MedAPE": 31.5,
+    "kcalErrRemovedPer100Neurons": 219.8,
+    "neurPerScan": 2.71
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 26.6,
+    "MedAPE": 26,
+    "kcalErrRemovedPer100Neurons": 310.8,
+    "neurPerScan": 3.97
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 26,
+    "MedAPE": 25.3,
+    "kcalErrRemovedPer100Neurons": 253.8,
+    "neurPerScan": 5.44
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 22.9,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 295.5,
+    "neurPerScan": 7.43
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "gem_p1_512",
+    "fz": "geo",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 24.7,
+    "MedAPE": 24.3,
+    "kcalErrRemovedPer100Neurons": 221.5,
+    "neurPerScan": 7.84
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 86.7,
+    "neurPerScan": 0.47
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 31.9,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": -55.4,
+    "neurPerScan": 3.05
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 32.1,
+    "MedAPE": 44.6,
+    "kcalErrRemovedPer100Neurons": -50.2,
+    "neurPerScan": 4.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 34.7,
+    "MedAPE": 44.6,
+    "kcalErrRemovedPer100Neurons": -140,
+    "neurPerScan": 6.54
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 34.3,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": -93.9,
+    "neurPerScan": 8.79
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 34.7,
+    "MedAPE": 33.5,
+    "kcalErrRemovedPer100Neurons": -71.3,
+    "neurPerScan": 12.8
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 38,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": -109,
+    "neurPerScan": 16.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 41.3,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -124.6,
+    "neurPerScan": 21.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "online",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 40.6,
+    "MedAPE": 39,
+    "kcalErrRemovedPer100Neurons": -110.4,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 43.4,
+    "neurPerScan": 0.47
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 31.1,
+    "MedAPE": 42.4,
+    "kcalErrRemovedPer100Neurons": 6.3,
+    "neurPerScan": 3.05
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 30.9,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 15.9,
+    "neurPerScan": 4.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 32.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": -41.1,
+    "neurPerScan": 6.54
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 31.4,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": -6,
+    "neurPerScan": 8.79
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 31.6,
+    "MedAPE": 33.4,
+    "kcalErrRemovedPer100Neurons": -7,
+    "neurPerScan": 12.8
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 33.1,
+    "MedAPE": 33.4,
+    "kcalErrRemovedPer100Neurons": -30.6,
+    "neurPerScan": 16.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 33.3,
+    "MedAPE": 31.5,
+    "kcalErrRemovedPer100Neurons": -26.3,
+    "neurPerScan": 21.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "mean",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 32.7,
+    "MedAPE": 31,
+    "kcalErrRemovedPer100Neurons": -17,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 0,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 5,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 10,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 15,
+    "share": 0,
+    "WAPE": 31.2,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 0,
+    "neurPerScan": 0
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 20,
+    "share": 2.7,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 48.4,
+    "neurPerScan": 0.47
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 25,
+    "share": 16.2,
+    "WAPE": 31.1,
+    "MedAPE": 38.1,
+    "kcalErrRemovedPer100Neurons": 10.5,
+    "neurPerScan": 3.05
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 30,
+    "share": 24.3,
+    "WAPE": 31,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": 14.6,
+    "neurPerScan": 4.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 35,
+    "share": 32.4,
+    "WAPE": 31.8,
+    "MedAPE": 33.6,
+    "kcalErrRemovedPer100Neurons": -24.9,
+    "neurPerScan": 6.54
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 40,
+    "share": 43.2,
+    "WAPE": 31,
+    "MedAPE": 33.5,
+    "kcalErrRemovedPer100Neurons": 6.7,
+    "neurPerScan": 8.79
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 45,
+    "share": 59.5,
+    "WAPE": 30.9,
+    "MedAPE": 32.1,
+    "kcalErrRemovedPer100Neurons": 7.4,
+    "neurPerScan": 12.8
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 50,
+    "share": 75.7,
+    "WAPE": 32.6,
+    "MedAPE": 32.5,
+    "kcalErrRemovedPer100Neurons": -21.8,
+    "neurPerScan": 16.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 32.9,
+    "MedAPE": 31.5,
+    "kcalErrRemovedPer100Neurons": -20.7,
+    "neurPerScan": 21.48
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 60,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 65,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 70,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 75,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 80,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 85,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 90,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 95,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   },
+   {
+    "name": "mis_p1_512",
+    "fz": "geo",
+    "thr": 100,
+    "share": 100,
+    "WAPE": 32.2,
+    "MedAPE": 31.4,
+    "kcalErrRemovedPer100Neurons": -11.7,
+    "neurPerScan": 22.61
+   }
+  ],
+  "decision": {
+   "gemma": {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 22.8,
+    "MedAPE": 26.2,
+    "kcalErrRemovedPer100Neurons": 301.5,
+    "neurPerScan": 7.43
+   },
+   "mistral": null,
+   "useMistral": false,
+   "chosen": {
+    "name": "gem_p1_512",
+    "fz": "online",
+    "thr": 55,
+    "share": 94.6,
+    "WAPE": 22.8,
+    "MedAPE": 26.2,
+    "kcalErrRemovedPer100Neurons": 301.5,
+    "neurPerScan": 7.43
+   },
+   "onlineHelps": true
+  },
+  "appliedConfig": {
+   "promptV": 1,
+   "imgMax": 512,
+   "imgQ": 82,
+   "thrOnline": 55,
+   "fusion": "online"
+  },
+  "applyResult": {
+   "ok": true,
+   "cfg": {
+    "enabled": 1,
+    "userDaily": 10,
+    "freeTotal": 10000,
+    "poolUser": 8000,
+    "poolMaster": 1500,
+    "buffer": 500,
+    "thrOnline": 55,
+    "model": "@cf/google/gemma-4-26b-a4b-it",
+    "maxOut": 450,
+    "dynamic": 1,
+    "cacheDays": 14,
+    "maxFail": 8,
+    "useLocalHints": 1,
+    "allowDry": 0,
+    "promptV": 1,
+    "imgMax": 512,
+    "imgQ": 82,
+    "allowMistral": 0,
+    "syncMin": 5,
+    "failGlobal": 2000
+   }
+  }
+ },
+ "holdout": {
+  "n": 34,
+  "settings": {
+   "variant": "gem_p1_512",
+   "thr": 55,
+   "fusion": "online"
+  },
+  "kcal": {
+   "offline": {
+    "n": 34,
+    "MedAPE": 31.6,
+    "WAPE": 24.3,
+    "bias": 3,
+    "lt20": 44.1,
+    "MAE": 68.5
+   },
+   "gemma": {
+    "n": 33,
+    "MedAPE": 43.9,
+    "WAPE": 47.2,
+    "bias": -4.3,
+    "lt20": 15.2,
+    "MAE": 135.8
+   },
+   "mistral": {
+    "n": 34,
+    "MedAPE": 46,
+    "WAPE": 48.8,
+    "bias": 14.2,
+    "lt20": 26.5,
+    "MAE": 137.4
+   },
+   "hybrid": {
+    "n": 34,
+    "MedAPE": 48.4,
+    "WAPE": 44,
+    "bias": 1.1,
+    "lt20": 14.7,
+    "MAE": 124
+   }
+  },
+  "mass": {
+   "offline": {
+    "n": 34,
+    "MedAPE": 28.7,
+    "WAPE": 20,
+    "bias": 5,
+    "lt20": 47.1,
+    "MAE": 43.3
+   },
+   "gemma": {
+    "n": 33,
+    "MedAPE": 35.4,
+    "WAPE": 29.9,
+    "bias": -8.8,
+    "lt20": 27.3,
+    "MAE": 66.5
+   },
+   "mistral": {
+    "n": 34,
+    "MedAPE": 43,
+    "WAPE": 37.5,
+    "bias": 7.3,
+    "lt20": 26.5,
+    "MAE": 81.2
+   },
+   "hybrid": {
+    "n": 34,
+    "MedAPE": 37.4,
+    "WAPE": 31.8,
+    "bias": -5.2,
+    "lt20": 23.5,
+    "MAE": 68.9
+   }
+  },
+  "p": {
+   "offline": {
+    "n": 34,
+    "MedAPE": 66.3,
+    "WAPE": 34.1,
+    "bias": 5.8,
+    "lt20": 20.6,
+    "MAE": 7.4
+   },
+   "gemma": {
+    "n": 33,
+    "MedAPE": 49.9,
+    "WAPE": 43.8,
+    "bias": -23.8,
+    "lt20": 30.3,
+    "MAE": 9.7
+   },
+   "mistral": {
+    "n": 34,
+    "MedAPE": 59.5,
+    "WAPE": 48.3,
+    "bias": -12.9,
+    "lt20": 20.6,
+    "MAE": 10.5
+   },
+   "hybrid": {
+    "n": 34,
+    "MedAPE": 49.4,
+    "WAPE": 40.7,
+    "bias": -17.3,
+    "lt20": 32.4,
+    "MAE": 8.8
+   }
+  },
+  "c": {
+   "offline": {
+    "n": 34,
+    "MedAPE": 93.7,
+    "WAPE": 42.6,
+    "bias": 12.9,
+    "lt20": 20.6,
+    "MAE": 9.2
+   },
+   "gemma": {
+    "n": 33,
+    "MedAPE": 41.5,
+    "WAPE": 36.9,
+    "bias": -8.1,
+    "lt20": 21.2,
+    "MAE": 8.2
+   },
+   "mistral": {
+    "n": 34,
+    "MedAPE": 44.1,
+    "WAPE": 53.6,
+    "bias": 39.5,
+    "lt20": 32.4,
+    "MAE": 11.6
+   },
+   "hybrid": {
+    "n": 34,
+    "MedAPE": 43,
+    "WAPE": 35.7,
+    "bias": -2.5,
+    "lt20": 23.5,
+    "MAE": 7.8
+   }
+  },
+  "f": {
+   "offline": {
+    "n": 34,
+    "MedAPE": 72.6,
+    "WAPE": 41.5,
+    "bias": 15.5,
+    "lt20": 29.4,
+    "MAE": 5.3
+   },
+   "gemma": {
+    "n": 33,
+    "MedAPE": 99.7,
+    "WAPE": 83.3,
+    "bias": 7.9,
+    "lt20": 12.1,
+    "MAE": 10.8
+   },
+   "mistral": {
+    "n": 34,
+    "MedAPE": 100,
+    "WAPE": 83.3,
+    "bias": 4.6,
+    "lt20": 2.9,
+    "MAE": 10.6
+   },
+   "hybrid": {
+    "n": 34,
+    "MedAPE": 99.7,
+    "WAPE": 80.2,
+    "bias": 12.2,
+    "lt20": 11.8,
+    "MAE": 10.2
+   }
+  },
+  "routing": {
+   "onlineShare": 88.2,
+   "neuronsPerScanAvg": 7.14,
+   "kcalErrRemovedPer100Neurons": -777.3,
+   "deltaWAPEpp": -19.7
+  },
+  "costs": {
+   "gem_p1_512": {
+    "avgNeurons": 8.19,
+    "avgMs": 3941,
+    "failed": 1
+   },
+   "mis_p1_512": {
+    "avgNeurons": 22.01,
+    "avgMs": 2872,
+    "failed": 0
+   }
+  }
+ },
+ "neuronsSpentByEval": 2588.6,
+ "rows": {
+  "calibration": [
+   {
+    "id": "dish_1565974409",
+    "truth": {
+     "kcal": 688.649963,
+     "mass": 228,
+     "p": 51.470001,
+     "c": 5.48,
+     "f": 50
+    },
+    "local": {
+     "kcal": 426,
+     "mass": 163,
+     "p": 33,
+     "c": 10,
+     "f": 27
+    },
+    "conf": 50,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 600,
+      "mass": 160,
+      "p": 30,
+      "c": 4,
+      "f": 53,
+      "neurons": 6.4,
+      "ms": 1782
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 420,
+      "mass": 80,
+      "p": 23,
+      "c": 22,
+      "f": 26,
+      "neurons": 21.3,
+      "ms": 3785
+     }
+    }
+   },
+   {
+    "id": "dish_1561662926",
+    "truth": {
+     "kcal": 288.335541,
+     "mass": 213,
+     "p": 39.169025,
+     "c": 11.059766,
+     "f": 9.284704
+    },
+    "local": {
+     "kcal": 385,
+     "mass": 324,
+     "p": 47,
+     "c": 26,
+     "f": 19
+    },
+    "conf": 50,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 427,
+      "mass": 290,
+      "p": 31,
+      "c": 15,
+      "f": 27,
+      "neurons": 13.4,
+      "ms": 6041
+     },
+     "gem_p2_512": {
+      "kcal": 310,
+      "mass": 120,
+      "p": 26,
+      "c": 0,
+      "f": 22,
+      "neurons": 4.8,
+      "ms": 1534
+     },
+     "gem_p2_384": {
+      "kcal": 290,
+      "mass": 270,
+      "p": 48,
+      "c": 9,
+      "f": 6,
+      "neurons": 6.1,
+      "ms": 2075
+     },
+     "gem_p2_256": {
+      "kcal": 308,
+      "mass": 330,
+      "p": 49,
+      "c": 11,
+      "f": 6,
+      "neurons": 5.9,
+      "ms": 2105
+     },
+     "mis_p1_512": {
+      "kcal": 204,
+      "mass": 290,
+      "p": 34,
+      "c": 7,
+      "f": 4,
+      "neurons": 33.1,
+      "ms": 6407
+     }
+    }
+   },
+   {
+    "id": "dish_1562788568",
+    "truth": {
+     "kcal": 289.203369,
+     "mass": 230,
+     "p": 11.430407,
+     "c": 46.917168,
+     "f": 11.735167
+    },
+    "local": {
+     "kcal": 451,
+     "mass": 284,
+     "p": 35,
+     "c": 40,
+     "f": 25
+    },
+    "conf": 43,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 365,
+      "mass": 310,
+      "p": 15,
+      "c": 57,
+      "f": 9,
+      "neurons": 13.3,
+      "ms": 11715
+     },
+     "gem_p2_512": {
+      "kcal": 475,
+      "mass": 340,
+      "p": 18,
+      "c": 69,
+      "f": 13,
+      "neurons": 5.5,
+      "ms": 1374
+     },
+     "gem_p2_384": {
+      "kcal": 297,
+      "mass": 310,
+      "p": 36,
+      "c": 24,
+      "f": 7,
+      "neurons": 5.9,
+      "ms": 5277
+     },
+     "gem_p2_256": {
+      "kcal": 345,
+      "mass": 420,
+      "p": 36,
+      "c": 29,
+      "f": 9,
+      "neurons": 5.9,
+      "ms": 2154
+     },
+     "mis_p1_512": {
+      "kcal": 433,
+      "mass": 360,
+      "p": 36,
+      "c": 65,
+      "f": 3,
+      "neurons": 25.9,
+      "ms": 3892
+     }
+    }
+   },
+   {
+    "id": "dish_1558718680",
+    "truth": {
+     "kcal": 132.962997,
+     "mass": 23,
+     "p": 5.152,
+     "c": 5.221,
+     "f": 11.385
+    },
+    "local": {
+     "kcal": 283,
+     "mass": 51,
+     "p": 13,
+     "c": 15,
+     "f": 30
+    },
+    "conf": 47,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 6,
+      "c": 6,
+      "f": 15,
+      "neurons": 5.3,
+      "ms": 1645
+     },
+     "gem_p2_512": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 6,
+      "c": 4,
+      "f": 15,
+      "neurons": 4.4,
+      "ms": 1173
+     },
+     "gem_p2_384": {
+      "kcal": 180,
+      "mass": 30,
+      "p": 7,
+      "c": 4,
+      "f": 16,
+      "neurons": 4.4,
+      "ms": 4379
+     },
+     "gem_p2_256": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 6,
+      "c": 4,
+      "f": 15,
+      "neurons": 4.1,
+      "ms": 1219
+     },
+     "mis_p1_512": {
+      "kcal": 280,
+      "mass": 50,
+      "p": 9,
+      "c": 9,
+      "f": 23,
+      "neurons": 17,
+      "ms": 1078
+     }
+    }
+   },
+   {
+    "id": "dish_1565638550",
+    "truth": {
+     "kcal": 277.656799,
+     "mass": 215,
+     "p": 30.124464,
+     "c": 10.055079,
+     "f": 12.71771
+    },
+    "local": {
+     "kcal": 423,
+     "mass": 307,
+     "p": 41,
+     "c": 20,
+     "f": 22
+    },
+    "conf": 47,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 270,
+      "mass": 270,
+      "p": 34,
+      "c": 13,
+      "f": 8,
+      "neurons": 7.2,
+      "ms": 5997
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "kcal": 35,
+      "mass": 150,
+      "p": 3,
+      "c": 4,
+      "f": 0,
+      "neurons": 4.8,
+      "ms": 1292
+     },
+     "gem_p2_256": {
+      "kcal": 310,
+      "mass": 210,
+      "p": 39,
+      "c": 4,
+      "f": 15,
+      "neurons": 5.5,
+      "ms": 1878
+     },
+     "mis_p1_512": {
+      "kcal": 485,
+      "mass": 450,
+      "p": 61,
+      "c": 19,
+      "f": 19,
+      "neurons": 27.4,
+      "ms": 4527
+     }
+    }
+   },
+   {
+    "id": "dish_1564687013",
+    "truth": {
+     "kcal": 330.840851,
+     "mass": 224,
+     "p": 32.21138,
+     "c": 14.725341,
+     "f": 26.888262
+    },
+    "local": {
+     "kcal": 442,
+     "mass": 160,
+     "p": 33,
+     "c": 17,
+     "f": 29
+    },
+    "conf": 41,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 290,
+      "mass": 200,
+      "p": 31,
+      "c": 8,
+      "f": 14,
+      "neurons": 6.4,
+      "ms": 2035
+     },
+     "gem_p2_512": {
+      "kcal": 300,
+      "mass": 120,
+      "p": 32,
+      "c": 0,
+      "f": 18,
+      "neurons": 4.8,
+      "ms": 1383
+     },
+     "gem_p2_384": {
+      "kcal": 345,
+      "mass": 310,
+      "p": 36,
+      "c": 14,
+      "f": 17,
+      "neurons": 5.4,
+      "ms": 1002
+     },
+     "gem_p2_256": {
+      "kcal": 445,
+      "mass": 300,
+      "p": 45,
+      "c": 10,
+      "f": 25,
+      "neurons": 5.4,
+      "ms": 2421
+     },
+     "mis_p1_512": {
+      "kcal": 415,
+      "mass": 470,
+      "p": 32,
+      "c": 37,
+      "f": 16,
+      "neurons": 32.1,
+      "ms": 6434
+     }
+    }
+   },
+   {
+    "id": "dish_1561654346",
+    "truth": {
+     "kcal": 79.195488,
+     "mass": 84,
+     "p": 2.744276,
+     "c": 10.449209,
+     "f": 3.691355
+    },
+    "local": {
+     "kcal": 129,
+     "mass": 123,
+     "p": 3,
+     "c": 15,
+     "f": 8
+    },
+    "conf": 34,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 46,
+      "mass": 140,
+      "p": 3,
+      "c": 6,
+      "f": 1,
+      "neurons": 7,
+      "ms": 2725
+     },
+     "gem_p2_512": {
+      "kcal": 46,
+      "mass": 170,
+      "p": 3,
+      "c": 7,
+      "f": 1,
+      "neurons": 5.5,
+      "ms": 2123
+     },
+     "gem_p2_384": {
+      "kcal": 69,
+      "mass": 170,
+      "p": 5,
+      "c": 9,
+      "f": 1,
+      "neurons": 5.3,
+      "ms": 1814
+     },
+     "gem_p2_256": {
+      "kcal": 44,
+      "mass": 170,
+      "p": 3,
+      "c": 7,
+      "f": 1,
+      "neurons": 5.3,
+      "ms": 2037
+     },
+     "mis_p1_512": {
+      "kcal": 125,
+      "mass": 200,
+      "p": 8,
+      "c": 11,
+      "f": 7,
+      "neurons": 24,
+      "ms": 3706
+     }
+    }
+   },
+   {
+    "id": "dish_1567107839",
+    "truth": {
+     "kcal": 174.284485,
+     "mass": 156,
+     "p": 18.763048,
+     "c": 11.980703,
+     "f": 16.46933
+    },
+    "local": {
+     "kcal": 208,
+     "mass": 185,
+     "p": 24,
+     "c": 14,
+     "f": 16
+    },
+    "conf": 26,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 225,
+      "mass": 120,
+      "p": 16,
+      "c": 10,
+      "f": 13,
+      "neurons": 6.5,
+      "ms": 1519
+     },
+     "gem_p2_512": {
+      "kcal": 240,
+      "mass": 120,
+      "p": 4,
+      "c": 22,
+      "f": 16,
+      "neurons": 4.4,
+      "ms": 1062
+     },
+     "gem_p2_384": {
+      "kcal": 280,
+      "mass": 120,
+      "p": 6,
+      "c": 22,
+      "f": 18,
+      "neurons": 4.1,
+      "ms": 1063
+     },
+     "gem_p2_256": {
+      "kcal": 350,
+      "mass": 210,
+      "p": 31,
+      "c": 1,
+      "f": 22,
+      "neurons": 5.3,
+      "ms": 1538
+     },
+     "mis_p1_512": {
+      "kcal": 252,
+      "mass": 120,
+      "p": 20,
+      "c": 12,
+      "f": 14,
+      "neurons": 22,
+      "ms": 2780
+     }
+    }
+   },
+   {
+    "id": "dish_1559850314",
+    "truth": {
+     "kcal": 296.617004,
+     "mass": 100,
+     "p": 11.005,
+     "c": 17.028999,
+     "f": 23.317999
+    },
+    "local": {
+     "kcal": 219,
+     "mass": 120,
+     "p": 8,
+     "c": 26,
+     "f": 17
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 275,
+      "mass": 120,
+      "p": 9,
+      "c": 15,
+      "f": 20,
+      "neurons": 8,
+      "ms": 3240
+     },
+     "gem_p2_512": {
+      "kcal": 337,
+      "mass": 150,
+      "p": 11,
+      "c": 22,
+      "f": 25,
+      "neurons": 5.1,
+      "ms": 1637
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 342,
+      "mass": 200,
+      "p": 10,
+      "c": 24,
+      "f": 24,
+      "neurons": 19,
+      "ms": 1741
+     }
+    }
+   },
+   {
+    "id": "dish_1557862345",
+    "truth": {
+     "kcal": 103.949997,
+     "mass": 63,
+     "p": 19.530001,
+     "c": 0,
+     "f": 2.268
+    },
+    "local": {
+     "kcal": 96,
+     "mass": 75,
+     "p": 8,
+     "c": 10,
+     "f": 5
+    },
+    "conf": 23,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 132,
+      "mass": 80,
+      "p": 25,
+      "c": 0,
+      "f": 3,
+      "neurons": 5.4,
+      "ms": 1635
+     },
+     "gem_p2_512": {
+      "kcal": 198,
+      "mass": 120,
+      "p": 37,
+      "c": 0,
+      "f": 4,
+      "neurons": 4.1,
+      "ms": 1096
+     },
+     "gem_p2_384": {
+      "kcal": 198,
+      "mass": 120,
+      "p": 37,
+      "c": 0,
+      "f": 4,
+      "neurons": 4.1,
+      "ms": 1249
+     },
+     "gem_p2_256": {
+      "kcal": 198,
+      "mass": 120,
+      "p": 37,
+      "c": 0,
+      "f": 4,
+      "neurons": 4.4,
+      "ms": 1094
+     },
+     "mis_p1_512": {
+      "kcal": 200,
+      "mass": 180,
+      "p": 7,
+      "c": 29,
+      "f": 5,
+      "neurons": 18.6,
+      "ms": 1709
+     }
+    }
+   },
+   {
+    "id": "dish_1562085672",
+    "truth": {
+     "kcal": 122.084,
+     "mass": 46,
+     "p": 6.21,
+     "c": 19.458,
+     "f": 1.932
+    },
+    "local": {
+     "kcal": 278,
+     "mass": 122,
+     "p": 11,
+     "c": 34,
+     "f": 14
+    },
+    "conf": 43,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 105,
+      "mass": 40,
+      "p": 3,
+      "c": 20,
+      "f": 1,
+      "neurons": 5.4,
+      "ms": 1502
+     },
+     "gem_p2_512": {
+      "kcal": 135,
+      "mass": 50,
+      "p": 4,
+      "c": 25,
+      "f": 2,
+      "neurons": 4.3,
+      "ms": 976
+     },
+     "gem_p2_384": {
+      "kcal": 120,
+      "mass": 45,
+      "p": 4,
+      "c": 22,
+      "f": 2,
+      "neurons": 4.3,
+      "ms": 1126
+     },
+     "gem_p2_256": {
+      "kcal": 105,
+      "mass": 40,
+      "p": 4,
+      "c": 19,
+      "f": 2,
+      "neurons": 4.1,
+      "ms": 1653
+     },
+     "mis_p1_512": {
+      "kcal": 120,
+      "mass": 50,
+      "p": 3,
+      "c": 22,
+      "f": 1,
+      "neurons": 18.5,
+      "ms": 1410
+     }
+    }
+   },
+   {
+    "id": "dish_1558372948",
+    "truth": {
+     "kcal": 687.939026,
+     "mass": 119,
+     "p": 26.656,
+     "c": 27.013,
+     "f": 58.904999
+    },
+    "local": {
+     "kcal": 471,
+     "mass": 86,
+     "p": 26,
+     "c": 19,
+     "f": 45
+    },
+    "conf": 55,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 290,
+      "mass": 50,
+      "p": 10,
+      "c": 6,
+      "f": 25,
+      "neurons": 5.4,
+      "ms": 1605
+     },
+     "gem_p2_512": {
+      "kcal": 875,
+      "mass": 150,
+      "p": 31,
+      "c": 6,
+      "f": 75,
+      "neurons": 4.3,
+      "ms": 994
+     },
+     "gem_p2_384": {
+      "kcal": 290,
+      "mass": 50,
+      "p": 11,
+      "c": 11,
+      "f": 25,
+      "neurons": 4.2,
+      "ms": 1614
+     },
+     "gem_p2_256": {
+      "kcal": 290,
+      "mass": 50,
+      "p": 11,
+      "c": 6,
+      "f": 25,
+      "neurons": 4.5,
+      "ms": 700
+     },
+     "mis_p1_512": {
+      "kcal": 567,
+      "mass": 100,
+      "p": 26,
+      "c": 16,
+      "f": 50,
+      "neurons": 17.5,
+      "ms": 1118
+     }
+    }
+   },
+   {
+    "id": "dish_1561663606",
+    "truth": {
+     "kcal": 474.503387,
+     "mass": 347,
+     "p": 52.672283,
+     "c": 40.144989,
+     "f": 10.804142
+    },
+    "local": {
+     "kcal": 395,
+     "mass": 343,
+     "p": 30,
+     "c": 29,
+     "f": 15
+    },
+    "conf": 46,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 415,
+      "mass": 300,
+      "p": 31,
+      "c": 44,
+      "f": 13,
+      "neurons": 10,
+      "ms": 4142
+     },
+     "gem_p2_512": {
+      "kcal": 521,
+      "mass": 330,
+      "p": 41,
+      "c": 46,
+      "f": 19,
+      "neurons": 5.4,
+      "ms": 2127
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "kcal": 420,
+      "mass": 200,
+      "p": 34,
+      "c": 12,
+      "f": 26,
+      "neurons": 4.4,
+      "ms": 642
+     },
+     "mis_p1_512": {
+      "kcal": 260,
+      "mass": 180,
+      "p": 20,
+      "c": 18,
+      "f": 13,
+      "neurons": 19,
+      "ms": 1631
+     }
+    }
+   },
+   {
+    "id": "dish_1560368570",
+    "truth": {
+     "kcal": 555.932739,
+     "mass": 452,
+     "p": 46.5131,
+     "c": 27.133636,
+     "f": 39.187859
+    },
+    "local": {
+     "kcal": 465,
+     "mass": 373,
+     "p": 43,
+     "c": 25,
+     "f": 23
+    },
+    "conf": 45,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 371,
+      "mass": 270,
+      "p": 47,
+      "c": 10,
+      "f": 15,
+      "neurons": 11.6,
+      "ms": 5670
+     },
+     "gem_p2_512": {
+      "kcal": 248,
+      "mass": 150,
+      "p": 46,
+      "c": 0,
+      "f": 5,
+      "neurons": 4.6,
+      "ms": 2538
+     },
+     "gem_p2_384": {
+      "kcal": 275,
+      "mass": 330,
+      "p": 48,
+      "c": 3,
+      "f": 6,
+      "neurons": 5.7,
+      "ms": 2789
+     },
+     "gem_p2_256": {
+      "kcal": 271,
+      "mass": 280,
+      "p": 48,
+      "c": 3,
+      "f": 6,
+      "neurons": 5.6,
+      "ms": 1464
+     },
+     "mis_p1_512": {
+      "kcal": 461,
+      "mass": 530,
+      "p": 42,
+      "c": 50,
+      "f": 7,
+      "neurons": 25.5,
+      "ms": 3793
+     }
+    }
+   },
+   {
+    "id": "dish_1559844366",
+    "truth": {
+     "kcal": 529.220032,
+     "mass": 192,
+     "p": 19.230999,
+     "c": 34.91,
+     "f": 39.885998
+    },
+    "local": {
+     "kcal": 496,
+     "mass": 215,
+     "p": 22,
+     "c": 30,
+     "f": 36
+    },
+    "conf": 55,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 368,
+      "mass": 230,
+      "p": 13,
+      "c": 22,
+      "f": 25,
+      "neurons": 9.6,
+      "ms": 5297
+     },
+     "gem_p2_512": {
+      "kcal": 296,
+      "mass": 180,
+      "p": 11,
+      "c": 15,
+      "f": 21,
+      "neurons": 5.6,
+      "ms": 2212
+     },
+     "gem_p2_384": {
+      "kcal": 335,
+      "mass": 230,
+      "p": 15,
+      "c": 14,
+      "f": 26,
+      "neurons": 5.8,
+      "ms": 2046
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 591,
+      "mass": 200,
+      "p": 26,
+      "c": 21,
+      "f": 49,
+      "neurons": 24.1,
+      "ms": 3113
+     }
+    }
+   },
+   {
+    "id": "dish_1557862738",
+    "truth": {
+     "kcal": 319.779999,
+     "mass": 118,
+     "p": 29.5,
+     "c": 0,
+     "f": 22.42
+    },
+    "local": {
+     "kcal": 158,
+     "mass": 93,
+     "p": 10,
+     "c": 12,
+     "f": 12
+    },
+    "conf": 26,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 375,
+      "mass": 150,
+      "p": 36,
+      "c": 0,
+      "f": 26,
+      "neurons": 5.5,
+      "ms": 987
+     },
+     "gem_p2_512": {
+      "kcal": 375,
+      "mass": 150,
+      "p": 36,
+      "c": 0,
+      "f": 26,
+      "neurons": 4.6,
+      "ms": 2155
+     },
+     "gem_p2_384": {
+      "kcal": 375,
+      "mass": 150,
+      "p": 30,
+      "c": 0,
+      "f": 28,
+      "neurons": 4.1,
+      "ms": 1158
+     },
+     "gem_p2_256": {
+      "kcal": 525,
+      "mass": 250,
+      "p": 45,
+      "c": 0,
+      "f": 35,
+      "neurons": 4.4,
+      "ms": 1509
+     },
+     "mis_p1_512": {
+      "kcal": 169,
+      "mass": 110,
+      "p": 31,
+      "c": 1,
+      "f": 4,
+      "neurons": 18.8,
+      "ms": 1983
+     }
+    }
+   },
+   {
+    "id": "dish_1559233570",
+    "truth": {
+     "kcal": 16.83,
+     "mass": 51,
+     "p": 0.357,
+     "c": 4.08,
+     "f": 0.153
+    },
+    "local": {
+     "kcal": 43,
+     "mass": 61,
+     "p": 1,
+     "c": 8,
+     "f": 2
+    },
+    "conf": 24,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 13,
+      "mass": 40,
+      "p": 0,
+      "c": 3,
+      "f": 0,
+      "neurons": 5.5,
+      "ms": 1552
+     },
+     "gem_p2_512": {
+      "kcal": 15,
+      "mass": 45,
+      "p": 0,
+      "c": 3,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 996
+     },
+     "gem_p2_384": {
+      "kcal": 20,
+      "mass": 60,
+      "p": 0,
+      "c": 5,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 916
+     },
+     "gem_p2_256": {
+      "kcal": 16,
+      "mass": 50,
+      "p": 0,
+      "c": 4,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 1367
+     },
+     "mis_p1_512": {
+      "kcal": 16,
+      "mass": 50,
+      "p": 0,
+      "c": 4,
+      "f": 0,
+      "neurons": 17.3,
+      "ms": 1838
+     }
+    }
+   },
+   {
+    "id": "dish_1561741063",
+    "truth": {
+     "kcal": 132.300003,
+     "mass": 135,
+     "p": 14.85,
+     "c": 4.59,
+     "f": 5.805
+    },
+    "local": {
+     "kcal": 103,
+     "mass": 122,
+     "p": 8,
+     "c": 12,
+     "f": 3
+    },
+    "conf": 34,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 196,
+      "mass": 200,
+      "p": 24,
+      "c": 6,
+      "f": 8,
+      "neurons": 5.4,
+      "ms": 1217
+     },
+     "gem_p2_512": {
+      "kcal": 196,
+      "mass": 200,
+      "p": 24,
+      "c": 6,
+      "f": 10,
+      "neurons": 4.4,
+      "ms": 845
+     },
+     "gem_p2_384": {
+      "kcal": 196,
+      "mass": 200,
+      "p": 24,
+      "c": 6,
+      "f": 10,
+      "neurons": 4.4,
+      "ms": 1273
+     },
+     "gem_p2_256": {
+      "kcal": 160,
+      "mass": 250,
+      "p": 30,
+      "c": 10,
+      "f": 1,
+      "neurons": 4.4,
+      "ms": 1053
+     },
+     "mis_p1_512": {
+      "kcal": 120,
+      "mass": 250,
+      "p": 3,
+      "c": 25,
+      "f": 1,
+      "neurons": 17,
+      "ms": 1035
+     }
+    }
+   },
+   {
+    "id": "dish_1565034605",
+    "truth": {
+     "kcal": 52.491199,
+     "mass": 52,
+     "p": 0.708292,
+     "c": 1.922484,
+     "f": 4.961983
+    },
+    "local": {
+     "kcal": 79,
+     "mass": 97,
+     "p": 3,
+     "c": 10,
+     "f": 5
+    },
+    "conf": 22,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 20,
+      "mass": 80,
+      "p": 1,
+      "c": 3,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 1038
+     },
+     "gem_p2_512": {
+      "kcal": 45,
+      "mass": 150,
+      "p": 2,
+      "c": 4,
+      "f": 3,
+      "neurons": 4,
+      "ms": 5350
+     },
+     "gem_p2_384": {
+      "kcal": 45,
+      "mass": 200,
+      "p": 2,
+      "c": 4,
+      "f": 3,
+      "neurons": 4,
+      "ms": 1305
+     },
+     "gem_p2_256": {
+      "kcal": 35,
+      "mass": 150,
+      "p": 2,
+      "c": 3,
+      "f": 2,
+      "neurons": 4,
+      "ms": 1322
+     },
+     "mis_p1_512": {
+      "kcal": 82,
+      "mass": 155,
+      "p": 3,
+      "c": 7,
+      "f": 6,
+      "neurons": 25.7,
+      "ms": 3836
+     }
+    }
+   },
+   {
+    "id": "dish_1562099053",
+    "truth": {
+     "kcal": 98.382996,
+     "mass": 37,
+     "p": 4.144,
+     "c": 12.395,
+     "f": 3.478
+    },
+    "local": {
+     "kcal": 128,
+     "mass": 72,
+     "p": 5,
+     "c": 19,
+     "f": 6
+    },
+    "conf": 23,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 80,
+      "mass": 30,
+      "p": 2,
+      "c": 15,
+      "f": 2,
+      "neurons": 5.4,
+      "ms": 14512
+     },
+     "gem_p2_512": {
+      "kcal": 110,
+      "mass": 40,
+      "p": 3,
+      "c": 22,
+      "f": 1,
+      "neurons": 4.3,
+      "ms": 1474
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 50,
+      "mass": 10,
+      "p": 1,
+      "c": 6,
+      "f": 3,
+      "neurons": 17,
+      "ms": 897
+     }
+    }
+   },
+   {
+    "id": "dish_1564773976",
+    "truth": {
+     "kcal": 516.089478,
+     "mass": 463,
+     "p": 52.714333,
+     "c": 26.4142,
+     "f": 22.14978
+    },
+    "local": {
+     "kcal": 435,
+     "mass": 496,
+     "p": 48,
+     "c": 32,
+     "f": 16
+    },
+    "conf": 49,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 411,
+      "mass": 380,
+      "p": 50,
+      "c": 18,
+      "f": 15,
+      "neurons": 15,
+      "ms": 9402
+     },
+     "gem_p2_512": {
+      "kcal": 294,
+      "mass": 320,
+      "p": 40,
+      "c": 16,
+      "f": 8,
+      "neurons": 6.6,
+      "ms": 3243
+     },
+     "gem_p2_384": {
+      "kcal": 309,
+      "mass": 340,
+      "p": 40,
+      "c": 17,
+      "f": 9,
+      "neurons": 6.9,
+      "ms": 2720
+     },
+     "gem_p2_256": {
+      "kcal": 295,
+      "mass": 350,
+      "p": 40,
+      "c": 23,
+      "f": 5,
+      "neurons": 6.9,
+      "ms": 4575
+     },
+     "mis_p1_512": {
+      "kcal": 404,
+      "mass": 470,
+      "p": 38,
+      "c": 52,
+      "f": 6,
+      "neurons": 30.5,
+      "ms": 5322
+     }
+    }
+   },
+   {
+    "id": "dish_1558639787",
+    "truth": {
+     "kcal": 24.75,
+     "mass": 99,
+     "p": 1.782,
+     "c": 4.95,
+     "f": 0.297
+    },
+    "local": {
+     "kcal": 41,
+     "mass": 118,
+     "p": 3,
+     "c": 10,
+     "f": 2
+    },
+    "conf": 22,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 7,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 1297
+     },
+     "gem_p2_512": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 7,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 928
+     },
+     "gem_p2_384": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 7,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 711
+     },
+     "gem_p2_256": {
+      "kcal": 50,
+      "mass": 200,
+      "p": 4,
+      "c": 6,
+      "f": 1,
+      "neurons": 4.3,
+      "ms": 1047
+     },
+     "mis_p1_512": {
+      "kcal": 34,
+      "mass": 150,
+      "p": 3,
+      "c": 7,
+      "f": 0,
+      "neurons": 17,
+      "ms": 998
+     }
+    }
+   },
+   {
+    "id": "dish_1559850283",
+    "truth": {
+     "kcal": 271.707001,
+     "mass": 47,
+     "p": 10.528,
+     "c": 10.669,
+     "f": 23.264999
+    },
+    "local": {
+     "kcal": 282,
+     "mass": 65,
+     "p": 12,
+     "c": 18,
+     "f": 28
+    },
+    "conf": 48,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 6,
+      "c": 3,
+      "f": 15,
+      "neurons": 5.3,
+      "ms": 1121
+     },
+     "gem_p2_512": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 6,
+      "c": 4,
+      "f": 15,
+      "neurons": 4.4,
+      "ms": 1062
+     },
+     "gem_p2_384": {
+      "kcal": 180,
+      "mass": 30,
+      "p": 6,
+      "c": 3,
+      "f": 16,
+      "neurons": 4.4,
+      "ms": 782
+     },
+     "gem_p2_256": {
+      "kcal": 175,
+      "mass": 30,
+      "p": 7,
+      "c": 4,
+      "f": 15,
+      "neurons": 4.4,
+      "ms": 2293
+     },
+     "mis_p1_512": {
+      "kcal": 163,
+      "mass": 30,
+      "p": 6,
+      "c": 6,
+      "f": 14,
+      "neurons": 17,
+      "ms": 1022
+     }
+    }
+   },
+   {
+    "id": "dish_1558718587",
+    "truth": {
+     "kcal": 10.25,
+     "mass": 41,
+     "p": 0.738,
+     "c": 2.05,
+     "f": 0.123
+    },
+    "local": {
+     "kcal": 40,
+     "mass": 79,
+     "p": 3,
+     "c": 8,
+     "f": 2
+    },
+    "conf": 18,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 25,
+      "mass": 100,
+      "p": 2,
+      "c": 5,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 1419
+     },
+     "gem_p2_512": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 5,
+      "f": 0,
+      "neurons": 4,
+      "ms": 1331
+     },
+     "gem_p2_384": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 5,
+      "f": 0,
+      "neurons": 4,
+      "ms": 1078
+     },
+     "gem_p2_256": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 3,
+      "c": 5,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 1564
+     },
+     "mis_p1_512": {
+      "kcal": 25,
+      "mass": 100,
+      "p": 2,
+      "c": 6,
+      "f": 0,
+      "neurons": 17.3,
+      "ms": 1135
+     }
+    }
+   },
+   {
+    "id": "dish_1560526447",
+    "truth": {
+     "kcal": 88.592773,
+     "mass": 70,
+     "p": 1.750025,
+     "c": 3.411251,
+     "f": 8.15613
+    },
+    "local": {
+     "kcal": 193,
+     "mass": 108,
+     "p": 6,
+     "c": 14,
+     "f": 16
+    },
+    "conf": 41,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 101,
+      "mass": 150,
+      "p": 2,
+      "c": 8,
+      "f": 7,
+      "neurons": 7.9,
+      "ms": 3354
+     },
+     "gem_p2_512": {
+      "kcal": 51,
+      "mass": 160,
+      "p": 2,
+      "c": 9,
+      "f": 0,
+      "neurons": 5.5,
+      "ms": 1032
+     },
+     "gem_p2_384": {
+      "kcal": 33,
+      "mass": 170,
+      "p": 2,
+      "c": 5,
+      "f": 0,
+      "neurons": 5,
+      "ms": 1770
+     },
+     "gem_p2_256": {
+      "kcal": 35,
+      "mass": 150,
+      "p": 2,
+      "c": 3,
+      "f": 2,
+      "neurons": 4,
+      "ms": 1061
+     },
+     "mis_p1_512": {
+      "kcal": 365,
+      "mass": 310,
+      "p": 31,
+      "c": 11,
+      "f": 23,
+      "neurons": 33,
+      "ms": 6623
+     }
+    }
+   },
+   {
+    "id": "dish_1563984167",
+    "truth": {
+     "kcal": 291.679993,
+     "mass": 608,
+     "p": 48.288002,
+     "c": 14.184,
+     "f": 1.216
+    },
+    "local": {
+     "kcal": 288,
+     "mass": 541,
+     "p": 46,
+     "c": 18,
+     "f": 5
+    },
+    "conf": 43,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 469,
+      "mass": 250,
+      "p": 34,
+      "c": 11,
+      "f": 33,
+      "neurons": 8.2,
+      "ms": 3660
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 202,
+      "mass": 200,
+      "p": 18,
+      "c": 9,
+      "f": 12,
+      "neurons": 21.4,
+      "ms": 2398
+     }
+    }
+   },
+   {
+    "id": "dish_1558717604",
+    "truth": {
+     "kcal": 73.839996,
+     "mass": 142,
+     "p": 0.426,
+     "c": 19.879999,
+     "f": 0.284
+    },
+    "local": {
+     "kcal": 112,
+     "mass": 148,
+     "p": 3,
+     "c": 23,
+     "f": 3
+    },
+    "conf": 41,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 78,
+      "mass": 150,
+      "p": 1,
+      "c": 19,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 6064
+     },
+     "gem_p2_512": {
+      "kcal": 78,
+      "mass": 150,
+      "p": 1,
+      "c": 19,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 1059
+     },
+     "gem_p2_384": {
+      "kcal": 78,
+      "mass": 150,
+      "p": 1,
+      "c": 19,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 1126
+     },
+     "gem_p2_256": {
+      "kcal": 78,
+      "mass": 150,
+      "p": 1,
+      "c": 19,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 1138
+     },
+     "mis_p1_512": {
+      "kcal": 85,
+      "mass": 180,
+      "p": 1,
+      "c": 22,
+      "f": 0,
+      "neurons": 17.2,
+      "ms": 1398
+     }
+    }
+   },
+   {
+    "id": "dish_1560203400",
+    "truth": {
+     "kcal": 293.279999,
+     "mass": 104,
+     "p": 12.48,
+     "c": 33.279999,
+     "f": 12.48
+    },
+    "local": {
+     "kcal": 367,
+     "mass": 124,
+     "p": 17,
+     "c": 38,
+     "f": 16
+    },
+    "conf": 53,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 310,
+      "mass": 120,
+      "p": 12,
+      "c": 30,
+      "f": 14,
+      "neurons": 5.5,
+      "ms": 1560
+     },
+     "gem_p2_512": {
+      "kcal": 310,
+      "mass": 120,
+      "p": 12,
+      "c": 32,
+      "f": 14,
+      "neurons": 4.4,
+      "ms": 1072
+     },
+     "gem_p2_384": {
+      "kcal": 310,
+      "mass": 120,
+      "p": 12,
+      "c": 34,
+      "f": 14,
+      "neurons": 4.4,
+      "ms": 677
+     },
+     "gem_p2_256": {
+      "kcal": 380,
+      "mass": 150,
+      "p": 15,
+      "c": 35,
+      "f": 18,
+      "neurons": 4.4,
+      "ms": 1863
+     },
+     "mis_p1_512": {
+      "kcal": 325,
+      "mass": 95,
+      "p": 16,
+      "c": 33,
+      "f": 14,
+      "neurons": 21.8,
+      "ms": 2874
+     }
+    }
+   },
+   {
+    "id": "dish_1566920339",
+    "truth": {
+     "kcal": 449.531708,
+     "mass": 730,
+     "p": 58.560974,
+     "c": 32.087563,
+     "f": 5.042439
+    },
+    "local": {
+     "kcal": 462,
+     "mass": 579,
+     "p": 43,
+     "c": 42,
+     "f": 11
+    },
+    "conf": 52,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 440,
+      "mass": 350,
+      "p": 27,
+      "c": 32,
+      "f": 22,
+      "neurons": 8.3,
+      "ms": 4291
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "kcal": 155,
+      "mass": 100,
+      "p": 13,
+      "c": 1,
+      "f": 11,
+      "neurons": 4.4,
+      "ms": 2853
+     },
+     "mis_p1_512": {
+      "kcal": 328,
+      "mass": 350,
+      "p": 35,
+      "c": 37,
+      "f": 4,
+      "neurons": 24.4,
+      "ms": 3262
+     }
+    }
+   },
+   {
+    "id": "dish_1565711453",
+    "truth": {
+     "kcal": 198.320007,
+     "mass": 134,
+     "p": 13.400001,
+     "c": 2.144,
+     "f": 14.74
+    },
+    "local": {
+     "kcal": 172,
+     "mass": 161,
+     "p": 11,
+     "c": 9,
+     "f": 10
+    },
+    "conf": 36,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 140,
+      "mass": 80,
+      "p": 11,
+      "c": 1,
+      "f": 10,
+      "neurons": 5.4,
+      "ms": 1513
+     },
+     "gem_p2_512": {
+      "kcal": 155,
+      "mass": 100,
+      "p": 13,
+      "c": 1,
+      "f": 11,
+      "neurons": 4.1,
+      "ms": 1123
+     },
+     "gem_p2_384": {
+      "kcal": 155,
+      "mass": 100,
+      "p": 13,
+      "c": 1,
+      "f": 11,
+      "neurons": 4.3,
+      "ms": 965
+     },
+     "gem_p2_256": {
+      "kcal": 155,
+      "mass": 100,
+      "p": 13,
+      "c": 1,
+      "f": 11,
+      "neurons": 4.3,
+      "ms": 984
+     },
+     "mis_p1_512": {
+      "kcal": 190,
+      "mass": 100,
+      "p": 13,
+      "c": 1,
+      "f": 15,
+      "neurons": 17.2,
+      "ms": 1197
+     }
+    }
+   },
+   {
+    "id": "dish_1561574394",
+    "truth": {
+     "kcal": 61.502373,
+     "mass": 82,
+     "p": 2.367952,
+     "c": 3.438416,
+     "f": 4.80367
+    },
+    "local": {
+     "kcal": 109,
+     "mass": 158,
+     "p": 6,
+     "c": 13,
+     "f": 6
+    },
+    "conf": 31,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 110,
+      "mass": 120,
+      "p": 1,
+      "c": 4,
+      "f": 9,
+      "neurons": 4.8,
+      "ms": 1562
+     },
+     "gem_p2_512": {
+      "kcal": 235,
+      "mass": 200,
+      "p": 4,
+      "c": 19,
+      "f": 16,
+      "neurons": 5.2,
+      "ms": 2154
+     },
+     "gem_p2_384": {
+      "kcal": 100,
+      "mass": 175,
+      "p": 2,
+      "c": 5,
+      "f": 8,
+      "neurons": 5.5,
+      "ms": 1898
+     },
+     "gem_p2_256": {
+      "kcal": 22,
+      "mass": 150,
+      "p": 2,
+      "c": 3,
+      "f": 0,
+      "neurons": 4.4,
+      "ms": 1069
+     },
+     "mis_p1_512": {
+      "kcal": 383,
+      "mass": 170,
+      "p": 11,
+      "c": 30,
+      "f": 25,
+      "neurons": 30.3,
+      "ms": 5022
+     }
+    }
+   },
+   {
+    "id": "dish_1561147967",
+    "truth": {
+     "kcal": 177.980042,
+     "mass": 85,
+     "p": 6.532393,
+     "c": 19.343935,
+     "f": 8.437008
+    },
+    "local": {
+     "kcal": 263,
+     "mass": 97,
+     "p": 12,
+     "c": 30,
+     "f": 16
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 225,
+      "mass": 140,
+      "p": 9,
+      "c": 26,
+      "f": 9,
+      "neurons": 8.1,
+      "ms": 4058
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_256": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 160,
+      "mass": 90,
+      "p": 6,
+      "c": 17,
+      "f": 7,
+      "neurons": 20.2,
+      "ms": 2450
+     }
+    }
+   },
+   {
+    "id": "dish_1563208459",
+    "truth": {
+     "kcal": 186.485947,
+     "mass": 161,
+     "p": 6.94117,
+     "c": 22.543018,
+     "f": 8.039566
+    },
+    "local": {
+     "kcal": 311,
+     "mass": 221,
+     "p": 13,
+     "c": 43,
+     "f": 14
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 405,
+      "mass": 290,
+      "p": 9,
+      "c": 66,
+      "f": 13,
+      "neurons": 11.8,
+      "ms": 6865
+     },
+     "gem_p2_512": {
+      "kcal": 578,
+      "mass": 300,
+      "p": 15,
+      "c": 94,
+      "f": 16,
+      "neurons": 5.7,
+      "ms": 1814
+     },
+     "gem_p2_384": {
+      "kcal": 602,
+      "mass": 370,
+      "p": 15,
+      "c": 85,
+      "f": 22,
+      "neurons": 5.7,
+      "ms": 2035
+     },
+     "gem_p2_256": {
+      "kcal": 280,
+      "mass": 100,
+      "p": 13,
+      "c": 25,
+      "f": 16,
+      "neurons": 4.8,
+      "ms": 1284
+     },
+     "mis_p1_512": {
+      "kcal": 395,
+      "mass": 250,
+      "p": 7,
+      "c": 54,
+      "f": 19,
+      "neurons": 27.1,
+      "ms": 4827
+     }
+    }
+   },
+   {
+    "id": "dish_1563566965",
+    "truth": {
+     "kcal": 370.827026,
+     "mass": 286,
+     "p": 13.121026,
+     "c": 56.243797,
+     "f": 12.088502
+    },
+    "local": {
+     "kcal": 602,
+     "mass": 451,
+     "p": 34,
+     "c": 35,
+     "f": 36
+    },
+    "conf": 52,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 324,
+      "mass": 340,
+      "p": 23,
+      "c": 32,
+      "f": 12,
+      "neurons": 15,
+      "ms": 8918
+     },
+     "gem_p2_512": {
+      "fail": "unplausibel"
+     },
+     "gem_p2_384": {
+      "kcal": 160,
+      "mass": 100,
+      "p": 17,
+      "c": 2,
+      "f": 10,
+      "neurons": 4.8,
+      "ms": 9387
+     },
+     "gem_p2_256": {
+      "kcal": 120,
+      "mass": 100,
+      "p": 13,
+      "c": 2,
+      "f": 7,
+      "neurons": 4.7,
+      "ms": 987
+     },
+     "mis_p1_512": {
+      "kcal": 327,
+      "mass": 430,
+      "p": 23,
+      "c": 33,
+      "f": 13,
+      "neurons": 25.7,
+      "ms": 3742
+     }
+    }
+   },
+   {
+    "id": "dish_1568401302",
+    "truth": {
+     "kcal": 716.47937,
+     "mass": 561,
+     "p": 44.677963,
+     "c": 69.864967,
+     "f": 28.946722
+    },
+    "local": {
+     "kcal": 712,
+     "mass": 608,
+     "p": 72,
+     "c": 61,
+     "f": 20
+    },
+    "conf": 53,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 640,
+      "mass": 490,
+      "p": 28,
+      "c": 85,
+      "f": 21,
+      "neurons": 13.5,
+      "ms": 8248
+     },
+     "gem_p2_512": {
+      "kcal": 520,
+      "mass": 470,
+      "p": 10,
+      "c": 94,
+      "f": 11,
+      "neurons": 5.9,
+      "ms": 2494
+     },
+     "gem_p2_384": {
+      "kcal": 525,
+      "mass": 470,
+      "p": 10,
+      "c": 95,
+      "f": 11,
+      "neurons": 5.9,
+      "ms": 2416
+     },
+     "gem_p2_256": {
+      "kcal": 540,
+      "mass": 480,
+      "p": 11,
+      "c": 84,
+      "f": 14,
+      "neurons": 5.8,
+      "ms": 2246
+     },
+     "mis_p1_512": {
+      "kcal": 376,
+      "mass": 450,
+      "p": 29,
+      "c": 58,
+      "f": 3,
+      "neurons": 25.9,
+      "ms": 4426
+     }
+    }
+   },
+   {
+    "id": "dish_1562700593",
+    "truth": {
+     "kcal": 385.773926,
+     "mass": 384,
+     "p": 37.046314,
+     "c": 18.611984,
+     "f": 29.806803
+    },
+    "local": {
+     "kcal": 571,
+     "mass": 430,
+     "p": 51,
+     "c": 27,
+     "f": 35
+    },
+    "conf": 53,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 425,
+      "mass": 380,
+      "p": 34,
+      "c": 26,
+      "f": 19,
+      "neurons": 11.6,
+      "ms": 6348
+     },
+     "gem_p2_512": {
+      "kcal": 240,
+      "mass": 120,
+      "p": 30,
+      "c": 0,
+      "f": 14,
+      "neurons": 4.8,
+      "ms": 13528
+     },
+     "gem_p2_384": {
+      "kcal": 367,
+      "mass": 265,
+      "p": 35,
+      "c": 6,
+      "f": 24,
+      "neurons": 6,
+      "ms": 1660
+     },
+     "gem_p2_256": {
+      "kcal": 365,
+      "mass": 285,
+      "p": 33,
+      "c": 6,
+      "f": 24,
+      "neurons": 5.8,
+      "ms": 2257
+     },
+     "mis_p1_512": {
+      "kcal": 687,
+      "mass": 500,
+      "p": 37,
+      "c": 34,
+      "f": 46,
+      "neurons": 32.7,
+      "ms": 5997
+     }
+    }
+   },
+   {
+    "id": "dish_1562168648",
+    "truth": {
+     "kcal": 41.594833,
+     "mass": 32,
+     "p": 1.024,
+     "c": 4.924903,
+     "f": 2.229677
+    },
+    "local": {
+     "kcal": 83,
+     "mass": 93,
+     "p": 1,
+     "c": 11,
+     "f": 5
+    },
+    "conf": 28,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 6,
+      "mass": 40,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 5.3,
+      "ms": 1353
+     },
+     "gem_p2_512": {
+      "kcal": 7,
+      "mass": 50,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 1374
+     },
+     "gem_p2_384": {
+      "kcal": 5,
+      "mass": 30,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 1072
+     },
+     "gem_p2_256": {
+      "kcal": 7,
+      "mass": 50,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 4.3,
+      "ms": 20925
+     },
+     "mis_p1_512": {
+      "kcal": 10,
+      "mass": 50,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 16.9,
+      "ms": 968
+     }
+    }
+   }
+  ],
+  "holdout": [
+   {
+    "id": "dish_1566502437",
+    "truth": {
+     "kcal": 74.564041,
+     "mass": 64,
+     "p": 1.711664,
+     "c": 3.824625,
+     "f": 6.415376
+    },
+    "local": {
+     "kcal": 91,
+     "mass": 85,
+     "p": 3,
+     "c": 12,
+     "f": 7
+    },
+    "conf": 34,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 18,
+      "mass": 80,
+      "p": 2,
+      "c": 1,
+      "f": 0,
+      "neurons": 5.3,
+      "ms": 6472
+     },
+     "mis_p1_512": {
+      "kcal": 38,
+      "mass": 150,
+      "p": 4,
+      "c": 7,
+      "f": 1,
+      "neurons": 19.1,
+      "ms": 1692
+     }
+    }
+   },
+   {
+    "id": "dish_1560801041",
+    "truth": {
+     "kcal": 432.244263,
+     "mass": 292,
+     "p": 25.670122,
+     "c": 63.245892,
+     "f": 10.663426
+    },
+    "local": {
+     "kcal": 471,
+     "mass": 315,
+     "p": 48,
+     "c": 34,
+     "f": 28
+    },
+    "conf": 46,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 338,
+      "mass": 420,
+      "p": 35,
+      "c": 37,
+      "f": 6,
+      "neurons": 13.3,
+      "ms": 8499
+     },
+     "mis_p1_512": {
+      "kcal": 695,
+      "mass": 500,
+      "p": 53,
+      "c": 67,
+      "f": 25,
+      "neurons": 30.4,
+      "ms": 6157
+     }
+    }
+   },
+   {
+    "id": "dish_1566414412",
+    "truth": {
+     "kcal": 920.120422,
+     "mass": 658,
+     "p": 85.334846,
+     "c": 57.062336,
+     "f": 37.812386
+    },
+    "local": {
+     "kcal": 599,
+     "mass": 469,
+     "p": 64,
+     "c": 35,
+     "f": 37
+    },
+    "conf": 54,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 418,
+      "mass": 470,
+      "p": 29,
+      "c": 36,
+      "f": 18,
+      "neurons": 8.9,
+      "ms": 3978
+     },
+     "mis_p1_512": {
+      "kcal": 575,
+      "mass": 580,
+      "p": 45,
+      "c": 55,
+      "f": 18,
+      "neurons": 26.4,
+      "ms": 4363
+     }
+    }
+   },
+   {
+    "id": "dish_1561405411",
+    "truth": {
+     "kcal": 332.063477,
+     "mass": 282,
+     "p": 37.227947,
+     "c": 25.67544,
+     "f": 8.511059
+    },
+    "local": {
+     "kcal": 472,
+     "mass": 331,
+     "p": 34,
+     "c": 32,
+     "f": 29
+    },
+    "conf": 43,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 400,
+      "mass": 290,
+      "p": 37,
+      "c": 24,
+      "f": 17,
+      "neurons": 13.4,
+      "ms": 7422
+     },
+     "mis_p1_512": {
+      "kcal": 380,
+      "mass": 300,
+      "p": 14,
+      "c": 37,
+      "f": 20,
+      "neurons": 32,
+      "ms": 6236
+     }
+    }
+   },
+   {
+    "id": "dish_1562963289",
+    "truth": {
+     "kcal": 349.917969,
+     "mass": 180,
+     "p": 15.52,
+     "c": 43.364002,
+     "f": 12.685999
+    },
+    "local": {
+     "kcal": 341,
+     "mass": 205,
+     "p": 20,
+     "c": 49,
+     "f": 17
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 430,
+      "mass": 220,
+      "p": 13,
+      "c": 40,
+      "f": 23,
+      "neurons": 6.6,
+      "ms": 2742
+     },
+     "mis_p1_512": {
+      "kcal": 534,
+      "mass": 260,
+      "p": 20,
+      "c": 51,
+      "f": 26,
+      "neurons": 20.7,
+      "ms": 2535
+     }
+    }
+   },
+   {
+    "id": "dish_1563208412",
+    "truth": {
+     "kcal": 62.400002,
+     "mass": 39,
+     "p": 5.46,
+     "c": 1.17,
+     "f": 3.9
+    },
+    "local": {
+     "kcal": 104,
+     "mass": 67,
+     "p": 7,
+     "c": 8,
+     "f": 8
+    },
+    "conf": 25,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 300,
+      "mass": 120,
+      "p": 18,
+      "c": 4,
+      "f": 22,
+      "neurons": 5.6,
+      "ms": 1932
+     },
+     "mis_p1_512": {
+      "kcal": 450,
+      "mass": 100,
+      "p": 8,
+      "c": 65,
+      "f": 18,
+      "neurons": 17.3,
+      "ms": 1238
+     }
+    }
+   },
+   {
+    "id": "dish_1565020867",
+    "truth": {
+     "kcal": 255.804886,
+     "mass": 325,
+     "p": 13.901073,
+     "c": 35.736317,
+     "f": 6.230683
+    },
+    "local": {
+     "kcal": 241,
+     "mass": 275,
+     "p": 14,
+     "c": 30,
+     "f": 9
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 401,
+      "mass": 210,
+      "p": 21,
+      "c": 29,
+      "f": 24,
+      "neurons": 14,
+      "ms": 9313
+     },
+     "mis_p1_512": {
+      "kcal": 215,
+      "mass": 180,
+      "p": 9,
+      "c": 30,
+      "f": 7,
+      "neurons": 25.1,
+      "ms": 4210
+     }
+    }
+   },
+   {
+    "id": "dish_1563551134",
+    "truth": {
+     "kcal": 246.919983,
+     "mass": 173,
+     "p": 16.8104,
+     "c": 29.723001,
+     "f": 5.962
+    },
+    "local": {
+     "kcal": 325,
+     "mass": 231,
+     "p": 29,
+     "c": 25,
+     "f": 10
+    },
+    "conf": 34,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 235,
+      "mass": 110,
+      "p": 10,
+      "c": 21,
+      "f": 13,
+      "neurons": 8.3,
+      "ms": 2363
+     },
+     "mis_p1_512": {
+      "kcal": 270,
+      "mass": 100,
+      "p": 13,
+      "c": 26,
+      "f": 12,
+      "neurons": 23.9,
+      "ms": 3197
+     }
+    }
+   },
+   {
+    "id": "dish_1558720133",
+    "truth": {
+     "kcal": 14.25,
+     "mass": 57,
+     "p": 1.026,
+     "c": 2.85,
+     "f": 0.171
+    },
+    "local": {
+     "kcal": 38,
+     "mass": 72,
+     "p": 3,
+     "c": 8,
+     "f": 2
+    },
+    "conf": 19,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 20,
+      "mass": 80,
+      "p": 2,
+      "c": 4,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 1711
+     },
+     "mis_p1_512": {
+      "kcal": 25,
+      "mass": 150,
+      "p": 2,
+      "c": 5,
+      "f": 0,
+      "neurons": 17,
+      "ms": 1035
+     }
+    }
+   },
+   {
+    "id": "dish_1565123881",
+    "truth": {
+     "kcal": 406.821747,
+     "mass": 515,
+     "p": 30.063168,
+     "c": 31.0019,
+     "f": 19.355543
+    },
+    "local": {
+     "kcal": 548,
+     "mass": 518,
+     "p": 50,
+     "c": 42,
+     "f": 27
+    },
+    "conf": 45,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 760,
+      "mass": 500,
+      "p": 38,
+      "c": 45,
+      "f": 48,
+      "neurons": 11.6,
+      "ms": 7574
+     },
+     "mis_p1_512": {
+      "kcal": 820,
+      "mass": 450,
+      "p": 39,
+      "c": 68,
+      "f": 43,
+      "neurons": 27.1,
+      "ms": 4241
+     }
+    }
+   },
+   {
+    "id": "dish_1559934477",
+    "truth": {
+     "kcal": 25.08,
+     "mass": 57,
+     "p": 1.824,
+     "c": 2.451,
+     "f": 1.197
+    },
+    "local": {
+     "kcal": 119,
+     "mass": 127,
+     "p": 8,
+     "c": 13,
+     "f": 6
+    },
+    "conf": 25,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 280,
+      "mass": 150,
+      "p": 6,
+      "c": 12,
+      "f": 23,
+      "neurons": 5.4,
+      "ms": 1315
+     },
+     "mis_p1_512": {
+      "kcal": 320,
+      "mass": 185,
+      "p": 32,
+      "c": 7,
+      "f": 20,
+      "neurons": 23.5,
+      "ms": 3193
+     }
+    }
+   },
+   {
+    "id": "dish_1560801773",
+    "truth": {
+     "kcal": 13.5,
+     "mass": 54,
+     "p": 0.972,
+     "c": 2.7,
+     "f": 0.162
+    },
+    "local": {
+     "kcal": 46,
+     "mass": 71,
+     "p": 2,
+     "c": 9,
+     "f": 2
+    },
+    "conf": 19,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 10,
+      "mass": 40,
+      "p": 1,
+      "c": 2,
+      "f": 0,
+      "neurons": 4.9,
+      "ms": 2564
+     },
+     "mis_p1_512": {
+      "kcal": 25,
+      "mass": 100,
+      "p": 2,
+      "c": 6,
+      "f": 0,
+      "neurons": 17.3,
+      "ms": 1147
+     }
+    }
+   },
+   {
+    "id": "dish_1558720236",
+    "truth": {
+     "kcal": 887.823059,
+     "mass": 407,
+     "p": 31.913002,
+     "c": 60.460999,
+     "f": 66.440002
+    },
+    "local": {
+     "kcal": 696,
+     "mass": 414,
+     "p": 29,
+     "c": 62,
+     "f": 44
+    },
+    "conf": 59,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 498,
+      "mass": 410,
+      "p": 16,
+      "c": 42,
+      "f": 31,
+      "neurons": 11.6,
+      "ms": 5216
+     },
+     "mis_p1_512": {
+      "kcal": 420,
+      "mass": 400,
+      "p": 13,
+      "c": 39,
+      "f": 23,
+      "neurons": 23.8,
+      "ms": 3208
+     }
+    }
+   },
+   {
+    "id": "dish_1563984242",
+    "truth": {
+     "kcal": 402.117035,
+     "mass": 753,
+     "p": 49.407761,
+     "c": 36.819611,
+     "f": 3.30239
+    },
+    "local": {
+     "kcal": 372,
+     "mass": 696,
+     "p": 38,
+     "c": 43,
+     "f": 7
+    },
+    "conf": 46,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 493,
+      "mass": 360,
+      "p": 27,
+      "c": 21,
+      "f": 34,
+      "neurons": 11.6,
+      "ms": 6119
+     },
+     "mis_p1_512": {
+      "kcal": 461,
+      "mass": 450,
+      "p": 18,
+      "c": 40,
+      "f": 26,
+      "neurons": 24.2,
+      "ms": 3308
+     }
+    }
+   },
+   {
+    "id": "dish_1566589933",
+    "truth": {
+     "kcal": 89.060005,
+     "mass": 122,
+     "p": 9.76,
+     "c": 2.318,
+     "f": 5.856
+    },
+    "local": {
+     "kcal": 226,
+     "mass": 161,
+     "p": 22,
+     "c": 13,
+     "f": 15
+    },
+    "conf": 27,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 212,
+      "mass": 155,
+      "p": 26,
+      "c": 6,
+      "f": 10,
+      "neurons": 7.1,
+      "ms": 2712
+     },
+     "mis_p1_512": {
+      "kcal": 313,
+      "mass": 150,
+      "p": 28,
+      "c": 21,
+      "f": 13,
+      "neurons": 24.8,
+      "ms": 3801
+     }
+    }
+   },
+   {
+    "id": "dish_1565117429",
+    "truth": {
+     "kcal": 390.872986,
+     "mass": 147,
+     "p": 16.464001,
+     "c": 49.245003,
+     "f": 13.818
+    },
+    "local": {
+     "kcal": 401,
+     "mass": 152,
+     "p": 21,
+     "c": 53,
+     "f": 15
+    },
+    "conf": 55,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 375,
+      "mass": 150,
+      "p": 15,
+      "c": 42,
+      "f": 15,
+      "neurons": 5.5,
+      "ms": 1232
+     },
+     "mis_p1_512": {
+      "kcal": 500,
+      "mass": 200,
+      "p": 15,
+      "c": 45,
+      "f": 25,
+      "neurons": 17.1,
+      "ms": 1169
+     }
+    }
+   },
+   {
+    "id": "dish_1564675380",
+    "truth": {
+     "kcal": 87.331001,
+     "mass": 23,
+     "p": 6.693,
+     "c": 0.713,
+     "f": 6.463
+    },
+    "local": {
+     "kcal": 188,
+     "mass": 59,
+     "p": 10,
+     "c": 12,
+     "f": 12
+    },
+    "conf": 26,
+    "on": {
+     "gem_p1_512": {
+      "fail": "unplausibel"
+     },
+     "mis_p1_512": {
+      "kcal": 350,
+      "mass": 150,
+      "p": 5,
+      "c": 45,
+      "f": 15,
+      "neurons": 17.2,
+      "ms": 1165
+     }
+    }
+   },
+   {
+    "id": "dish_1563551164",
+    "truth": {
+     "kcal": 339.756073,
+     "mass": 270,
+     "p": 17.756741,
+     "c": 46.757149,
+     "f": 8.327854
+    },
+    "local": {
+     "kcal": 384,
+     "mass": 356,
+     "p": 35,
+     "c": 31,
+     "f": 12
+    },
+    "conf": 46,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 405,
+      "mass": 210,
+      "p": 17,
+      "c": 31,
+      "f": 24,
+      "neurons": 7.3,
+      "ms": 8705
+     },
+     "mis_p1_512": {
+      "kcal": 470,
+      "mass": 250,
+      "p": 20,
+      "c": 51,
+      "f": 17,
+      "neurons": 24.2,
+      "ms": 3344
+     }
+    }
+   },
+   {
+    "id": "dish_1565986702",
+    "truth": {
+     "kcal": 211.343994,
+     "mass": 204,
+     "p": 27.831074,
+     "c": 6.954482,
+     "f": 24.373022
+    },
+    "local": {
+     "kcal": 238,
+     "mass": 166,
+     "p": 26,
+     "c": 15,
+     "f": 20
+    },
+    "conf": 37,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 447,
+      "mass": 210,
+      "p": 30,
+      "c": 31,
+      "f": 22,
+      "neurons": 8.5,
+      "ms": 4683
+     },
+     "mis_p1_512": {
+      "kcal": 163,
+      "mass": 149,
+      "p": 23,
+      "c": 4,
+      "f": 5,
+      "neurons": 24.5,
+      "ms": 3662
+     }
+    }
+   },
+   {
+    "id": "dish_1565638478",
+    "truth": {
+     "kcal": 47.615753,
+     "mass": 91,
+     "p": 1.59705,
+     "c": 6.21075,
+     "f": 2.363725
+    },
+    "local": {
+     "kcal": 75,
+     "mass": 103,
+     "p": 4,
+     "c": 10,
+     "f": 6
+    },
+    "conf": 30,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 30,
+      "mass": 150,
+      "p": 3,
+      "c": 4,
+      "f": 0,
+      "neurons": 5.4,
+      "ms": 1427
+     },
+     "mis_p1_512": {
+      "kcal": 40,
+      "mass": 200,
+      "p": 4,
+      "c": 8,
+      "f": 1,
+      "neurons": 18.5,
+      "ms": 1371
+     }
+    }
+   },
+   {
+    "id": "dish_1560456348",
+    "truth": {
+     "kcal": 210.282761,
+     "mass": 149,
+     "p": 29.940079,
+     "c": 4.561613,
+     "f": 7.533189
+    },
+    "local": {
+     "kcal": 242,
+     "mass": 146,
+     "p": 21,
+     "c": 16,
+     "f": 13
+    },
+    "conf": 40,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 370,
+      "mass": 250,
+      "p": 33,
+      "c": 5,
+      "f": 25,
+      "neurons": 9.8,
+      "ms": 3184
+     },
+     "mis_p1_512": {
+      "kcal": 202,
+      "mass": 280,
+      "p": 34,
+      "c": 8,
+      "f": 4,
+      "neurons": 24.6,
+      "ms": 3262
+     }
+    }
+   },
+   {
+    "id": "dish_1558110297",
+    "truth": {
+     "kcal": 29.07,
+     "mass": 51,
+     "p": 0.357,
+     "c": 7.14,
+     "f": 0.153
+    },
+    "local": {
+     "kcal": 50,
+     "mass": 80,
+     "p": 2,
+     "c": 11,
+     "f": 2
+    },
+    "conf": 24,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 15,
+      "mass": 30,
+      "p": 0,
+      "c": 3,
+      "f": 0,
+      "neurons": 6.4,
+      "ms": 2545
+     },
+     "mis_p1_512": {
+      "kcal": 38,
+      "mass": 60,
+      "p": 1,
+      "c": 9,
+      "f": 1,
+      "neurons": 19.1,
+      "ms": 2003
+     }
+    }
+   },
+   {
+    "id": "dish_1564689219",
+    "truth": {
+     "kcal": 506.847046,
+     "mass": 474,
+     "p": 27.231215,
+     "c": 44.726837,
+     "f": 28.081553
+    },
+    "local": {
+     "kcal": 424,
+     "mass": 403,
+     "p": 30,
+     "c": 34,
+     "f": 27
+    },
+    "conf": 49,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 349,
+      "mass": 390,
+      "p": 26,
+      "c": 43,
+      "f": 8,
+      "neurons": 11.5,
+      "ms": 6374
+     },
+     "mis_p1_512": {
+      "kcal": 433,
+      "mass": 270,
+      "p": 29,
+      "c": 40,
+      "f": 19,
+      "neurons": 26,
+      "ms": 5663
+     }
+    }
+   },
+   {
+    "id": "dish_1565894889",
+    "truth": {
+     "kcal": 257.812988,
+     "mass": 74,
+     "p": 6.641,
+     "c": 33.294998,
+     "f": 11.167999
+    },
+    "local": {
+     "kcal": 297,
+     "mass": 101,
+     "p": 12,
+     "c": 39,
+     "f": 13
+    },
+    "conf": 36,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 440,
+      "mass": 120,
+      "p": 11,
+      "c": 51,
+      "f": 21,
+      "neurons": 8.3,
+      "ms": 3988
+     },
+     "mis_p1_512": {
+      "kcal": 486,
+      "mass": 150,
+      "p": 14,
+      "c": 59,
+      "f": 19,
+      "neurons": 18.9,
+      "ms": 1582
+     }
+    }
+   },
+   {
+    "id": "dish_1566328776",
+    "truth": {
+     "kcal": 901.810059,
+     "mass": 436,
+     "p": 77.723999,
+     "c": 78.293999,
+     "f": 28.684999
+    },
+    "local": {
+     "kcal": 914,
+     "mass": 599,
+     "p": 83,
+     "c": 57,
+     "f": 29
+    },
+    "conf": 59,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 726,
+      "mass": 380,
+      "p": 59,
+      "c": 58,
+      "f": 28,
+      "neurons": 10.2,
+      "ms": 3406
+     },
+     "mis_p1_512": {
+      "kcal": 974,
+      "mass": 450,
+      "p": 57,
+      "c": 72,
+      "f": 39,
+      "neurons": 24.6,
+      "ms": 3765
+     }
+    }
+   },
+   {
+    "id": "dish_1556575327",
+    "truth": {
+     "kcal": 103.300003,
+     "mass": 152,
+     "p": 2.868,
+     "c": 10.618,
+     "f": 6.882
+    },
+    "local": {
+     "kcal": 164,
+     "mass": 212,
+     "p": 5,
+     "c": 25,
+     "f": 6
+    },
+    "conf": 41,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 128,
+      "mass": 210,
+      "p": 5,
+      "c": 12,
+      "f": 8,
+      "neurons": 10,
+      "ms": 5347
+     },
+     "mis_p1_512": {
+      "kcal": 227,
+      "mass": 250,
+      "p": 13,
+      "c": 41,
+      "f": 3,
+      "neurons": 24.8,
+      "ms": 3629
+     }
+    }
+   },
+   {
+    "id": "dish_1558376801",
+    "truth": {
+     "kcal": 4.2,
+     "mass": 15,
+     "p": 0.33,
+     "c": 0.795,
+     "f": 0.06
+    },
+    "local": {
+     "kcal": 29,
+     "mass": 22,
+     "p": 1,
+     "c": 5,
+     "f": 2
+    },
+    "conf": 20,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 9,
+      "mass": 40,
+      "p": 1,
+      "c": 2,
+      "f": 0,
+      "neurons": 6.2,
+      "ms": 1520
+     },
+     "mis_p1_512": {
+      "kcal": 11,
+      "mass": 35,
+      "p": 1,
+      "c": 2,
+      "f": 0,
+      "neurons": 20.4,
+      "ms": 2161
+     }
+    }
+   },
+   {
+    "id": "dish_1558546434",
+    "truth": {
+     "kcal": 2.53,
+     "mass": 11,
+     "p": 0.319,
+     "c": 0.396,
+     "f": 0.044
+    },
+    "local": {
+     "kcal": 35,
+     "mass": 51,
+     "p": 1,
+     "c": 7,
+     "f": 4
+    },
+    "conf": 18,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 7,
+      "mass": 30,
+      "p": 1,
+      "c": 1,
+      "f": 0,
+      "neurons": 5.5,
+      "ms": 1237
+     },
+     "mis_p1_512": {
+      "kcal": 31,
+      "mass": 100,
+      "p": 2,
+      "c": 7,
+      "f": 0,
+      "neurons": 16.9,
+      "ms": 862
+     }
+    }
+   },
+   {
+    "id": "dish_1565898230",
+    "truth": {
+     "kcal": 780.202026,
+     "mass": 500,
+     "p": 73.94603,
+     "c": 19.73115,
+     "f": 42.676907
+    },
+    "local": {
+     "kcal": 872,
+     "mass": 531,
+     "p": 84,
+     "c": 32,
+     "f": 41
+    },
+    "conf": 51,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 450,
+      "mass": 400,
+      "p": 25,
+      "c": 37,
+      "f": 22,
+      "neurons": 12.9,
+      "ms": 5781
+     },
+     "mis_p1_512": {
+      "kcal": 729,
+      "mass": 600,
+      "p": 59,
+      "c": 59,
+      "f": 25,
+      "neurons": 27.1,
+      "ms": 6709
+     }
+    }
+   },
+   {
+    "id": "dish_1563389626",
+    "truth": {
+     "kcal": 498.620026,
+     "mass": 360,
+     "p": 45.326939,
+     "c": 12.393457,
+     "f": 30.181793
+    },
+    "local": {
+     "kcal": 162,
+     "mass": 231,
+     "p": 7,
+     "c": 24,
+     "f": 7
+    },
+    "conf": 31,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 69,
+      "mass": 190,
+      "p": 2,
+      "c": 16,
+      "f": 1,
+      "neurons": 6.5,
+      "ms": 2569
+     },
+     "mis_p1_512": {
+      "kcal": 61,
+      "mass": 250,
+      "p": 2,
+      "c": 15,
+      "f": 0,
+      "neurons": 18.5,
+      "ms": 1395
+     }
+    }
+   },
+   {
+    "id": "dish_1564427406",
+    "truth": {
+     "kcal": 305.370026,
+     "mass": 135,
+     "p": 30.51,
+     "c": 0.135,
+     "f": 20.115
+    },
+    "local": {
+     "kcal": 294,
+     "mass": 154,
+     "p": 37,
+     "c": 8,
+     "f": 18
+    },
+    "conf": 49,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 132,
+      "mass": 80,
+      "p": 25,
+      "c": 0,
+      "f": 3,
+      "neurons": 5.6,
+      "ms": 1470
+     },
+     "mis_p1_512": {
+      "kcal": 165,
+      "mass": 200,
+      "p": 31,
+      "c": 0,
+      "f": 4,
+      "neurons": 17.3,
+      "ms": 1119
+     }
+    }
+   },
+   {
+    "id": "dish_1566587102",
+    "truth": {
+     "kcal": 213.599411,
+     "mass": 146,
+     "p": 27.147421,
+     "c": 8.090585,
+     "f": 7.505935
+    },
+    "local": {
+     "kcal": 227,
+     "mass": 132,
+     "p": 18,
+     "c": 17,
+     "f": 15
+    },
+    "conf": 36,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 165,
+      "mass": 60,
+      "p": 14,
+      "c": 2,
+      "f": 10,
+      "neurons": 5.6,
+      "ms": 2173
+     },
+     "mis_p1_512": {
+      "kcal": 280,
+      "mass": 100,
+      "p": 11,
+      "c": 30,
+      "f": 12,
+      "neurons": 17.1,
+      "ms": 1402
+     }
+    }
+   },
+   {
+    "id": "dish_1565898331",
+    "truth": {
+     "kcal": 155.993118,
+     "mass": 100,
+     "p": 18.113056,
+     "c": 4.592838,
+     "f": 6.518404
+    },
+    "local": {
+     "kcal": 135,
+     "mass": 104,
+     "p": 11,
+     "c": 10,
+     "f": 9
+    },
+    "conf": 33,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 142,
+      "mass": 120,
+      "p": 9,
+      "c": 13,
+      "f": 5,
+      "neurons": 7.1,
+      "ms": 2471
+     },
+     "mis_p1_512": {
+      "kcal": 210,
+      "mass": 95,
+      "p": 21,
+      "c": 4,
+      "f": 13,
+      "neurons": 21.5,
+      "ms": 2673
+     }
+    }
+   },
+   {
+    "id": "dish_1557937715",
+    "truth": {
+     "kcal": 20.669998,
+     "mass": 39,
+     "p": 0.468,
+     "c": 4.68,
+     "f": 0.273
+    },
+    "local": {
+     "kcal": 50,
+     "mass": 86,
+     "p": 2,
+     "c": 12,
+     "f": 2
+    },
+    "conf": 24,
+    "on": {
+     "gem_p1_512": {
+      "kcal": 9,
+      "mass": 50,
+      "p": 0,
+      "c": 2,
+      "f": 0,
+      "neurons": 4.9,
+      "ms": 2008
+     },
+     "mis_p1_512": {
+      "kcal": 25,
+      "mass": 50,
+      "p": 1,
+      "c": 6,
+      "f": 0,
+      "neurons": 17.3,
+      "ms": 1155
+     }
+    }
+   }
+  ]
+ }
+}

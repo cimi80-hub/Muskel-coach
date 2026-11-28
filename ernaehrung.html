@@ -70,7 +70,16 @@ nav.tabs button.mic .i{background:var(--red);color:#fff;width:44px;height:44px;b
 .res .nm{flex:1;min-width:0}.res .nm b{font-weight:500;display:block}
 .res .kc{text-align:right;white-space:nowrap;font-size:14px}
 .searchbox{position:sticky;top:calc(58px + env(safe-area-inset-top));z-index:10;background:var(--bg);padding:2px 0 8px}
-.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.fsimg{position:relative;border-radius:14px;overflow:hidden;margin:8px 0}.fsimg canvas{width:100%;display:block}
+.fsgrid{position:absolute;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none}.fsgrid i{border:1px solid rgba(255,255,255,.25)}
+.fsit{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}.fsit .dot{width:12px;height:12px;border-radius:3px;flex:none}
+.fsit .nm{flex:1;min-width:0}.fsit .nm b{display:block;font-size:15px}.fsit .nm small{color:var(--mut,#999);font-size:12px}
+.fsit input{width:64px;text-align:center;padding:8px 4px;font-size:16px}.fsit .kc{width:64px;text-align:right;font-weight:700;font-size:13px}
+.fsit button.sm{min-width:36px;min-height:36px;padding:4px}
+.fsplate{display:flex;gap:6px;margin:6px 0}.fsplate button{flex:1;padding:8px 4px;font-size:13px}.fsplate button.on{outline:2px solid var(--acc,#e11d2e)}
+.fsbar{height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden;margin:10px 0}.fsbar i{display:block;height:100%;width:0;background:var(--acc,#e11d2e);transition:width .2s}
+.fsest{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#5a4300;color:#ffd84a;margin-left:6px}
 .actions button{padding:9px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
 .actions button .i{font-size:20px}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none}
@@ -153,6 +162,7 @@ svg text{fill:var(--mut);font-size:10px}
       <div class="row small" style="margin-top:6px"><span class="mut" data-t="addTo">Hinzufügen zu:</span><select id="addMeal" style="width:auto;padding:5px 10px"></select></div>
     </div>
     <div class="actions">
+      <button id="aPhoto"><span class="i">📸</span><span>Foto-Scan</span></button>
       <button id="aScan"><span class="i">📷</span><span data-t="scan">Barcode</span></button>
       <button id="aOnline"><span class="i">🌐</span><span data-t="online">Online</span></button>
       <button id="aOwn"><span class="i">＋</span><span data-t="own">Eigenes</span></button>
@@ -243,6 +253,8 @@ svg text{fill:var(--mut);font-size:10px}
 <div class="toast" id="toast"></div>
 
 <script src="food-engine.js"></script>
+<script src="foodscan/foodscan-core.js" defer></script>
+<script src="foodscan/foodscan.js" defer></script>
 <script>
 (function(){
 'use strict';
@@ -418,6 +430,7 @@ function ownFood(pre){
    <div class="grid2"><div><label>Einheit</label><select id="oU"><option value="g">g</option><option value="ml">ml</option></select></div>${fld('oK','Kalorien kcal *')}</div>
    <div class="grid3">${fld('oP','Eiweiß g')}${fld('oC','Kohlenh. g')}${fld('oF','Fett g')}${fld('oS','davon ges. g')}${fld('oZ','Zucker g')}${fld('oBa','Ballastst. g')}${fld('oSa','Salz g')}${fld('oPg','Portion g')}${fld('oPl','Portion Name','1 Portion','text')}</div>
    <button class="pri" style="width:100%;margin-top:12px" id="oSave">Speichern</button>`);
+  if(pre.vals){ const m={kcal:'oK',p:'oP',c:'oC',f:'oF',sat:'oS',sug:'oZ',fib:'oBa',salt:'oSa'}; Object.entries(m).forEach(([k,id])=>{ if(pre.vals[k]!=null) $('#'+id).value=pre.vals[k]; }); if(pre.unit) $('#oU').value=pre.unit; }
   $('#oSave').onclick=async()=>{const v=(id)=>{const x=$('#'+id).value.trim();return x===''?null:parseFloat(x.replace(',','.'));};
     const n=$('#oN').value.trim(), k=v('oK'); if(!n||k==null){toast('Name und Kalorien sind Pflicht');return;}
     if(k>950){toast('Mehr als 950 kcal/100 g ist nicht plausibel');return;}
@@ -444,6 +457,289 @@ function recipeSheet(){
     $$('#rRes .res').forEach(el=>el.onclick=()=>{const f=l.find(x=>x.id===el.dataset.id); ings.push({food:f,grams:F.defaultPortion(f).g}); $('#rQ').value=''; $('#rRes').innerHTML=''; draw();});};
   $('#rSave').onclick=async()=>{const n=$('#rN').value.trim(); if(!n||!ings.length){toast('Name und mind. 1 Zutat');return;}
     const r=F.buildRecipe(n,ings,parseFloat($('#rS').value)||1); const saved=await F.saveCustom(r); toast('Rezept gespeichert'); foodSheet(saved); };
+}
+
+// ---------- FOTO-SCAN (KI auf dem Gerät) ----------
+const FS_COL=['#e11d2e','#ffb020','#22c55e','#3b82f6','#a855f7','#14b8a6'];
+let fsPlate=+(localStorage.getItem('dmc_fs_plate')||26);
+$('#aPhoto').onclick=fsStart;
+async function fsStart(){
+  if(!window.FoodScan){ toast('Foto-Scan lädt noch – bitte gleich nochmal'); return; }
+  const cached=await FoodScan.isCached(); let mb='';
+  if(!cached){ const sz=await FoodScan.modelSize(); mb=sz?` (${Math.round(sz/1048576)} MB, einmalig – WLAN empfohlen)`:''; }
+  openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
+    <p class="small mut" style="margin:0 0 8px">Teller <b>von oben</b>, ganz im Bild · KI läuft nur auf deinem Handy.</p>
+    <div class="fsplate">${[[20,'S · 20 cm'],[26,'M · 26 cm'],[30,'L · 30 cm']].map(([v,l])=>`<button data-pl="${v}" class="${fsPlate===v?'on':''}">${l}</button>`).join('')}</div>
+    <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden><input type="file" id="ocrFile" accept="image/*" capture="environment" hidden>
+    <button class="pri" id="fsCam" style="width:100%;margin-top:6px;padding:14px">📸 Foto aufnehmen${cached?'':`<br><span class="small">${mb.replace(/^ \(|\)$/g,'')}</span>`}</button>
+    <div class="row" style="gap:6px;margin-top:6px"><button id="fsPick" style="flex:1">🖼️ Galerie</button><button id="ocrBtn" style="flex:1">📄 Nährwerttabelle</button></div>
+    <details class="small mut" style="margin-top:10px"><summary>Genauigkeit & Technik</summary><div id="fsInfo">…</div></details>
+    ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button>${window.FOODSCAN_AI?`<div class="row" style="gap:6px;margin-top:6px"><button id="fsCode" style="flex:1">🔑 Test-Code</button><button id="fsMst" style="flex:1">👑 Master</button></div>`:''}</details>`:''}`);
+  if($('#fsCode')) $('#fsCode').onclick=fsCodeSheet; if($('#fsMst')) $('#fsMst').onclick=fsMaster;
+  if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats; if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
+  $$('#sheetBody [data-pl]').forEach(b=>b.onclick=()=>{ fsPlate=+b.dataset.pl; localStorage.setItem('dmc_fs_plate',fsPlate); $$('#sheetBody [data-pl]').forEach(x=>x.classList.toggle('on',x===b)); });
+  $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
+  $('#ocrBtn').onclick=()=>$('#ocrFile').click(); $('#ocrFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) ocrRun(f); };
+  $('#fsFile').onchange=$('#fsGal').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) fsRun(f); };
+  { const el=$('#fsInfo'); if(el) el.innerHTML=`Gemessen an 468 gewogenen Testgerichten (Nutrition5k): Kalorien typisch ±23 % (Median), Gewicht ±19 %. Kleine Portionen werden eher überschätzt – im Zweifel Gramm anpassen oder wiegen.<br>Bildmodell: CLIP ViT-B/32 (OpenAI, MIT-Lizenz), 8-Bit, läuft komplett auf deinem Gerät (${navigator.gpu?'WebGPU mit Selbsttest, sonst ':''}WebAssembly). Schätzmodell trainiert mit Nutrition5k (Google, CC BY 4.0). Nährwerte: Bundeslebensmittelschlüssel 4.0 (MRI) und App-Datenbank. Texterkennung: Tesseract.js (Apache 2.0).`; }
+}
+async function fsRun(file){
+  openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Starte KI …</p>`);
+  const st=t=>{ const e=$('#fsSt'); if(e) e.textContent=t; }, bar=p=>{ const e=$('#fsBar'); if(e) e.style.width=p+'%'; };
+  try{
+    const res=await FoodScan.scan(file,{plateCm:fsPlate,onProgress:p=>{ st(`Lade KI-Modell … ${p} %`); bar(p*0.5); },onStep:(i,n)=>{ st(`Erkenne Lebensmittel … ${i}/${n}`); bar(50+50*i/n); }});
+    fsResult(res);
+  }catch(e){ openSheet(`<h2>Foto-Scan</h2><p class="mut">Das hat nicht geklappt (${esc(String(e&&e.message||e).slice(0,120))}).${navigator.onLine?'':' Beim ersten Mal braucht der Scan Internet, um das KI-Modell zu laden.'}</p><button class="pri" id="fsAgain" style="width:100%">Nochmal</button>`); $('#fsAgain').onclick=fsStart; }
+}
+function fsResult(res){
+  const items=res.items.map((x,i)=>({...x,col:FS_COL[i%FS_COL.length],food:x.db&&F.getFood(x.db.fid)})).filter(x=>x.food);
+  if(!res.hasDrink&&res.alts.slice(0,3).some(a=>FoodScan.state.T.labels.some(l=>l.k===a.k&&l.cat==='drink'))) res.hasDrink=true;
+  const draw=()=>{ const cv=$('#fsCv'); if(!cv) return; const g=cv.getContext('2d'); g.drawImage(res.canvas,0,0); const c0=res.crops[0], t=c0.w/4;
+    res.tiles.forEach((tl,j)=>{ const it=items.find(x=>x.i===tl.label); if(!it) return; const r=Math.floor(j/4), c=j%4; g.fillStyle=it.col+'55'; g.fillRect(c0.x+c*t,c0.y+r*t,t,t); g.strokeStyle=it.col; g.lineWidth=3; g.strokeRect(c0.x+c*t+1.5,c0.y+r*t+1.5,t-3,t-3); }); };
+  const row=(x,i)=>{ const n=F.nutrients(x.food,x.grams); return `<div class="fsit" data-i="${i}"><span class="dot" style="background:${x.col}"></span><div class="nm"><b>${esc(x.de)}</b><small>${esc(fname(x.food).slice(0,48))}${x.fallback?' · Standardportion':''}</small></div>
+    <button class="sm" data-m="-">−</button><input inputmode="numeric" value="${x.grams}" aria-label="Gramm"><button class="sm" data-m="+">+</button><div class="kc">${fmt(n.kcal)} kcal</div><button class="sm ghost" data-x aria-label="Entfernen">✕</button></div>`; };
+  const tot=()=>items.reduce((a,x)=>{ const n=F.nutrients(x.food,x.grams); a.k+=n.kcal||0; a.p+=n.p||0; return a; },{k:0,p:0});
+  const render=()=>{ const T=tot(); $('#fsList').innerHTML=items.length?items.map(row).join(''):'<p class="mut">Kein Lebensmittel sicher erkannt. Wähle unten aus den Vorschlägen oder suche manuell.</p>';
+    $('#fsTot').textContent=`${fmt(T.k)} kcal · ${fmt(T.p)} g Eiweiß`;
+    $$('#fsList .fsit').forEach(el=>{ const x=items[+el.dataset.i], inp=el.querySelector('input');
+      const upd=()=>{ x.grams=Math.max(0,Math.round(+inp.value||0)); el.querySelector('.kc').textContent=fmt(F.nutrients(x.food,x.grams).kcal)+' kcal'; const T=tot(); $('#fsTot').textContent=`${fmt(T.k)} kcal · ${fmt(T.p)} g Eiweiß`; };
+      inp.oninput=upd; el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ inp.value=Math.max(0,(+inp.value||0)+(b.dataset.m==='+'?10:-10)); upd(); });
+      el.querySelector('[data-x]').onclick=()=>{ items.splice(+el.dataset.i,1); render(); draw(); }; }); };
+  openSheet(`<h2 style="margin:0">Erkannt <span class="fsest">Schätzung</span></h2>
+    <div class="fsimg"><canvas id="fsCv" width="${res.canvas.width}" height="${res.canvas.height}"></canvas></div>
+    <div id="fsList"></div>
+    <div class="small mut" style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
+    ${res.est?`<p class="small" style="margin:6px 0">🧠 KI-Schätzung: <b>≈ ${fmt(res.est.kcal)} kcal</b>${res.est.lo!=null?` · realistisch <b>${fmt(res.est.lo)}–${fmt(res.est.hi)} kcal</b> (80 %-Bereich)`:''}${res.memory?` · <span style="color:var(--acc)">wie dein bestätigtes Gericht vom ${esc(res.memory.date)}</span>`:''}${res.est.personal?` · persönliche Korrektur ×${res.est.personal.f} (${res.est.personal.n} Bestätigungen)`:''}</p>`:''}
+    ${res.conf!=null?`<p class="small" style="margin:4px 0">Sicherheit: <b style="color:${res.conf>=70?'var(--acc)':res.conf>=(res.confThr||50)?'#ffb020':'#e11d2e'}">${res.conf>=70?'hoch':res.conf>=(res.confThr||50)?'mittel':'niedrig'}</b>${fsMT?` · ${res.conf}/100 (Schwelle ${res.confThr})`:''}</p>`:''}<div id="fsAi" class="small"></div>
+    <div class="small mut" style="margin:6px 0">Ist das Hauptgericht richtig? ${res.alts.slice(0,3).map(a=>`<button class="sm" data-main="${a.k}" style="margin:3px 2px">${esc(a.de)}</button>`).join('')}</div>
+    ${res.hasDrink?`<div class="small mut" style="margin:6px 0">🥤 Gefäß: ${[['Tasse',200],['Glas',250],['Becher',300],['Glas groß',400],['Flasche',500],['Dose',330]].map(([n,ml])=>`<button class="sm" data-ml="${ml}" style="margin:2px">${n} ${ml}</button>`).join('')} <button class="sm" data-fill="0.75" style="margin:2px">nur ¾ voll</button></div>`:''}
+    <div class="small mut" style="margin:6px 0">Portion: <button class="sm" data-por="0.75">Kleiner</button> <button class="sm" data-por="1.33">Größer</button> <span>(passt alle Mengen an)</span></div>
+    <div class="row" style="justify-content:space-between;margin:6px 0"><b id="fsTot"></b><span class="small mut">${(res.ms/1000).toFixed(1)} s · ${res.device==='webgpu'?'WebGPU':'WASM'}</span></div>
+    <label>Hinzufügen zu</label><select id="fsMeal">${F.MEALS.map(m=>`<option value="${m}" ${m===$('#addMeal').value?'selected':''}>${mealName(m)}</option>`).join('')}</select>
+    <button class="pri" id="fsAdd" style="width:100%;margin-top:10px">✓ Alle eintragen</button>
+    <button id="fsRe" style="width:100%;margin-top:6px">📸 Neues Foto</button>`);
+  draw(); render();
+  $$('#sheetBody [data-main]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.main); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return;
+    if(items.some(x=>x.k===l.k)){ const ix=items.findIndex(x=>x.k===l.k); const [m]=items.splice(ix,1); items.unshift(m); }
+    else if(items[0]){ const g=items[0].grams; items[0]={...items[0],k:l.k,de:l.de,db:l.db,food:f,grams:g}; } else items.push({k:l.k,de:l.de,db:l.db,food:f,grams:l.db.portion||150,col:FS_COL[0],i:-1});
+    render(); draw(); toast('Hauptgericht: '+l.de); });
+  $$('#sheetBody [data-ml]').forEach(b=>b.onclick=()=>{ items.filter(x=>x.cat==='drink'||(x.db&&FoodScan.state.T.labels.find(l=>l.k===x.k&&l.cat==='drink'))).forEach(x=>x.grams=+b.dataset.ml); render(); toast('Gefäß: '+b.textContent+' ml (≈ g)'); });
+  $$('#sheetBody [data-fill]').forEach(b=>b.onclick=()=>{ items.filter(x=>FoodScan.state.T.labels.some(l=>l.k===x.k&&l.cat==='drink')).forEach(x=>x.grams=Math.round(x.grams*0.75)); render(); });
+  $$('#sheetBody [data-por]').forEach(b=>b.onclick=()=>{ const f=+b.dataset.por; items.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); render(); });
+  $$('#sheetBody [data-alt]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.alt); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return; items.push({k:l.k,de:l.de,db:l.db,food:f,grams:(l.db.portion||100),col:FS_COL[items.length%FS_COL.length],i:-1}); b.remove(); render(); });
+  $('#fsRe').onclick=fsStart;
+  fsOnline(res,items,()=>{ render(); draw(); },tot);
+  $('#fsAdd').onclick=async()=>{ const meal=$('#fsMeal').value; let n=0, k=0;
+    try{ if(res.embWhole) FoodScan.remember(res.embWhole, items.filter(x=>x.grams>0).map(x=>({k:x.k,grams:x.grams,kcal:F.nutrients(x.food,x.grams).kcal})), res.est&&res.est.kcal); }catch(e){} for(const x of items){ if(x.grams>0){ await F.addEntry({food:x.food,grams:x.grams,meal,date:day,label:'Foto-Scan (Schätzung)'}); n++; k+=F.nutrients(x.food,x.grams).kcal||0; } }
+    closeSheet(); toast(n?`✓ ${n} Lebensmittel · ${fmt(k)} kcal eingetragen`:'Nichts eingetragen'); if($('#v-heute').classList.contains('on')) renderDay(); };
+}
+
+// ---------- KI-ROUTING (nur Testversion: window.FOODSCAN_AI) – offline zuerst, online nur bei unsicheren Ergebnissen ----------
+let fsMT=null, fsForce=false, fsModel=''; // Master-Token nur im Arbeitsspeicher (kein Master-Code im Speicher)
+const fsApi=(p,b,h={})=>fetch(window.FOODSCAN_AI+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',...(fsMT?{Authorization:'Bearer '+fsMT}:{}),...h},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+async function fsOnline(res,items,rerender,tot){
+  const box=$('#fsAi'); if(!window.FOODSCAN_AI||!box) return;
+  const code=localStorage.getItem('dmc_fs_code')||''; if(!fsMT&&!code) return; // normale Nutzer: rein offline, keine Netzanfrage
+  const ev=t=>{ try{ fsApi('/ev',{t}); }catch(e){} };
+  if(res.memory&&res.memory.weighed&&!fsForce){ ev('mem'); return; }
+  if(!fsOnline.pub){ try{ fsOnline.pub=await fsApi('/pub'); }catch(e){ fsOnline.pub={}; } }
+  const P=fsOnline.pub||{}; const thr=P.thrOnline!=null?P.thrOnline:res.confThr; if(P.enabled===false&&!fsMT){ ev('off'); return; } const need=fsForce&&fsMT || (res.conf!=null&&thr!=null&&res.conf<thr);
+  if(!need){ ev('off'); return; }
+  if(!navigator.onLine){ box.innerHTML='<span class="mut">Lokales Ergebnis (offline).</span>'; return; }
+  box.innerHTML='<span class="mut">🔎 Online-Abgleich …</span>';
+  let r; try{ r=await fsApi('/scan',{img:FoodScan.jpegB64(res.canvas,Math.min(512,P.imgMax||512),(P.imgQ||82)/100),conf:res.conf||0,reason:fsForce?'master':'unsicher',force:fsForce,model:fsModel||undefined,hints:items.map(x=>x.de),localKcal:tot().k,portion:1},code?{'X-FS-Code':code}:{}); }catch(e){ r=null; }
+  if(!r||!r.ok||!r.online){ ev('off'); box.innerHTML=r&&r.why==='sicher'?'':'<span class="mut">Lokales Ergebnis (Online-Abgleich gerade nicht verfügbar).</span>'; return; }
+  const t=r.total, loc=tot().k, inR=res.est&&res.est.lo!=null&&t.kcal>=res.est.lo&&t.kcal<=res.est.hi;
+  box.innerHTML=`<div style="border:1px solid var(--line,#333);border-radius:10px;padding:8px;margin:6px 0">☁️ <b>Online-KI:</b> ≈ <b>${fmt(t.kcal)} kcal</b> · E ${fmt(t.p)} g · KH ${fmt(t.c)} g · F ${fmt(t.f)} g<br><span class="mut">${r.items.map(x=>esc(x.name)+' '+fmt(x.grams)+' g').join(', ')}${r.cached?' · gespeichert':''}</span><br>
+    <span class="mut">${inR?'Liegt im erwarteten Bereich des lokalen Ergebnisses.':'Weicht vom lokalen Ergebnis ab – bitte prüfen.'}</span>${fsMT?`<br><span class="mut">Lokal ${fmt(loc)} kcal vs. online ${fmt(t.kcal)} kcal · ${esc(r.model.split('/').pop())} · ${r.neurons??'–'} Neuronen · ${r.ms} ms</span>`:''}
+    <div class="row" style="gap:6px;margin-top:6px"><button class="sm" id="fsAiUse">Online-Ergebnis übernehmen</button><button class="sm ghost" id="fsAiNo">Lokal behalten</button></div></div>`;
+  $('#fsAiUse').onclick=()=>{ // Online-Bestandteile auf Datenbank-Lebensmittel abbilden (Energiedichte muss passen), sonst lokale Posten auf die Online-Summe skalieren
+    const mapped=r.items.map(o=>{ const dens=o.kcal/o.grams*100; const hit=(F.search(o.name,{limit:5})||[]).find(f=>{ const k=F.nutrients(f,100).kcal; return k!=null&&(dens<30?Math.abs(k-dens)<25:Math.abs(k-dens)/dens<0.4); }); return hit?{k:'ai:'+o.name,de:o.name,food:hit,grams:Math.round(o.grams),col:FS_COL[0],i:-1}:null; });
+    if(mapped.length&&mapped.every(Boolean)){ items.splice(0,items.length,...mapped.map((x,i)=>({...x,col:FS_COL[i%FS_COL.length]}))); box.innerHTML='<span class="mut">☁️ Online-Ergebnis übernommen – Mengen bitte kurz prüfen.</span>'; }
+    else { const food=items.filter(x=>!FoodScan.state.T.labels.some(l=>l.k===x.k&&l.cat==='drink')); const cur=food.reduce((a,x)=>a+(F.nutrients(x.food,x.grams).kcal||0),0); if(cur>0){ const f=t.kcal/cur; food.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); } box.innerHTML='<span class="mut">☁️ Online-Kalorien übernommen ('+fmt(t.kcal)+' kcal) – Lebensmittel bitte prüfen.</span>'; }
+    rerender(); };
+  $('#fsAiNo').onclick=()=>{ box.innerHTML='<span class="mut">Lokales Ergebnis behalten.</span>'; };
+}
+async function fsMaster(){
+  if(!window.FOODSCAN_AI){ toast('Nur in der Testversion'); return; }
+  if(!fsMT){ openSheet(`<h2>👑 Master</h2><p class="small mut">Der Code wird nur an den Server gesendet und nirgends gespeichert. Anmeldung gilt 12 h (nur diese Sitzung).</p><input id="fsMk" type="password" autocomplete="off" placeholder="Master-Code"><button class="pri" id="fsMgo" style="width:100%;margin-top:8px">Anmelden</button>`);
+    $('#fsMgo').onclick=async()=>{ const k=$('#fsMk').value; $('#fsMk').value=''; let r; try{ r=await fsApi('/master/login',{key:k}); }catch(e){} if(r&&r.ok){ fsMT=r.token; fsMaster(); } else toast(r&&r.error==='gesperrt'?'Zu viele Versuche – heute gesperrt':'Falscher Code'); }; return; }
+  let d; try{ d=await fsApi('/admin/dash',{}); }catch(e){} if(!d||!d.ok){ fsMT=null; toast('Anmeldung abgelaufen'); return fsMaster(); }
+  const c=d.cfg, kv=(l,v)=>`<tr><td class="mut">${l}</td><td style="text-align:right"><b>${v}</b></td></tr>`, ob=o=>Object.entries(o||{}).map(([k,v])=>k+' '+v).join(' · ')||'–';
+  const ed=(k,l)=>`<label class="small">${l}<input data-cfg="${k}" value="${esc(String(c[k]))}" inputmode="decimal"></label>`;
+  openSheet(`<h2 style="margin:0">👑 KI-Dashboard <span class="small mut">${d.day} (UTC)</span></h2>
+    <table class="small" style="width:100%;margin:8px 0">${kv('Online-Scans heute',d.onlineToday)}${kv('Offline-Scans heute (gemeldet)',d.offlineToday)}${kv('Eingesparte Online-Anfragen',d.savedRequests)}${kv('Cache-Trefferquote',d.cacheRate+' %')}
+    ${kv('Aktive Nutzer',d.activeUsers)}${kv('Online-Scans je Nutzer (Ø / max)',d.onlinePerUser+' / '+d.maxPerUser)}${kv('Neuronen verbraucht',d.neuronsUsed+' (Nutzer '+d.userPoolUsed+' · Master '+d.masterReserveUsed+')')}
+    ${kv('Neuronen übrig (ohne Puffer)',d.neuronsLeft)}${kv('Master-Reserve / Puffer',d.masterReserve+' / '+d.buffer)}${kv('Ø Verbrauch je Scan',(d.avgPerScan??'–')+' (reserviert '+d.reservePerScan+')')}
+    ${kv('Geschätzt verbleibende Online-Scans',d.estOnlineLeft)}${kv('Blockierte Anfragen',ob(d.blocked))}${kv('Aktivierungsgründe',ob(d.reasons))}${kv('Fehler / unplausibel',d.errors+' / '+d.implausible)}
+    ${kv('Genauigkeit lokal vs. online (Median-Abw.)',d.accuracy?d.accuracy.localMedAPE+' % vs. '+d.accuracy.onlineMedAPE+' % (n='+d.accuracy.n+')':'noch keine gewogenen Vergleiche')}${kv('Tatsächliche Kosten',d.costEUR+' €')}${kv('Kostensperre',esc(d.costLock))}
+    ${kv('Dynamik',d.dynamic.ratio>=1?'genug Kontingent':'knapp – nur unsicherste Scans (≥'+Math.round(d.dynamic.minUrgency*100)+' % Unsicherheit)')}</table>
+    <details><summary class="small"><b>Limits ändern</b></summary><div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${ed('userDaily','Online/Nutzer/Tag')}${ed('thrOnline','Online unter Sicherheit')}${ed('poolUser','Nutzer-Pool')}${ed('poolMaster','Master-Reserve')}${ed('buffer','Puffer')}${ed('freeTotal','Gesamt (≤10000)')}${ed('maxOut','Max. Antwort-Tokens')}${ed('cacheDays','Cache-Tage')}${ed('dynamic','Dynamik 1/0')}${ed('enabled','Online an 1/0')}</div>
+    <label class="small">Modell<select data-cfg="model">${Object.entries(d.models).map(([m,x])=>`<option value="${m}" ${m===c.model?'selected':''} ${x.ok?'':'disabled'}>${m.split('/').pop()} – ${esc(x.lic)}</option>`).join('')}</select></label>
+    <button class="pri" id="fsCfgSave" style="width:100%;margin-top:6px">Speichern</button></details>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="small"><input type="checkbox" id="fsF" ${fsForce?'checked':''}> Online erzwingen (Vergleich)</label>
+    <select id="fsMod" class="small"><option value="">Standardmodell</option>${Object.keys(d.models).filter(m=>d.models[m].ok).map(m=>`<option ${m===fsModel?'selected':''}>${m}</option>`).join('')}</select></div>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="sm" id="fsCodes">Test-Code erzeugen</button><button class="sm" id="fsRst">Tageszähler Nutzer zurücksetzen</button><button class="sm ghost" id="fsOut">Abmelden</button></div><div id="fsCodeOut" class="small"></div>`);
+  $('#fsF').onchange=e=>{ fsForce=e.target.checked; }; $('#fsMod').onchange=e=>{ fsModel=e.target.value; };
+  $('#fsCfgSave').onclick=async()=>{ const o={}; $$('#sheetBody [data-cfg]').forEach(i=>o[i.dataset.cfg]=i.value); const r=await fsApi('/admin/cfg',{cfg:o}); toast(r.ok?'Gespeichert':'Fehler: '+r.error); if(r.ok) fsMaster(); };
+  $('#fsCodes').onclick=async()=>{ const r=await fsApi('/admin/codes',{n:1,note:'beta'}); $('#fsCodeOut').innerHTML=r.ok?'Neuer Test-Code: <b>'+r.codes[0]+'</b> (nur einmal sichtbar)':'Fehler'; };
+  $('#fsRst').onclick=async()=>{ await fsApi('/admin/reset-day',{}); toast('Zurückgesetzt'); fsMaster(); };
+  $('#fsOut').onclick=()=>{ fsMT=null; fsForce=false; closeSheet(); toast('Abgemeldet'); };
+}
+function fsCodeSheet(){ openSheet(`<h2>🔑 Test-Code (Online-Abgleich)</h2><p class="small mut">Für unsichere Scans darf die Testversion eine Online-KI fragen (begrenzt, kostenlos). Ohne Code bleibt alles offline.</p><input id="fsCd" inputmode="numeric" maxlength="8" placeholder="8-stelliger Code" value="${esc(localStorage.getItem('dmc_fs_code')||'')}"><button class="pri" id="fsCdOk" style="width:100%;margin-top:8px">Speichern</button>`);
+  $('#fsCdOk').onclick=()=>{ const v=$('#fsCd').value.replace(/\D/g,''); if(v) localStorage.setItem('dmc_fs_code',v); else localStorage.removeItem('dmc_fs_code'); closeSheet(); toast(v?'Code gespeichert':'Code entfernt'); }; }
+
+// ---------- NÄHRWERTTABELLE (Texterkennung auf dem Gerät, Tesseract.js) ----------
+function ocrParse(text){
+  const t=text.replace(/\r/g,'').replace(/[|]/g,' ').replace(/(\d)\s*,\s*(\d)/g,'$1.$2').replace(/(\d)\s+\.(\d)/g,'$1.$2');
+  // typische OCR-Fehler: „g“ als „9“ gelesen ("13,59" = 13,5 g; "12 9" = 12 g)
+  const lines=t.split('\n').map(x=>x.trim().replace(/(\d)[.](\d)9(?=\s*$)/,'$1.$2 g').replace(/(\d)[.](\d\d)9(?=\s*$)/,'$1.$2 g').replace(/(\d)\s+9(?=\s*$)/,'$1 g').replace(/(\d)9(?=\s*$)/,'$1|9')).filter(Boolean); const num=s=>{ const m=s.match(/<?\s*(\d{1,4}(?:\.\d{1,2})?)/); return m?parseFloat(m[1]):null; };
+  const after=(re,line)=>{ const m=line.match(re); return m?num(line.slice(m.index+m[0].length)):null; };
+  const v={}; let unit=/100\s*ml/i.test(t)?'ml':'g';
+  for(const L of lines){ const l=L.toLowerCase();
+    if(v.kcal==null&&/kcal/.test(l)){ const m=l.match(/(\d{1,4}(?:\.\d)?)\s*kcal/); if(m) v.kcal=parseFloat(m[1]); }
+    if(v.kcal==null&&/(energie|brennwert|energy)/.test(l)&&/kj/.test(l)&&!/kcal/.test(l)){ const m=l.match(/(\d{2,5}(?:\.\d)?)\s*kj/); if(m) v.kj=parseFloat(m[1]); }
+    if(/ges[äa]tt|saturat/.test(l)){ if(v.sat==null) v.sat=after(/(fetts[äa]uren|ges[äa]ttigte|saturates?)/,l); continue; }
+    if(/zucker|sugar/.test(l)){ if(v.sug==null) v.sug=after(/(zucker|sugars?)/,l); continue; }
+    if(v.f==null&&/^(fett|fat)\b|\bfett\b|\bfat\b/.test(l)&&!/s[äa]ure/.test(l)) v.f=after(/(fett|fat)/,l);
+    if(v.c==null&&/kohlenhydr|carbohydr/.test(l)) v.c=after(/(kohlenhydrate?|carbohydrates?)/,l);
+    if(v.fib==null&&/ballast|fibre|fiber/.test(l)) v.fib=after(/(ballaststoffe|fibre|fiber)/,l);
+    if(v.p==null&&/eiwei|protein/.test(l)) v.p=after(/(eiwei(ß|ss|b|8)|protein)/,l);
+    if(v.salt==null&&/\bsalz\b|\bsalt\b/.test(l)) v.salt=after(/(salz|salt)/,l); }
+  if(v.kcal==null&&v.kj!=null) v.kcal=Math.round(v.kj/4.184);
+  // Werte mit verlorenem Komma / „9“ statt „g“: Kandidaten bilden und per Kalorienprobe + Logik (ges. ≤ Fett, Zucker ≤ KH) wählen
+  const raw={}; for(const L of lines){ const l=L.toLowerCase(); const k=/ges[äa]tt|saturat/.test(l)?'sat':/zucker|sugar/.test(l)?'sug':/kohlenhydr|carbohydr/.test(l)?'c':/eiwei|protein/.test(l)?'p':/ballast|fib/.test(l)?'fib':/salz|salt/.test(l)?'salt':/fett|fat/.test(l)?'f':null; if(!k) continue;
+    const m=L.match(/(\d+)\|9/)||L.match(/(?:^|\s)(\d{2,3})\s*g?\s*$/); if(m&&!/[.,]\d/.test(L.slice(m.index,m.index+m[0].length+2))) raw[k]=m[1]; }
+  const cands=d=>{ if(/^0\d/.test(d)) return [+('0.'+d.slice(1))]; const out=[+d]; if(d.length>1) out.push(+(d.slice(0,-1)+'.'+d.slice(-1))); if(d.length>2) out.push(+(d.slice(0,-2)+'.'+d.slice(-2))); return out.filter(x=>x<=100); };
+  const keys=Object.keys(raw); if(keys.length&&keys.length<=6){ const opts=keys.map(k=>cands(raw[k])); let best=null;
+    const rec=(i,cur,chg)=>{ if(i===keys.length){ const w={...v,...cur}; let sc=chg*5; if(w.kcal!=null&&w.p!=null&&w.c!=null&&w.f!=null) sc+=Math.abs(4*w.p+4*w.c+9*w.f+2*(w.fib||0)-w.kcal); if(w.sat!=null&&w.f!=null&&w.sat>w.f) sc+=1e3; if(w.sug!=null&&w.c!=null&&w.sug>w.c) sc+=1e3; if(w.salt!=null&&w.salt>30) sc+=1e3; if(!best||sc<best.sc) best={sc,cur:{...cur}}; return; }
+      opts[i].forEach((o,j)=>{ cur[keys[i]]=o; rec(i+1,cur,chg+(j>0?1:0)); }); };
+    rec(0,{},0); if(best) Object.assign(v,best.cur); }
+  // Plausibilität (pro 100 g): unplausible Werte verwerfen statt raten
+  ['p','c','f','sat','sug','fib','salt'].forEach(k=>{ if(v[k]!=null&&(v[k]<0||v[k]>100)) delete v[k]; }); if(v.kcal!=null&&(v.kcal<0||v.kcal>950)) delete v.kcal;
+  if(v.sat!=null&&v.f!=null&&v.sat>v.f) delete v.sat; if(v.sug!=null&&v.c!=null&&v.sug>v.c) delete v.sug;
+  let check=null; if(v.kcal!=null&&v.p!=null&&v.c!=null&&v.f!=null){ const calc=4*v.p+4*v.c+9*v.f+2*(v.fib||0); check=Math.abs(calc-v.kcal)<=Math.max(25,0.15*v.kcal); }
+  return {vals:v,unit,check};
+}
+let ocrWorker=null;
+// Bild für Texterkennung: vergrößern, Graustufen, Kontrast strecken
+async function ocrPrep(file){ const bmp=await createImageBitmap(file); const sc=Math.min(3,Math.max(1,1600/Math.max(bmp.width,bmp.height))); const cv=document.createElement('canvas'); cv.width=Math.round(bmp.width*sc); cv.height=Math.round(bmp.height*sc);
+  const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(bmp,0,0,cv.width,cv.height); const im=g.getImageData(0,0,cv.width,cv.height), d=im.data; let lo=255,hi=0; const gr=new Uint8ClampedArray(d.length/4);
+  for(let i=0,j=0;i<d.length;i+=4,j++){ const y=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; gr[j]=y; } const hist=new Array(256).fill(0); gr.forEach(y=>hist[y|0]++); let acc=0; const N=gr.length; for(let k=0;k<256;k++){ acc+=hist[k]; if(acc>N*0.02&&lo===255) lo=k; if(acc>N*0.98){ hi=k; break; } }
+  const span=Math.max(1,hi-lo); for(let i=0,j=0;i<d.length;i+=4,j++){ const y=Math.max(0,Math.min(255,(gr[j]-lo)*255/span)); d[i]=d[i+1]=d[i+2]=y; } g.putImageData(im,0,0); return await new Promise(r=>cv.toBlob(r,'image/png')); }
+async function ocrRun(file){
+  openSheet(`<h2>📄 Nährwerttabelle</h2><div class="fsbar"><i id="ocrBar"></i></div><p class="small mut" id="ocrSt">Lade Texterkennung …</p>`);
+  const st=t=>{ const e=$('#ocrSt'); if(e) e.textContent=t; }, bar=p=>{ const e=$('#ocrBar'); if(e) e.style.width=p+'%'; };
+  try{ const t0=performance.now();
+    if(!window.Tesseract) await loadScript('foodscan/vendor/ocr/tesseract.min.js');
+    const base=new URL('foodscan/vendor/ocr/',location.href).href;
+    if(!ocrWorker) ocrWorker=await Tesseract.createWorker(['deu','eng'],1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,logger:m=>{ if(m.status==='recognizing text') { bar(30+70*m.progress); st('Lese Text … '+Math.round(m.progress*100)+' %'); } else { bar(15); st('Vorbereitung …'); } }});
+    const img=await ocrPrep(file); const {data}=await ocrWorker.recognize(img);
+    const r=ocrParse(data.text||''); const ms=Math.round(performance.now()-t0); const v=r.vals; const n=Object.keys(v).filter(k=>k!=='kj').length;
+    openSheet(`<h2>📄 Erkannte Nährwerte <span class="small mut">pro 100 ${r.unit}</span></h2>
+      ${n?`<table class="nt">${[['Energie','kcal','kcal'],['Eiweiß','p','g'],['Kohlenhydrate','c','g'],['davon Zucker','sug','g'],['Fett','f','g'],['davon gesättigt','sat','g'],['Ballaststoffe','fib','g'],['Salz','salt','g']].map(([l,k,u])=>`<tr><td>${l}</td><td>${v[k]!=null?fmt(v[k],1)+' '+u:'<span class="unk">nicht erkannt</span>'}</td></tr>`).join('')}</table>
+      <p class="small ${r.check===false?'':'mut'}">${r.check===true?'✓ Kalorien passen zu Eiweiß/KH/Fett.':r.check===false?'⚠️ Kalorien passen nicht zu Eiweiß/KH/Fett – bitte prüfen.':'Bitte Werte mit der Verpackung vergleichen.'} · ${(ms/1000).toFixed(1)} s</p>`:'<p class="mut">Keine Nährwerte erkannt. Tipp: Tabelle gerade, nah und gut beleuchtet fotografieren.</p>'}
+      <button class="pri" id="ocrUse" style="width:100%">✏️ Prüfen & als eigenes Lebensmittel speichern</button><button id="ocrAgain" style="width:100%;margin-top:6px">📄 Neues Foto</button>
+      <details class="small mut"><summary>Erkannter Text</summary><pre style="white-space:pre-wrap">${esc((data.text||'').slice(0,1500))}</pre></details>`);
+    $('#ocrUse').onclick=()=>ownFood({n:'',vals:v,unit:r.unit}); $('#ocrAgain').onclick=()=>{ fsStart(); };
+  }catch(e){ openSheet(`<h2>📄 Nährwerttabelle</h2><p class="mut">Texterkennung fehlgeschlagen (${esc(String(e&&e.message||e).slice(0,120))}).${navigator.onLine?'':' Beim ersten Mal wird Internet zum Laden der Texterkennung (ca. 6 MB) benötigt.'}</p>`); }
+}
+
+// ---------- Benchmark-Modus: Kaltstart / Warmstart / wiederholte Scans ----------
+async function fsBenchRun(){
+  openSheet(`<h2>⏱️ Benchmark</h2><p class="small mut" id="bSt">Starte …</p><pre id="bOut" style="white-space:pre-wrap;font-size:12px"></pre>`);
+  const out=[], log=t=>{ out.push(t); $('#bOut').textContent=out.join('\n'); }, st=t=>$('#bSt').textContent=t;
+  try{
+    const ua=navigator.userAgent, plat=/iPhone|iPad/.test(ua)?'iOS':/Android/.test(ua)?'Android':'Desktop', pwa=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+    log(`Gerät: ${plat} · ${pwa?'installierte PWA':'Browser'} · ${navigator.hardwareConcurrency||'?'} Kerne · WebGPU ${navigator.gpu?'vorhanden':'nicht vorhanden'} · ${navigator.onLine?'online':'OFFLINE'}`);
+    const cached=await FoodScan.isCached(); log(`Modell im Gerät gespeichert: ${cached?'ja (Warmstart)':'nein (Kaltstart, lädt 85 MB)'}`);
+    st('Lade Modell …'); const t0=performance.now(); await FoodScan.load(p=>st('Lade Modell … '+p+' %')); const S=FoodScan.state;
+    log(`Modell laden: ${((performance.now()-t0)/1000).toFixed(1)} s · Rechenwerk: ${S.device==='webgpu'?'WebGPU':'WASM (CPU)'} · dauerhafter Speicher: ${S.persisted?'ja':'nein'}`);
+    const img=await fetch(FoodScan.base+'bench-sample.jpg').then(r=>r.blob()); const times=[];
+    for(let i=1;i<=5;i++){ st(`Scan ${i}/5 …`); const r=await FoodScan.scan(img,{plateCm:26}); times.push(r.ms); log(`Scan ${i}: ${(r.ms/1000).toFixed(2)} s${i===1?' (erster Scan)':''} · ${r.est?r.est.kcal+' kcal':''}`); }
+    const w=times.slice(1).sort((a,b)=>a-b); log(`Ergebnis: erster Scan ${(times[0]/1000).toFixed(2)} s · danach Median ${(w[Math.floor(w.length/2)]/1000).toFixed(2)} s`);
+    if(performance.memory) log(`JS-Speicher: ${Math.round(performance.memory.usedJSHeapSize/1048576)} MB`);
+    try{ const e=await navigator.storage.estimate(); log(`Gerätespeicher der App: ${Math.round(e.usage/1048576)} MB`); }catch(e){}
+    st('Fertig – Text kopieren und an Claude schicken:'); $('#bOut').insertAdjacentHTML('afterend','<button class="pri" id="bCopy" style="width:100%">📋 Ergebnis kopieren</button>'); $('#bCopy').onclick=()=>{ navigator.clipboard.writeText(out.join('\n')).then(()=>toast('Kopiert')); };
+  }catch(e){ log('FEHLER: '+(e.message||e)); }
+}
+
+// ---------- REFERENZ-MODUS (Beta / Entwickler): gewogene Mahlzeiten → echte Genauigkeit ----------
+try{ const q=new URLSearchParams(location.search).get('fsdev'); if(q==='1') localStorage.setItem('dmc_fs_dev','1'); else if(q==='0') localStorage.removeItem('dmc_fs_dev'); }catch(e){}
+if(!window.FOODSCAN_AI) window.FOODSCAN_AI='https://muskel-coach-fs-ai.cimi80.workers.dev'; // nur Master/Testcodes; normale Nutzer bleiben offline
+function fsDev(){ return !!(window.FOODSCAN_BETA||localStorage.getItem('dmc_fs_dev')==='1'); }
+const REFDB='dmc-fs-ref';
+function refDb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(REFDB,1); r.onupgradeneeded=()=>r.result.createObjectStore('ref',{keyPath:'id'}); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function refAll(){ const db=await refDb(); return new Promise(r=>{ const q=db.transaction('ref').objectStore('ref').getAll(); q.onsuccess=()=>r(q.result||[]); }); }
+async function refPut(o){ const db=await refDb(); return new Promise(r=>{ const t=db.transaction('ref','readwrite'); t.objectStore('ref').put(o); t.oncomplete=()=>r(); }); }
+async function refDel(id){ const db=await refDb(); return new Promise(r=>{ const t=db.transaction('ref','readwrite'); t.objectStore('ref').delete(id); t.oncomplete=()=>r(); }); }
+async function shrink(file,max=1024){ const bmp=await createImageBitmap(file); const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)); const cv=document.createElement('canvas'); cv.width=Math.round(bmp.width*sc); cv.height=Math.round(bmp.height*sc); cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height); return await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85)); }
+const REF_CATS=['Döner/Dürüm','Lahmacun/Pide','Pizza','Pasta','Reisgericht','Burger','Pommes/Fast Food','Frühstück','Salat','Suppe','Türkisch','Deutsch','Asiatisch','Italienisch','Arabisch','Amerikanisch','Snack/Dessert','Sonstiges'];
+function refStart(){
+  const R={top:null,side:null,ings:[],plate:fsPlate,cat:'Sonstiges'};
+  openSheet(`<h2 style="margin:0 0 6px">⚖️ Referenz-Mahlzeit</h2><p class="small mut">1) Foto von oben · 2) optional Seitenfoto · 3) gewogene Zutaten eintragen. Die App schätzt automatisch und berechnet die Abweichung.</p>
+    <input type="file" id="rTop" accept="image/*" capture="environment" hidden><input type="file" id="rSide" accept="image/*" capture="environment" hidden>
+    <div class="row" style="gap:6px"><button class="pri" id="rTopB" style="flex:1">📸 Von oben</button><button id="rSideB" style="flex:1">📐 Seitlich (optional)</button></div>
+    <p class="small mut" id="rImgs">Noch kein Foto.</p>
+    <label>Tellerdurchmesser (cm)</label><input id="rPlate" inputmode="decimal" value="${fsPlate}">
+    <label>Kategorie</label><select id="rCat">${REF_CATS.map(c=>`<option>${c}</option>`).join('')}</select>
+    <label>Gewogene Zutaten</label><input id="rQ" placeholder="Zutat suchen, z. B. Reis gekocht"><div id="rRes"></div><div id="rList" class="small"></div>
+    <label style="margin-top:8px">oder nur Gesamtgewicht (g), falls Zutaten unbekannt</label><input id="rMass" inputmode="decimal" placeholder="optional">
+    <button class="pri" id="rSave" style="width:100%;margin-top:12px" disabled>Schätzen & speichern</button><p class="small mut" id="rSt"></p>`);
+  const upd=()=>{ $('#rImgs').textContent=(R.top?'✓ Foto oben':'Noch kein Foto von oben')+(R.side?' · ✓ Seitenfoto':''); $('#rSave').disabled=!R.top||(!R.ings.length&&!(+$('#rMass').value>0));
+    const T=R.ings.reduce((a,x)=>{ const n=F.nutrients(x.food,x.g); a.k+=n.kcal||0; a.g+=x.g; return a; },{k:0,g:0});
+    $('#rList').innerHTML=R.ings.map((x,i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">${esc(fname(x.food).slice(0,40))} · <input data-g="${i}" value="${x.g}" inputmode="decimal" style="width:70px"> g <button class="sm ghost" data-d="${i}">✕</button></div>`).join('')+(R.ings.length?`<b>Summe: ${fmt(T.g)} g · ${fmt(T.k)} kcal</b>`:'');
+    $$('#rList [data-g]').forEach(el=>el.oninput=()=>{ R.ings[+el.dataset.g].g=+el.value.replace(',','.')||0; });
+    $$('#rList [data-d]').forEach(el=>el.onclick=()=>{ R.ings.splice(+el.dataset.d,1); upd(); }); };
+  $('#rTopB').onclick=()=>$('#rTop').click(); $('#rSideB').onclick=()=>$('#rSide').click();
+  $('#rTop').onchange=e=>{ R.top=e.target.files[0]||null; upd(); }; $('#rSide').onchange=e=>{ R.side=e.target.files[0]||null; upd(); };
+  $('#rMass').oninput=upd;
+  $('#rQ').oninput=()=>{ const q=$('#rQ').value.trim(); const l=q.length>1?F.search(q,{limit:8}):[]; $('#rRes').innerHTML=l.map(f=>`<div class="res" data-id="${esc(f.id)}" style="padding:6px 0"><div class="nm"><b>${esc(fname(f).slice(0,50))}</b></div><div class="kc small">${f.kcal==null?'?':fmt(f.kcal)} kcal/100</div></div>`).join('');
+    $$('#rRes .res').forEach(el=>el.onclick=()=>{ const f=F.getFood(el.dataset.id); if(!f) return; const g=+prompt('Gewogene Menge in Gramm für „'+fname(f)+'“:','100'); if(g>0){ R.ings.push({food:f,g}); $('#rQ').value=''; $('#rRes').innerHTML=''; upd(); } }); };
+  $('#rSave').onclick=async()=>{ $('#rSave').disabled=true; const st=t=>$('#rSt').textContent=t;
+    try{ R.plate=+$('#rPlate').value.replace(',','.')||26; R.cat=$('#rCat').value;
+      st('Schätze …'); const res=await FoodScan.scan(R.top,{plateCm:R.plate,onProgress:p=>st('Lade KI-Modell … '+p+' %')});
+      const est=res.items.reduce((a,it)=>{ const f=it.db&&F.getFood(it.db.fid); if(!f) return a; const n=F.nutrients(f,it.grams); a.kcal+=n.kcal||0; a.p+=n.p||0; a.c+=n.c||0; a.f+=n.f||0; a.g+=it.grams; return a; },{kcal:0,p:0,c:0,f:0,g:0});
+      const tru=R.ings.reduce((a,x)=>{ const n=F.nutrients(x.food,x.g); a.kcal+=n.kcal||0; a.p+=n.p||0; a.c+=n.c||0; a.f+=n.f||0; a.g+=x.g; return a; },{kcal:0,p:0,c:0,f:0,g:0});
+      if(!R.ings.length) tru.g=+$('#rMass').value.replace(',','.');
+      const o={ id:'ref_'+Date.now(), date:new Date().toISOString(), split:Math.random()<0.5?'kal':'test', cat:R.cat, plate:R.plate,
+        top:await shrink(R.top), side:R.side?await shrink(R.side):null, ings:R.ings.map(x=>({fid:x.food.id,n:x.food.n,g:x.g})),
+        truth:{kcal:R.ings.length?Math.round(tru.kcal):null,p:R.ings.length?+tru.p.toFixed(1):null,c:R.ings.length?+tru.c.toFixed(1):null,f:R.ings.length?+tru.f.toFixed(1):null,g:Math.round(tru.g)},
+        est:{kcal:res.est?res.est.kcal:Math.round(est.kcal),lo:res.est&&res.est.lo,hi:res.est&&res.est.hi,massModel:res.est&&res.est.mass,p:+est.p.toFixed(1),c:+est.c.toFixed(1),f:+est.f.toFixed(1),g:Math.round(est.g),items:res.items.map(it=>[it.k,it.grams])},
+        ms:res.ms, device:(navigator.userAgentData&&navigator.userAgentData.platform)||(/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'other'), backend:res.device, model:(FoodScan.state.M3?'phase3':'phase2')+'/'+(FoodScan.state.T.templates||'A') };
+      await refPut(o);
+      if(o.truth.kcal&&res.embWhole) try{ FoodScan.remember(res.embWhole, R.ings.map(x=>({k:(res.items[0]||{}).k,grams:x.g,kcal:F.nutrients(x.food,x.g).kcal})), o.est.kcal, true); }catch(e){}
+      const dk=o.truth.kcal?o.est.kcal-o.truth.kcal:null, dg=o.truth.g?(o.est.massModel||o.est.g)-o.truth.g:null;
+      openSheet(`<h2>✓ Gespeichert</h2><p>Geschätzt <b>${fmt(o.est.kcal)} kcal</b>${o.est.lo!=null?` (${fmt(o.est.lo)}–${fmt(o.est.hi)})`:''} · echt <b>${o.truth.kcal!=null?fmt(o.truth.kcal)+' kcal':'–'}</b></p>
+        ${dk!=null?`<p>Abweichung Kalorien: <b>${dk>0?'+':''}${fmt(dk)} kcal (${dk>0?'+':''}${fmt(100*dk/o.truth.kcal,1)} %)</b></p>`:''}${dg!=null?`<p>Abweichung Gewicht: <b>${dg>0?'+':''}${fmt(dg)} g (${dg>0?'+':''}${fmt(100*dg/o.truth.g,1)} %)</b></p>`:''}
+        <p class="small mut">Scan ${(o.ms/1000).toFixed(1)} s · Teil: ${o.split==='kal'?'Kalibrierung':'unabhängiger Test'}</p><button class="pri" id="rNext" style="width:100%">⚖️ Nächste Mahlzeit</button><button id="rSt2" style="width:100%;margin-top:6px">📊 Auswertung</button>`);
+      $('#rNext').onclick=refStart; $('#rSt2').onclick=refStats;
+    }catch(e){ st('Fehler: '+(e.message||e)); $('#rSave').disabled=false; } };
+  upd();
+}
+function refMetrics(rows,key,tkey){ const v=rows.filter(r=>r.truth[tkey]>0&&r.est[key]!=null).map(r=>({e:r.est[key]-r.truth[tkey],t:r.truth[tkey]})); if(!v.length) return null;
+  const ape=v.map(x=>Math.abs(x.e)/x.t).sort((a,b)=>a-b), sum=a=>a.reduce((x,y)=>x+y,0), med=ape[Math.floor((ape.length-1)/2)];
+  return {n:v.length,med:100*med,mape:100*sum(ape)/v.length,wape:100*sum(v.map(x=>Math.abs(x.e)))/sum(v.map(x=>x.t)),bias:100*sum(v.map(x=>x.e))/sum(v.map(x=>x.t)),lt10:100*ape.filter(x=>x<0.1).length/v.length,lt20:100*ape.filter(x=>x<0.2).length/v.length,mae:sum(v.map(x=>Math.abs(x.e)))/v.length}; }
+async function refStats(){
+  const all=(await refAll()).sort((a,b)=>a.date<b.date?-1:1);
+  const tbl=(rows,title)=>{ const m=[['Kalorien','kcal','kcal'],['Gewicht','massModel','g'],['Eiweiß','p','p'],['Kohlenhydrate','c','c'],['Fett','f','f']].map(([l,k,t])=>[l,refMetrics(rows,k,t)]).filter(x=>x[1]);
+    const cov=rows.filter(r=>r.truth.kcal&&r.est.lo!=null); const inR=cov.filter(r=>r.truth.kcal>=r.est.lo&&r.truth.kcal<=r.est.hi).length;
+    return `<h3 style="margin:12px 0 4px">${title} (${rows.length})</h3>`+(m.length?`<table class="nt"><tr><td></td><td class="small mut">Median</td><td class="small mut">WAPE</td><td class="small mut">Bias</td><td class="small mut">&lt;20 %</td></tr>${m.map(([l,x])=>`<tr><td>${l}</td><td>${fmt(x.med,1)} %</td><td>${fmt(x.wape,1)} %</td><td>${x.bias>0?'+':''}${fmt(x.bias,1)} %</td><td>${fmt(x.lt20)} %</td></tr>`).join('')}</table>
+      ${cov.length?`<p class="small mut">80-%-Bereich getroffen: ${inR}/${cov.length} (${fmt(100*inR/cov.length)} %)</p>`:''}`:'<p class="small mut">Noch keine auswertbaren Einträge.</p>'); };
+  const byCat={}; all.forEach(r=>(byCat[r.cat]=byCat[r.cat]||[]).push(r));
+  const ms=all.map(r=>r.ms).sort((a,b)=>a-b);
+  openSheet(`<h2 style="margin:0">📊 Referenz-Auswertung</h2><p class="small mut">${all.length} Mahlzeiten · Scanzeit Median ${ms.length?(ms[Math.floor(ms.length/2)]/1000).toFixed(1):'–'} s · max ${ms.length?(ms[ms.length-1]/1000).toFixed(1):'–'} s</p>
+    ${tbl(all.filter(r=>r.split==='test'),'🔒 Unabhängiger Test')}${tbl(all.filter(r=>r.split==='kal'),'🔧 Kalibrierung')}
+    <details><summary class="small">Nach Kategorie</summary>${Object.entries(byCat).map(([c,rows])=>{ const x=refMetrics(rows,'kcal','kcal'); return `<div class="small">${esc(c)}: ${rows.length} · ${x?`Median ${fmt(x.med,1)} %, Bias ${x.bias>0?'+':''}${fmt(x.bias,1)} %`:'–'}</div>`; }).join('')}</details>
+    <details><summary class="small">Einzelne Mahlzeiten</summary>${all.slice().reverse().map(r=>`<div class="small" style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,.08)">${r.date.slice(0,16).replace('T',' ')} · ${esc(r.cat)} · ${r.split==='test'?'🔒':'🔧'} · geschätzt ${fmt(r.est.kcal)} / echt ${r.truth.kcal!=null?fmt(r.truth.kcal):'–'} kcal <button class="sm ghost" data-del="${r.id}">✕</button></div>`).join('')}</details>
+    <button class="pri" id="rExp" style="width:100%;margin-top:10px">⬇️ Export (JSON mit Fotos)</button><button id="rCsv" style="width:100%;margin-top:6px">⬇️ Export (CSV, ohne Fotos)</button>`);
+  $$('#sheetBody [data-del]').forEach(b=>b.onclick=async()=>{ if(confirm('Eintrag löschen?')){ await refDel(b.dataset.del); refStats(); } });
+  const b64=b=>b?new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }):null;
+  const save=async(name,blob)=>{ const file=new File([blob],name,{type:blob.type}); if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:name}); return; }catch(e){} } const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); };
+  $('#rExp').onclick=async()=>{ const out=[]; for(const r of all) out.push({...r,top:await b64(r.top),side:await b64(r.side)}); await save(`foodscan-referenz-${new Date().toISOString().slice(0,10)}.json`,new Blob([JSON.stringify({version:1,exported:new Date().toISOString(),entries:out})],{type:'application/json'})); };
+  $('#rCsv').onclick=async()=>{ const h='id;datum;teil;kategorie;teller_cm;echt_kcal;echt_g;echt_p;echt_c;echt_f;schaetz_kcal;bereich_lo;bereich_hi;schaetz_g;schaetz_p;schaetz_c;schaetz_f;scan_ms;geraet;backend;modell';
+    const rows=all.map(r=>[r.id,r.date,r.split,r.cat,r.plate,r.truth.kcal,r.truth.g,r.truth.p,r.truth.c,r.truth.f,r.est.kcal,r.est.lo,r.est.hi,r.est.massModel||r.est.g,r.est.p,r.est.c,r.est.f,r.ms,r.device,r.backend,r.model].map(v=>v==null?'':String(v).replace(/;/g,',')).join(';'));
+    await save(`foodscan-referenz-${new Date().toISOString().slice(0,10)}.csv`,new Blob(['﻿'+h+'\n'+rows.join('\n')],{type:'text/csv'})); };
 }
 
 // ---------- Barcode-Scanner ----------

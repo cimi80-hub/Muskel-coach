@@ -1,0 +1,35 @@
+name: FoodScan Ursachenanalyse (Quantisierung & Vorverarbeitung)
+on:
+  push:
+    branches: [foodscan]
+    paths: ['diag/**', '.github/workflows/foodscan-diag.yml']
+permissions:
+  contents: write
+concurrency: foodscan-diag
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Merkmal-Cache (zum Vergleich)
+        uses: actions/cache/restore@v4
+        with: { path: /tmp/fscache, key: n5k-feat-v4-none, restore-keys: n5k-feat-v4- }
+      - name: Abhängigkeiten
+        run: |
+          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1
+          pip install playwright >/dev/null 2>&1 && python -m playwright install --with-deps chromium >/dev/null 2>&1 && echo pw ok
+      - name: Node – INT8/FP16/FP32 × Vorverarbeitung
+        run: ln -sf /tmp/fs/node_modules node_modules && node diag/quant.mjs 2>&1 | tail -80
+      - name: Browser (Chrome, wie in der App) vs. Node
+        run: |
+          rm -f node_modules; mkdir -p diagimg && cp /tmp/diag/*.png diagimg/; cp -n /tmp/hf/Xenova/clip-vit-base-patch32/onnx/vision_model_fp16.onnx foodscan/models/Xenova/clip-vit-base-patch32/onnx/ || true
+          (python3 -m http.server 8800 --bind 127.0.0.1 > /tmp/http.log 2>&1 &); sleep 2
+          python3 diag/browser.py
+      - name: Bericht speichern
+        if: always()
+        run: |
+          rm -rf diagimg node_modules foodscan/models/Xenova/clip-vit-base-patch32/onnx/vision_model_fp16.onnx; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/quant-diag-report.json; git commit -m "FoodScan: Ursachenanalyse Quantisierung" || true; git pull --rebase -X theirs || true; git push

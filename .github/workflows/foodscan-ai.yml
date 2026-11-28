@@ -1,0 +1,134 @@
+name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
+# Eigener Worker muskel-coach-fs-ai mit eigener D1-Datenbank – Live-Server, Live-Datenbank, Kundendaten und echte Freischaltcodes bleiben unberührt.
+on:
+  push:
+    branches: [foodscan]
+    paths: ['aiworker/foodscan-ai-worker.js', 'aiworker/foodscan-ai-cfg.json', 'aiworker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
+permissions:
+  contents: read
+concurrency: foodscan-ai
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      NAME: muskel-coach-fs-ai
+      DBNAME: muskel-coach-fs-ai-db
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+    steps:
+      - name: Werte bereinigen
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID MC_ADMIN_KEY; do t=$(printf '%s' "${!v}" | tr -d '[:space:]"'"'"); echo "::add-mask::$t"; echo "$v=$t" >> $GITHUB_ENV; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Tarif prüfen (Workers Free → Überschreitung schlägt fehl statt zu kosten)
+        run: |
+          r=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/subscriptions" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/account-settings" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{success, result}' || true
+          echo "$r" | jq -c '{success, errors: [.errors[]?.message], plans: [.result[]? | {plan: .rate_plan.id, name: .rate_plan.public_name, product: .product.name, state}]}' || true
+          { echo "### 💶 Tarif"; echo '```'; echo "$r" | jq -c '[.result[]? | {plan: .rate_plan.id, product: .product.name}]' 2>/dev/null || echo "nicht lesbar (Token ohne Abrechnungs-Leserecht)"; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - name: Datenbank (nur Testversion)
+        run: |
+          npm i -g wrangler@4 >/dev/null 2>&1
+          id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1)
+          if [ -z "$id" ]; then wrangler d1 create "$DBNAME" --location weur >/dev/null; id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1); fi
+          [ -n "$id" ] || { echo "::error::D1 fehlt"; exit 1; }; echo "DBID=$id" >> $GITHUB_ENV
+      - name: Veröffentlichen
+        run: |
+          printf 'name = "%s"\nmain = "aiworker/foodscan-ai-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[ai]\nbinding = "AI"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$NAME" "$DBNAME" "$DBID" > wrangler.toml
+          wrangler deploy 2>&1 | tail -6
+          printf '%s' "$MC_ADMIN_KEY" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null
+          if ! wrangler secret list --name "$NAME" | grep -q '"SALT"'; then openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME" >/dev/null; fi
+          wrangler secret list --name "$NAME" | jq -r '.[].name'
+      - name: Konto-Verbrauch heute (Cloudflare GraphQL, nur Lesen)
+        run: |
+          D=$(date -u +%F); Q='query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){aiInferenceAdaptiveGroups(limit:1000,filter:{datetime_geq:$s,datetime_leq:$e}){sum{totalNeurons} dimensions{modelId}}}}}'
+          r=$(jq -nc --arg q "$Q" --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg s "${D}T00:00:00Z" --arg e "$(date -u +%FT%TZ)" '{query:$q,variables:{a:$a,s:$s,e:$e}}' | curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
+          echo "$r" | jq -c '{errors:[.errors[]?.message], models:[.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]? | {m:.dimensions.modelId, n:.sum.totalNeurons}], total:([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add)}' || echo "$r" | head -c 400
+          echo "- Konto-Verbrauch heute (GraphQL): $(echo "$r" | jq -c '([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add) // .errors[0].message')" >> $GITHUB_STEP_SUMMARY
+          echo "ACCT=$(echo "$r" | jq -r '([.data.viewer.accounts[0].aiInferenceAdaptiveGroups[]?.sum.totalNeurons]|add) // 0')" >> $GITHUB_ENV
+      - name: Tests am echten Server
+        run: |
+          sleep 8; S="### 🧪 KI-Routing (Testversion)"; echo "$S" >> $GITHUB_STEP_SUMMARY; p(){ echo "$1"; echo "- $1" >> $GITHUB_STEP_SUMMARY; }
+          p "Start: $(curl -s $URL/)"
+          p "Fremde Herkunft: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/scan -H 'Origin: https://boese.example' -d '{}')"
+          p "Ohne Anmeldung Dashboard: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/admin/dash -d '{}')"
+          p "Falscher Master-Code: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/master/login -d '{"key":"falsch"}')"
+          TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
+          A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
+          PC=$(curl -s -X POST $URL/admin/plancheck -H "$A" -d '{}'); PLAN=$(echo "$PC" | jq -r .plan); p "Tarif-Nachweis: $PLAN ($(echo "$PC" | jq -r .detail | head -c 120))"
+          if [ "$PLAN" = free ]; then p "Master-Online: $(curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"masterEnabled":1}}' | jq -c '{ok,error}')"; else p "Master-Online bleibt AUS (Kostenfreiheit nicht zweifelsfrei)"; fi
+          p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
+          B=$(base64 -w0 aiworker/ai-sample.jpg)
+          # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
+          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10,"thrOnline":100,"enabled":1}}' | jq -c .ok
+          CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
+          for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
+          okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
+          p "30 parallele Anfragen (echte D1): $okn angenommen, $lim Tageslimit (erwartet 10/20)"
+          echo "Antworten: $(cat /tmp/r*.json | jq -sc 'group_by(.why // .error // (if .dry then "dry" else "?" end)) | map({k:(.[0].why // .[0].error // (if .[0].dry then "dry" else "?" end)), n:length})') Dateien: $(ls /tmp/r*.json | wc -l)"
+          curl -s -X POST $URL/admin/reset-day -H "$A" -d "{\"code\":\"$CODE\"}" >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
+          # Echte KI-Aufrufe (Master, erzwungen) – misst den tatsächlichen Verbrauch
+          for M in $([ "$PLAN" = free ] && echo "@cf/google/gemma-4-26b-a4b-it"); do
+            r=$(printf '{"img":"%s","conf":99,"force":true,"model":"%s","hints":["Nudeln"]}' "$B" "$M" | curl -s -X POST $URL/scan -H "$A" -H 'Content-Type: application/json' --data-binary @-)
+            echo "$r" | jq -c '{online,why,model,total,items,neurons,reserved,usage,ms,debug}'
+            p "$M → $(echo "$r" | jq -c '{online,why,kcal:.total.kcal,neurons,reserved,usage,ms}')"
+          done
+          p "Einstellungen (aiworker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' aiworker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
+          d=$(curl -s -X POST $URL/admin/dash -H "$A" -d '{}'); echo "$d" | jq -c 'del(.models,.cfg)'
+          p "Dashboard: $(echo "$d" | jq -c '{neuronsUsed,neuronsLeft,avgPerScan,reservePerScan,estOnlineLeft,costEUR,costLock}')"
+          [ "$okn" = "10" ]
+  eval:
+    needs: deploy
+    if: contains(github.event.head_commit.message, '[eval]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+      NCAL: '50'
+      KEEP_NEURONS: '2500'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Lokal vs. online auf Nutrition5k-Testgerichten
+        run: |
+          export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
+          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
+          ln -sf /tmp/fs/node_modules node_modules && node aiworker/foodscan-ai-eval.mjs 2>&1 | tail -250
+      - name: Bericht speichern
+        if: always()
+        run: |
+          rm -f node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/ai-eval-report.json; git commit -m "FoodScan: Vergleich lokal vs. online (Testgerichte)" || true; git pull --rebase -X theirs || true; git push
+  eval2:
+    needs: deploy
+    if: contains(github.event.head_commit.message, '[eval2]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+      KEEP_NEURONS: '2000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Runde 2 – Kalibrierung + Abschlusstest 2
+        run: |
+          export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
+          export LOCAL_DT=$(cat aiworker/eval-local-dtype.txt 2>/dev/null || echo q8)
+          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
+          ln -sf /tmp/fs/node_modules node_modules && node aiworker/foodscan-ai-eval2.mjs 2>&1 | tail -200
+      - name: Bericht speichern
+        if: always()
+        run: |
+          rm -f node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/ai-eval2-report.json; git commit -m "FoodScan: Runde 2 lokal vs. online" || true; git pull --rebase -X theirs || true; git push
