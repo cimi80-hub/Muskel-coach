@@ -69,3 +69,28 @@ jobs:
           d=$(curl -s -X POST $URL/admin/dash -H "$A" -d '{}'); echo "$d" | jq -c 'del(.models,.cfg)'
           p "Dashboard: $(echo "$d" | jq -c '{neuronsUsed,neuronsLeft,avgPerScan,reservePerScan,estOnlineLeft,costEUR,costLock}')"
           [ "$okn" = "10" ]
+  eval:
+    needs: deploy
+    if: contains(github.event.head_commit.message, '[eval]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+      EVAL_N: '40'
+      EVAL_MODELS: '@cf/google/gemma-4-26b-a4b-it,@cf/mistralai/mistral-small-3.1-24b-instruct'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Lokal vs. online auf Nutrition5k-Testgerichten
+        run: |
+          export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
+          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
+          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval.mjs 2>&1 | tail -150
+      - name: Bericht speichern
+        if: always()
+        run: |
+          rm -f node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/ai-eval-report.json; git commit -m "FoodScan: Vergleich lokal vs. online (Testgerichte)" || true; git pull --rebase -X theirs || true; git push
