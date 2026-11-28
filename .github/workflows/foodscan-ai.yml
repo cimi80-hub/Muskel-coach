@@ -103,3 +103,29 @@ jobs:
         run: |
           rm -f node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
           git add foodscan/ai-eval-report.json; git commit -m "FoodScan: Vergleich lokal vs. online (Testgerichte)" || true; git pull --rebase -X theirs || true; git push
+  eval2:
+    needs: deploy
+    if: contains(github.event.head_commit.message, '[eval2]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+      KEEP_NEURONS: '2000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Runde 2 – Kalibrierung + Abschlusstest 2
+        run: |
+          export MC_ADMIN_KEY=$(printf '%s' "$MC_ADMIN_KEY" | tr -d '[:space:]"'"'"); echo "::add-mask::$MC_ADMIN_KEY"
+          export LOCAL_DT=$(cat worker/eval-local-dtype.txt 2>/dev/null || echo q8)
+          mkdir -p /tmp/fs && cd /tmp/fs && npm init -y >/dev/null && npm i --onnxruntime-node-install-cuda=skip @huggingface/transformers@3 sharp 2>&1 | tail -1; cd -
+          ln -sf /tmp/fs/node_modules node_modules && node worker/foodscan-ai-eval2.mjs 2>&1 | tail -200
+      - name: Bericht speichern
+        if: always()
+        run: |
+          rm -f node_modules; git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/ai-eval2-report.json; git commit -m "FoodScan: Runde 2 lokal vs. online" || true; git pull --rebase -X theirs || true; git push
