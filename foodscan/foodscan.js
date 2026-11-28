@@ -82,12 +82,14 @@
   function memMatch(emb) { const all = memAll(); if (!all.length) return null; const q = n8(emb); let best = null, bs = 0;
     for (const m of all) { let s = 0; for (let j = 0; j < q.length; j++) s += q[j] * m.e[j]; s *= (0.5 / 127) ** 2; if (s > bs) { bs = s; best = m; } }
     return bs >= 0.93 ? { kcal: best.k, items: best.items, sim: Math.round(bs * 100) / 100, date: best.d } : null; }
-  function remember(emb, items, predKcal) { const k = items.reduce((s, it) => s + (it.kcal || 0), 0); if (!k) return;
-    const all = memAll(); all.push({ e: n8(emb), k: Math.round(k), pk: Math.round(predKcal || 0), m: items[0] && items[0].k, items: items.map((it) => [it.k, it.grams]), d: new Date().toISOString().slice(0, 10) });
+  function remember(emb, items, predKcal, weighed) { const k = items.reduce((s, it) => s + (it.kcal || 0), 0); if (!k) return;
+    const all = memAll(); all.push({ e: n8(emb), k: Math.round(k), pk: Math.round(predKcal || 0), m: items[0] && items[0].k, w: weighed ? 3 : 1, items: items.map((it) => [it.k, it.grams]), d: new Date().toISOString().slice(0, 10) });
     try { localStorage.setItem(MEMK, JSON.stringify(all.slice(-60))); } catch (e) {} }
   // Robust: nur gleiches Hauptlebensmittel, mind. 3 Bestätigungen, Ausreißer (×0,5 … ×2) verworfen, Median, gedämpft, begrenzt
-  function personalFactor(key) { const r = memAll().filter((m) => m.m === key && m.pk > 0).map((m) => m.k / m.pk).filter((x) => x >= 0.5 && x <= 2).sort((a, b) => a - b);
-    if (r.length < 3) return null; const med = r[Math.floor(r.length / 2)]; const f = Math.exp(Math.log(med) * r.length / (r.length + 5)); return { f: Math.round(Math.min(1.35, Math.max(0.75, f)) * 100) / 100, n: r.length }; }
+  function personalFactor(key) { // gewichteter Median: gewogene Referenzen zählen 3×, Schätz-Korrekturen 1×
+    const r = memAll().filter((m) => m.m === key && m.pk > 0).map((m) => [m.k / m.pk, m.w || 1]).filter(([x]) => x >= 0.5 && x <= 2).sort((a, b) => a[0] - b[0]);
+    const W = r.reduce((s, x) => s + x[1], 0); if (W < 3) return null; let acc = 0, med = 1; for (const [x, w] of r) { acc += w; if (acc >= W / 2) { med = x; break; } }
+    const f = Math.exp(Math.log(med) * W / (W + 5)); return { f: Math.round(Math.min(1.35, Math.max(0.75, f)) * 100) / 100, n: r.length, weighed: r.filter((x) => x[1] > 1).length }; }
   function personalStats() { const a = memAll().filter((m) => m.pk > 0); if (a.length < 3) return null; const r = a.map((m) => Math.log(m.k / m.pk)); const mean = r.reduce((x, y) => x + y, 0) / r.length;
     return { n: a.length, factor: Math.round(Math.exp(mean) * 100) / 100 }; }
   window.FoodScan = { load, scan, isCached, modelSize, state: S, base: BASE, remember, personalStats, memCount: () => memAll().length };
