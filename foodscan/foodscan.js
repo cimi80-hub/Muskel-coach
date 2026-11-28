@@ -15,7 +15,7 @@
     if (S.loading) return S.loading;
     S.loading = (async () => {
       const [T, C, M2] = await Promise.all([fetch(BASE + 'text-emb.json').then((r) => r.json()), fetch(BASE + 'calib.json').then((r) => r.json()), fetch(BASE + 'model2.json').then((r) => r.ok ? r.json() : null).catch(() => null)]);
-      S.T = T; S.C = C; S.M2 = M2; S.M3 = await fetch(BASE + 'model3.json').then((r) => r.ok ? r.json() : null).catch(() => null);
+      S.T = T; S.C = C; S.M2 = M2; S.M4 = await fetch(BASE + 'model4.json').then((r) => r.ok ? r.json() : null).catch(() => null); if (!S.M4) S.M3 = await fetch(BASE + 'model3.json').then((r) => r.ok ? r.json() : null).catch(() => null);
       const tf = await import(BASE + 'vendor/transformers.min.js');
       tf.env.allowRemoteModels = false; tf.env.allowLocalModels = true; tf.env.localModelPath = MODEL_BASE; tf.env.useBrowserCache = true;
       tf.env.backends.onnx.wasm.wasmPaths = BASE + 'vendor/';
@@ -59,8 +59,8 @@
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = Math.min(G - 1, Math.floor(y / h * G)) * G + Math.min(G - 1, Math.floor(x / w * G)); grid[k] += a[y * w + x]; cnt[k]++; }
       const srt = Array.from(a).sort((p, q) => p - q), q = (f) => srt[Math.floor(f * (srt.length - 1))];
       dep = { grid: grid.map((v, i) => Math.round(v / cnt[i] * 1000) / 1000), p: [0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98].map((f) => Math.round(q(f) * 1000) / 1000) }; }
-    if (S.M3 || S.M2) {
-      res.est = S.M3 ? FoodScanCore.estimate3(embs, S.T, S.M3, { plateCm: opt.plateCm || 26, portion: opt.portion || 1 }) : FoodScanCore.estimate(embs, S.T, S.M2, dep, opt.plateCm || 26);
+    if (S.M4 || S.M3 || S.M2) {
+      res.est = S.M4 ? FoodScanCore.estimate4(embs, S.T, S.M4, { plateCm: opt.plateCm || 26, portion: opt.portion || 1 }) : S.M3 ? FoodScanCore.estimate3(embs, S.T, S.M3, { plateCm: opt.plateCm || 26, portion: opt.portion || 1 }) : FoodScanCore.estimate(embs, S.T, S.M2, dep, opt.plateCm || 26);
       // unsichere Kleinst-Posten entfernen (kleine Fläche UND im Gesamtbild kaum sichtbar)
       if (res.items.length > 1) res.items = res.items.filter((it) => !((it.frac < 0.07 && it.conf < 0.05) || (it.frac < 0.15 && it.conf < 0.005)));
       // Persönliches Gedächtnis: sehr ähnliches, früher bestätigtes Gericht → dessen bestätigte Werte

@@ -1,4 +1,4 @@
-name: FoodScan Phase 3 – Benchmark
+name: FoodScan Phase 4 – Benchmark
 on:
   push:
     branches: [foodscan]
@@ -33,8 +33,8 @@ jobs:
         run: ln -sf /tmp/fs/node_modules node_modules && node tools/foodscan/build.mjs 2>&1 | tail -3
       - name: Erkennung Food-101 (Auswahl auf 1–10, Test auf 11–20)
         run: python3 tools/foodscan/f101.py 20 && node tools/foodscan/f101.mjs 2>&1 | grep -E "chosen|overall|validation" | head
-      - name: Benchmark Phase 3 (Cafe 1 Optimierung, Cafe 2 Abschlusstest)
-        run: node --max-old-space-size=6000 tools/foodscan/bench3.mjs 2>&1 | tee /tmp/bench.log | grep -vE '^\s+"?-?[0-9]' | tail -300
+      - name: Benchmark Phase 4 (adaptiv, Makros, DB-Hybrid)
+        run: node --max-old-space-size=6500 tools/foodscan/bench4.mjs 2>&1 | tee /tmp/bench.log | grep -vE '^\s+"?-?[0-9]' | tail -300
       - name: Merkmal-Cache speichern
         if: always()
         uses: actions/cache/save@v4

@@ -129,5 +129,25 @@
     return { kcal: Math.round(kcal), mass: Math.round(mass), lo: Math.round(kcal * b.q10), hi: Math.round(kcal * b.q90), similarity: Math.round(sims[order[0]] * 100) / 100 };
   }
 
-  return { GRID, crops, analyze, probs, decodeEmb, featVec, estimate, estimate3 };
+
+  // ===== Phase 4: adaptive Kombination je Größenklasse + Makros (kcal, Masse, Eiweiß, KH, Fett) =====
+  function estimate4(embs, T, M, opt = {}) {
+    const ex = (v) => Math.max(0, Math.exp(v) - 10);
+    const x = featVec(embs, T, M.kind, null), xn = nrmA(x), F = trainF(M), D = M.train, d = D.dim;
+    const sims = new Float32Array(D.n); for (let i = 0; i < D.n; i++) { let s = 0; for (let j = 0; j < d; j++) s += F[i * d + j] * xn[j]; sims[i] = s; }
+    const order = Array.from(sims.keys()).sort((a, b) => sims[b] - sims[a]); const kcache = {};
+    const krrK = (gam) => kcache[gam] || (kcache[gam] = Array.from(sims, (s) => Math.exp(-gam * (1 - s))));
+    const comp = (key, nm) => { const c = M.comps[`${key}:${nm}`];
+      if (c.type === 'ridge') return ridgeP(c, x);
+      if (c.type === 'knn') { let ws = 0, ys = 0; for (const i of order.slice(0, c.k)) { const w = Math.max(1e-6, sims[i]) ** c.p; ws += w; ys += w * D[key][i]; } return ys / ws; }
+      if (c.type === 'krr') { const K = krrK(c.gam); let s = c.ym; for (let i = 0; i < D.n; i++) s += c.alpha[i] * K[i]; return s; } };
+    const avg = (key, combo) => combo.reduce((s, nm) => s + comp(key, nm), 0) / combo.length;
+    const base = ex(avg('kcal', M.base.combo)); const bi = Math.max(0, M.bandEdges.findIndex(([lo, hi]) => base >= lo && base < hi));
+    const f = Math.pow((opt.plateCm || 26) / 26, 2) * (opt.portion || 1); const out = {};
+    for (const key of ['kcal', 'mass', 'prot', 'carb', 'fat']) if (M[key]) out[key] = ex(avg(key, M[key].combo) + M[key].bandOff[bi]) * f;
+    const b = M.bands.find((y) => out.kcal >= y.lo && out.kcal < y.hi) || M.bands[M.bands.length - 1];
+    return { kcal: Math.round(out.kcal), mass: Math.round(out.mass), p: Math.round(out.prot), c: Math.round(out.carb), f: Math.round(out.fat), lo: Math.round(out.kcal * b.q10), hi: Math.round(out.kcal * b.q90), similarity: Math.round(sims[order[0]] * 100) / 100 };
+  }
+
+  return { GRID, crops, analyze, probs, decodeEmb, featVec, estimate, estimate3, estimate4 };
 });
