@@ -29,7 +29,7 @@ jobs:
           du -sh beta; find beta -type f | wc -l
       - name: Veröffentlichen (eigener Worker, nur statische Dateien)
         run: |
-          printf 'name = "muskel-coach-beta"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[assets]\ndirectory = "./beta"\n' > wrangler.toml
+          printf 'name = "muskel-coach-beta"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[assets]\ndirectory = "./beta"\nhtml_handling = "none"\n' > wrangler.toml
           npx -y wrangler@4 deploy 2>&1 | tail -8
       - name: Prüfen
         run: |
