@@ -1,0 +1,31 @@
+name: FoodScan OCR-Bibliothek bereitstellen
+# Tesseract.js (Apache-2.0) + deutsche/englische Sprachdaten (tessdata_fast, Apache-2.0) selbst hosten → offline, keine Kosten
+on:
+  push:
+    branches: [foodscan]
+    paths: ['.github/workflows/foodscan-ocr-vendor.yml']
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Laden
+        run: |
+          mkdir -p /tmp/o && cd /tmp/o && npm init -y >/dev/null && npm i tesseract.js@5 tesseract.js-core@5 @tesseract.js-data/deu @tesseract.js-data/eng 2>&1 | tail -2
+          ls node_modules/tesseract.js/dist node_modules/tesseract.js-core | head -40; ls -R node_modules/@tesseract.js-data/deu | head -20
+          cd $GITHUB_WORKSPACE && mkdir -p foodscan/vendor/ocr
+          cp /tmp/o/node_modules/tesseract.js/dist/tesseract.min.js /tmp/o/node_modules/tesseract.js/dist/worker.min.js foodscan/vendor/ocr/
+          for f in tesseract-core-simd-lstm.wasm.js tesseract-core-lstm.wasm.js; do cp /tmp/o/node_modules/tesseract.js-core/$f foodscan/vendor/ocr/; done
+          d=$(find /tmp/o/node_modules/@tesseract.js-data/deu -name "deu.traineddata.gz" | grep -i fast | head -1); [ -z "$d" ] && d=$(find /tmp/o/node_modules/@tesseract.js-data/deu -name "deu.traineddata.gz" | head -1); cp "$d" foodscan/vendor/ocr/deu.traineddata.gz
+          e=$(find /tmp/o/node_modules/@tesseract.js-data/eng -name "eng.traineddata.gz" | grep -i fast | head -1); [ -z "$e" ] && e=$(find /tmp/o/node_modules/@tesseract.js-data/eng -name "eng.traineddata.gz" | head -1); cp "$e" foodscan/vendor/ocr/eng.traineddata.gz
+          cp /tmp/o/node_modules/tesseract.js/LICENSE.md foodscan/vendor/ocr/LICENSE-tesseract.js.md 2>/dev/null || true
+          echo "Sprachdaten: $d $e"; ls -la foodscan/vendor/ocr
+      - name: Speichern
+        run: |
+          git config user.name "foodscan-bot"; git config user.email "actions@github.com"
+          git add foodscan/vendor/ocr; git commit -m "FoodScan: OCR-Bibliothek (Tesseract.js) selbst gehostet" || true
+          git pull --rebase -X theirs || true; git push
