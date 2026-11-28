@@ -289,6 +289,9 @@ export default {
         return J(req, { ok: true, external: ext }); }
       if (path === '/admin/plancheck') { // Tarif-Nachweis: Modelle, die Workers Paid verlangen, antworten im Free-Tarif mit 5035 → Überschreitung kann nichts kosten
         let plan = 'unbekannt', detail = '';
+        if (body.manual === 'free' && String(body.evidence || '').length > 10) { // vom Inhaber per Dashboard bestätigt (automatischer Nachweis nicht mehr möglich)
+          await db.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('plan', ?)").bind(JSON.stringify({ plan: 'free', detail: 'vom Inhaber bestätigt: ' + String(body.evidence).slice(0, 200), ts: Date.now() })).run();
+          return J(req, { ok: true, plan: 'free', detail: 'vom Inhaber bestätigt' }); }
         for (const pm of ['@cf/zai-org/glm-5.2', '@cf/moonshotai/kimi-k2.7-code', '@cf/moonshotai/kimi-k2.6']) { // laut Cloudflare nur im Paid-Tarif nutzbar
           try { await env.AI.run(pm, { messages: [{ role: 'user', content: 'ok' }], max_tokens: 1 }); plan = 'paid'; detail = pm + ' antwortet'; break; }
           catch (e) { const m = String(e && e.message || e).slice(0, 160); detail += pm.split('/').pop() + ': ' + m + ' | '; if (/5035|requires a Workers Paid|Paid plan/i.test(m)) { plan = 'free'; break; } } }

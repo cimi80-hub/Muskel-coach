@@ -3,7 +3,7 @@ name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
 on:
   push:
     branches: [foodscan]
-    paths: ['aiworker/foodscan-ai-worker.js', 'aiworker/foodscan-ai-cfg.json', 'aiworker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
+    paths: ['aiworker/foodscan-ai-worker.js', 'aiworker/plan-confirmed.txt', 'aiworker/foodscan-ai-cfg.json', 'aiworker/ai-sample.jpg', '.github/workflows/foodscan-ai.yml']
 permissions:
   contents: read
 concurrency: foodscan-ai
@@ -60,6 +60,7 @@ jobs:
           TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
           PC=$(curl -s -X POST $URL/admin/plancheck -H "$A" -d '{}'); PLAN=$(echo "$PC" | jq -r .plan); p "Tarif-Nachweis: $PLAN ($(echo "$PC" | jq -r .detail | head -c 120))"
+          if [ "$PLAN" != free ] && [ -f aiworker/plan-confirmed.txt ]; then PC=$(jq -nc --arg e "$(cat aiworker/plan-confirmed.txt)" '{manual:"free",evidence:$e}' | curl -s -X POST $URL/admin/plancheck -H "$A" --data-binary @-); PLAN=$(echo "$PC" | jq -r .plan); p "Tarif vom Inhaber bestätigt: $PLAN"; fi
           if [ "$PLAN" = free ]; then p "Master-Online: $(curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"masterEnabled":1}}' | jq -c '{ok,error}')"; else p "Master-Online bleibt AUS (Kostenfreiheit nicht zweifelsfrei)"; fi
           p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
           B=$(base64 -w0 aiworker/ai-sample.jpg)
