@@ -34,7 +34,7 @@ jobs:
       - name: Prüfen
         run: |
           U=https://muskel-coach-beta.cimi80.workers.dev
-          for i in 1 2 3 4 5 6; do c=$(curl -s -o /dev/null -w '%{http_code}' $U/ernaehrung.html); [ "$c" = 200 ] && break; sleep 10; done
+          for i in 1 2 3 4 5 6; do c=$(curl -s -o /dev/null -w '%{http_code}' $U/ernaehrung.html); echo "index: $(curl -s -o /dev/null -w '%{http_code}' $U/)"; [ "$c" = 200 ] && break; sleep 10; done
           echo "ernaehrung.html: $c"
           echo "model3: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' $U/foodscan/model3.json)"
           echo "wasm: $(curl -s -o /dev/null -w '%{http_code} %{size_download}' $U/foodscan/vendor/ort-wasm-simd-threaded.jsep.wasm)"
