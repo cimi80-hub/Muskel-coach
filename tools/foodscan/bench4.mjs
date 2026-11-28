@@ -170,6 +170,25 @@ for (const key of KEYS) for (const nm of used) { if (nm.startsWith('ridge')) exp
 const dim = N.all[0].length, q8 = Buffer.alloc(N.all.length * dim); N.all.forEach((v, i) => v.forEach((x, j) => q8.writeInt8(Math.max(-127, Math.min(127, Math.round(x * 254))), i * dim + j)));
 exp.train = { dim, n: N.all.length, q: q8.toString('base64'), scale: 1 / 254, ...Object.fromEntries(KEYS.map((k) => [k, Y(train, k).map((x) => +x.toFixed(4))])) };
 exp.measured = { date: new Date().toISOString(), test1: R.p4.test1_known, coverage: R.p4.test1_intervalCoverage, split: R.split };
+
+// ---------- Sicherheitswert (KI-Routing): logistische Kalibrierung auf Validierung (fit-Modelle), Prüfung auf Test (Endmodell) ----------
+{ const Mfit = { kind: KIND, train: { dim: N.fit[0].length, n: N.fit.length, _f: Float32Array.from(N.fit.flat()), kcal: Y(fit, 'kcal') } };
+  const K = Core.CONF_KEYS; const fv = val.map((d, i) => Core.confFeat(d.embs, T, Mfit, vk[i])); const yv = val.map((d, i) => Math.abs(vk[i] - d.kcal) / d.kcal <= 0.2 ? 1 : 0);
+  const Xv = fv.map((f) => K.map((k) => f[k])); const mu = K.map((_, j) => Xv.reduce((a, r) => a + r[j], 0) / Xv.length), sd = K.map((_, j) => Math.sqrt(Xv.reduce((a, r) => a + (r[j] - mu[j]) ** 2, 0) / Xv.length) || 1);
+  const Z = Xv.map((r) => r.map((x, j) => (x - mu[j]) / sd[j])); let w = K.map(() => 0), b = 0;
+  for (let it = 0; it < 3000; it++) { const g = K.map(() => 0); let gb = 0; Z.forEach((z, i) => { const p = 1 / (1 + Math.exp(-(b + z.reduce((a, x, j) => a + w[j] * x, 0)))); const e = p - yv[i]; gb += e; z.forEach((x, j) => { g[j] += e * x; }); });
+    w = w.map((x, j) => x - 0.5 * (g[j] / Z.length + 0.01 * x)); b -= 0.5 * gb / Z.length; }
+  const C = { w: w.map((x) => +x.toFixed(4)), b: +b.toFixed(4), mu: mu.map((x) => +x.toFixed(5)), sd: sd.map((x) => +x.toFixed(5)), keys: K };
+  const sv = fv.map((f) => Core.confidence(f, C)); const ss = [...sv].sort((a, b2) => a - b2); const thr = ss[Math.floor(0.35 * (ss.length - 1))]; // ~35 % unsicherste
+  C.thrOnline = thr; exp.conf = C;
+  const st = test1.map((d, i) => Core.confidence(Core.confFeat(d.embs, T, exp, t4k[i]), C)), ae = test1.map((d, i) => Math.abs(t4k[i] - d.kcal) / d.kcal);
+  const auc = (s, y) => { let n = 0, c = 0; for (let i = 0; i < s.length; i++) if (y[i]) for (let j = 0; j < s.length; j++) if (!y[j]) { n++; c += s[i] > s[j] ? 1 : s[i] === s[j] ? 0.5 : 0; } return +(c / n).toFixed(3); };
+  const med = (a) => { const q = [...a].sort((x, y) => x - y); return q.length ? +(q[Math.floor(q.length / 2)] * 100).toFixed(1) : null; };
+  const yt = ae.map((e) => e <= 0.2 ? 1 : 0); const qs = [...st].sort((a, b2) => a - b2), qt = (f) => qs[Math.floor(f * (qs.length - 1))];
+  const buckets = [[0, qt(0.25)], [qt(0.25), qt(0.5)], [qt(0.5), qt(0.75)], [qt(0.75), 101]].map(([lo, hi]) => { const ii = st.map((s, i) => i).filter((i) => st[i] >= lo && st[i] < hi); return { score: `${lo}-${hi}`, n: ii.length, MedAPE: med(ii.map((i) => ae[i])), lt20: +(ii.filter((i) => yt[i]).length / Math.max(1, ii.length) * 100).toFixed(1) }; });
+  const lowI = st.map((s, i) => i).filter((i) => st[i] < thr), hiI = st.map((s, i) => i).filter((i) => st[i] >= thr);
+  R.confidence = { trainedOn: 'val (fit-Modelle)', valAUC: auc(sv, yv), testAUC: auc(st, yt), thrOnline: thr, test: { routedShare: +(lowI.length / st.length * 100).toFixed(1), MedAPE_routed: med(lowI.map((i) => ae[i])), MedAPE_kept: med(hiI.map((i) => ae[i])), MedAPE_all: med(ae) }, testQuartiles: buckets, weights: Object.fromEntries(K.map((k, j) => [k, C.w[j]])) };
+  log('Sicherheitswert', JSON.stringify(R.confidence)); }
 fs.writeFileSync('foodscan/model4.json', JSON.stringify(exp)); fs.writeFileSync('foodscan/bench4-report.json', JSON.stringify(R, null, 1));
 console.log(JSON.stringify(R, null, 1)); log('model4.json', Math.round(fs.statSync('foodscan/model4.json').size / 1024), 'KB');
 

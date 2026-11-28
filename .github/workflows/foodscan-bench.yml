@@ -26,11 +26,16 @@ jobs:
           path: /tmp/fscache
           key: n5k-feat-v3-${{ github.run_id }}
           restore-keys: |
+            n5k-feat-v4-
             n5k-feat-v3-
-            n5k-feat-v2-
       - name: Text-Embeddings (2 Vorlagen-Sätze)
         env: { N_DISH: '0' }
         run: ln -sf /tmp/fs/node_modules node_modules && node tools/foodscan/build.mjs 2>&1 | tail -3
+      - name: Merkmale = Browser-Weg (q8)? Prüfung
+        run: |
+          node tools/foodscan/embcheck.mjs > /tmp/ec.log 2>&1 || true; grep -E "^\{|REBUILD" /tmp/ec.log
+          if grep -q "REBUILD=1" /tmp/ec.log; then mv /tmp/fscache /tmp/fscache_old 2>/dev/null; mkdir -p /tmp/fscache; echo "Cache wird mit q8 neu aufgebaut"; fi
+          cp /tmp/embcheck.json foodscan/embcheck-report.json
       - name: Erkennung Food-101 (Auswahl auf 1–10, Test auf 11–20)
         run: python3 tools/foodscan/f101.py 20 && node tools/foodscan/f101.mjs 2>&1 | grep -E "chosen|overall|validation" | head
       - name: Benchmark Phase 4 (adaptiv, Makros, DB-Hybrid)
@@ -40,7 +45,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /tmp/fscache
-          key: n5k-feat-v3-${{ github.run_id }}
+          key: n5k-feat-v4-${{ github.run_id }}
       - name: Ergebnisse speichern
         if: always()
         run: |

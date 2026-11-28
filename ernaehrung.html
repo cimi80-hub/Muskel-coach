@@ -474,7 +474,8 @@ async function fsStart(){
     <button class="pri" id="fsCam" style="width:100%;margin-top:6px;padding:14px">📸 Foto aufnehmen${cached?'':`<br><span class="small">${mb.replace(/^ \(|\)$/g,'')}</span>`}</button>
     <div class="row" style="gap:6px;margin-top:6px"><button id="fsPick" style="flex:1">🖼️ Galerie</button><button id="ocrBtn" style="flex:1">📄 Nährwerttabelle</button></div>
     <details class="small mut" style="margin-top:10px"><summary>Genauigkeit & Technik</summary><div id="fsInfo">…</div></details>
-    ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button></details>`:''}`);
+    ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button>${window.FOODSCAN_AI?`<div class="row" style="gap:6px;margin-top:6px"><button id="fsCode" style="flex:1">🔑 Test-Code</button><button id="fsMst" style="flex:1">👑 Master</button></div>`:''}</details>`:''}`);
+  if($('#fsCode')) $('#fsCode').onclick=fsCodeSheet; if($('#fsMst')) $('#fsMst').onclick=fsMaster;
   if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats; if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
   $$('#sheetBody [data-pl]').forEach(b=>b.onclick=()=>{ fsPlate=+b.dataset.pl; localStorage.setItem('dmc_fs_plate',fsPlate); $$('#sheetBody [data-pl]').forEach(x=>x.classList.toggle('on',x===b)); });
   $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
@@ -509,6 +510,7 @@ function fsResult(res){
     <div id="fsList"></div>
     <div class="small mut" style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
     ${res.est?`<p class="small" style="margin:6px 0">🧠 KI-Schätzung: <b>≈ ${fmt(res.est.kcal)} kcal</b>${res.est.lo!=null?` · realistisch <b>${fmt(res.est.lo)}–${fmt(res.est.hi)} kcal</b> (80 %-Bereich)`:''}${res.memory?` · <span style="color:var(--acc)">wie dein bestätigtes Gericht vom ${esc(res.memory.date)}</span>`:''}${res.est.personal?` · persönliche Korrektur ×${res.est.personal.f} (${res.est.personal.n} Bestätigungen)`:''}</p>`:''}
+    ${res.conf!=null?`<p class="small" style="margin:4px 0">Sicherheit: <b style="color:${res.conf>=70?'var(--acc)':res.conf>=(res.confThr||50)?'#ffb020':'#e11d2e'}">${res.conf>=70?'hoch':res.conf>=(res.confThr||50)?'mittel':'niedrig'}</b>${fsMT?` · ${res.conf}/100 (Schwelle ${res.confThr})`:''}</p>`:''}<div id="fsAi" class="small"></div>
     <div class="small mut" style="margin:6px 0">Ist das Hauptgericht richtig? ${res.alts.slice(0,3).map(a=>`<button class="sm" data-main="${a.k}" style="margin:3px 2px">${esc(a.de)}</button>`).join('')}</div>
     ${res.hasDrink?`<div class="small mut" style="margin:6px 0">🥤 Gefäß: ${[['Tasse',200],['Glas',250],['Becher',300],['Glas groß',400],['Flasche',500],['Dose',330]].map(([n,ml])=>`<button class="sm" data-ml="${ml}" style="margin:2px">${n} ${ml}</button>`).join('')} <button class="sm" data-fill="0.75" style="margin:2px">nur ¾ voll</button></div>`:''}
     <div class="small mut" style="margin:6px 0">Portion: <button class="sm" data-por="0.75">Kleiner</button> <button class="sm" data-por="1.33">Größer</button> <span>(passt alle Mengen an)</span></div>
@@ -526,10 +528,65 @@ function fsResult(res){
   $$('#sheetBody [data-por]').forEach(b=>b.onclick=()=>{ const f=+b.dataset.por; items.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); render(); });
   $$('#sheetBody [data-alt]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.alt); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return; items.push({k:l.k,de:l.de,db:l.db,food:f,grams:(l.db.portion||100),col:FS_COL[items.length%FS_COL.length],i:-1}); b.remove(); render(); });
   $('#fsRe').onclick=fsStart;
+  fsOnline(res,items,()=>{ render(); draw(); },tot);
   $('#fsAdd').onclick=async()=>{ const meal=$('#fsMeal').value; let n=0, k=0;
     try{ if(res.embWhole) FoodScan.remember(res.embWhole, items.filter(x=>x.grams>0).map(x=>({k:x.k,grams:x.grams,kcal:F.nutrients(x.food,x.grams).kcal})), res.est&&res.est.kcal); }catch(e){} for(const x of items){ if(x.grams>0){ await F.addEntry({food:x.food,grams:x.grams,meal,date:day,label:'Foto-Scan (Schätzung)'}); n++; k+=F.nutrients(x.food,x.grams).kcal||0; } }
     closeSheet(); toast(n?`✓ ${n} Lebensmittel · ${fmt(k)} kcal eingetragen`:'Nichts eingetragen'); if($('#v-heute').classList.contains('on')) renderDay(); };
 }
+
+// ---------- KI-ROUTING (nur Testversion: window.FOODSCAN_AI) – offline zuerst, online nur bei unsicheren Ergebnissen ----------
+let fsMT=null, fsForce=false, fsModel=''; // Master-Token nur im Arbeitsspeicher (kein Master-Code im Speicher)
+const fsApi=(p,b,h={})=>fetch(window.FOODSCAN_AI+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',...(fsMT?{Authorization:'Bearer '+fsMT}:{}),...h},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+async function fsOnline(res,items,rerender,tot){
+  const box=$('#fsAi'); if(!window.FOODSCAN_AI||!box) return;
+  const code=localStorage.getItem('dmc_fs_code')||''; const ev=t=>{ try{ fsApi('/ev',{t}); }catch(e){} };
+  if(res.memory&&res.memory.weighed&&!fsForce){ ev('mem'); return; }
+  const thr=res.confThr; const need=fsForce&&fsMT || (res.conf!=null&&thr!=null&&res.conf<thr);
+  if(!need){ ev('off'); return; }
+  if(!navigator.onLine){ box.innerHTML='<span class="mut">Lokales Ergebnis (offline).</span>'; return; }
+  if(!fsMT&&!code){ ev('off'); if(fsDev()) box.innerHTML='<span class="mut">Unsicheres Ergebnis – für den Online-Abgleich im Entwicklermodus einen Test-Code eingeben.</span>'; return; }
+  box.innerHTML='<span class="mut">🔎 Online-Abgleich …</span>';
+  let r; try{ r=await fsApi('/scan',{img:FoodScan.jpegB64(res.canvas),conf:res.conf||0,reason:fsForce?'master':'unsicher',force:fsForce,model:fsModel||undefined,hints:items.map(x=>x.de),localKcal:tot().k,portion:1},code?{'X-FS-Code':code}:{}); }catch(e){ r=null; }
+  if(!r||!r.ok||!r.online){ ev('off'); box.innerHTML=r&&r.why==='sicher'?'':'<span class="mut">Lokales Ergebnis (Online-Abgleich gerade nicht verfügbar).</span>'; return; }
+  const t=r.total, loc=tot().k, inR=res.est&&res.est.lo!=null&&t.kcal>=res.est.lo&&t.kcal<=res.est.hi;
+  box.innerHTML=`<div style="border:1px solid var(--line,#333);border-radius:10px;padding:8px;margin:6px 0">☁️ <b>Online-KI:</b> ≈ <b>${fmt(t.kcal)} kcal</b> · E ${fmt(t.p)} g · KH ${fmt(t.c)} g · F ${fmt(t.f)} g<br><span class="mut">${r.items.map(x=>esc(x.name)+' '+fmt(x.grams)+' g').join(', ')}${r.cached?' · gespeichert':''}</span><br>
+    <span class="mut">${inR?'Liegt im erwarteten Bereich des lokalen Ergebnisses.':'Weicht vom lokalen Ergebnis ab – bitte prüfen.'}</span>${fsMT?`<br><span class="mut">Lokal ${fmt(loc)} kcal vs. online ${fmt(t.kcal)} kcal · ${esc(r.model.split('/').pop())} · ${r.neurons??'–'} Neuronen · ${r.ms} ms</span>`:''}
+    <div class="row" style="gap:6px;margin-top:6px"><button class="sm" id="fsAiUse">Online-Ergebnis übernehmen</button><button class="sm ghost" id="fsAiNo">Lokal behalten</button></div></div>`;
+  $('#fsAiUse').onclick=()=>{ // Online-Bestandteile auf Datenbank-Lebensmittel abbilden (Energiedichte muss passen), sonst lokale Posten auf die Online-Summe skalieren
+    const mapped=r.items.map(o=>{ const dens=o.kcal/o.grams*100; const hit=(F.search(o.name,{limit:5})||[]).find(f=>{ const k=F.nutrients(f,100).kcal; return k!=null&&(dens<30?Math.abs(k-dens)<25:Math.abs(k-dens)/dens<0.4); }); return hit?{k:'ai:'+o.name,de:o.name,food:hit,grams:Math.round(o.grams),col:FS_COL[0],i:-1}:null; });
+    if(mapped.length&&mapped.every(Boolean)){ items.splice(0,items.length,...mapped.map((x,i)=>({...x,col:FS_COL[i%FS_COL.length]}))); box.innerHTML='<span class="mut">☁️ Online-Ergebnis übernommen – Mengen bitte kurz prüfen.</span>'; }
+    else { const food=items.filter(x=>!FoodScan.state.T.labels.some(l=>l.k===x.k&&l.cat==='drink')); const cur=food.reduce((a,x)=>a+(F.nutrients(x.food,x.grams).kcal||0),0); if(cur>0){ const f=t.kcal/cur; food.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); } box.innerHTML='<span class="mut">☁️ Online-Kalorien übernommen ('+fmt(t.kcal)+' kcal) – Lebensmittel bitte prüfen.</span>'; }
+    rerender(); };
+  $('#fsAiNo').onclick=()=>{ box.innerHTML='<span class="mut">Lokales Ergebnis behalten.</span>'; };
+}
+async function fsMaster(){
+  if(!window.FOODSCAN_AI){ toast('Nur in der Testversion'); return; }
+  if(!fsMT){ openSheet(`<h2>👑 Master</h2><p class="small mut">Der Code wird nur an den Server gesendet und nirgends gespeichert. Anmeldung gilt 12 h (nur diese Sitzung).</p><input id="fsMk" type="password" autocomplete="off" placeholder="Master-Code"><button class="pri" id="fsMgo" style="width:100%;margin-top:8px">Anmelden</button>`);
+    $('#fsMgo').onclick=async()=>{ const k=$('#fsMk').value; $('#fsMk').value=''; let r; try{ r=await fsApi('/master/login',{key:k}); }catch(e){} if(r&&r.ok){ fsMT=r.token; fsMaster(); } else toast(r&&r.error==='gesperrt'?'Zu viele Versuche – heute gesperrt':'Falscher Code'); }; return; }
+  let d; try{ d=await fsApi('/admin/dash',{}); }catch(e){} if(!d||!d.ok){ fsMT=null; toast('Anmeldung abgelaufen'); return fsMaster(); }
+  const c=d.cfg, kv=(l,v)=>`<tr><td class="mut">${l}</td><td style="text-align:right"><b>${v}</b></td></tr>`, ob=o=>Object.entries(o||{}).map(([k,v])=>k+' '+v).join(' · ')||'–';
+  const ed=(k,l)=>`<label class="small">${l}<input data-cfg="${k}" value="${esc(String(c[k]))}" inputmode="decimal"></label>`;
+  openSheet(`<h2 style="margin:0">👑 KI-Dashboard <span class="small mut">${d.day} (UTC)</span></h2>
+    <table class="small" style="width:100%;margin:8px 0">${kv('Online-Scans heute',d.onlineToday)}${kv('Offline-Scans heute (gemeldet)',d.offlineToday)}${kv('Eingesparte Online-Anfragen',d.savedRequests)}${kv('Cache-Trefferquote',d.cacheRate+' %')}
+    ${kv('Aktive Nutzer',d.activeUsers)}${kv('Online-Scans je Nutzer (Ø / max)',d.onlinePerUser+' / '+d.maxPerUser)}${kv('Neuronen verbraucht',d.neuronsUsed+' (Nutzer '+d.userPoolUsed+' · Master '+d.masterReserveUsed+')')}
+    ${kv('Neuronen übrig (ohne Puffer)',d.neuronsLeft)}${kv('Master-Reserve / Puffer',d.masterReserve+' / '+d.buffer)}${kv('Ø Verbrauch je Scan',(d.avgPerScan??'–')+' (reserviert '+d.reservePerScan+')')}
+    ${kv('Geschätzt verbleibende Online-Scans',d.estOnlineLeft)}${kv('Blockierte Anfragen',ob(d.blocked))}${kv('Aktivierungsgründe',ob(d.reasons))}${kv('Fehler / unplausibel',d.errors+' / '+d.implausible)}
+    ${kv('Genauigkeit lokal vs. online (Median-Abw.)',d.accuracy?d.accuracy.localMedAPE+' % vs. '+d.accuracy.onlineMedAPE+' % (n='+d.accuracy.n+')':'noch keine gewogenen Vergleiche')}${kv('Tatsächliche Kosten',d.costEUR+' €')}${kv('Kostensperre',esc(d.costLock))}
+    ${kv('Dynamik',d.dynamic.ratio>=1?'genug Kontingent':'knapp – nur unsicherste Scans (≥'+Math.round(d.dynamic.minUrgency*100)+' % Unsicherheit)')}</table>
+    <details><summary class="small"><b>Limits ändern</b></summary><div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${ed('userDaily','Online/Nutzer/Tag')}${ed('thrOnline','Online unter Sicherheit')}${ed('poolUser','Nutzer-Pool')}${ed('poolMaster','Master-Reserve')}${ed('buffer','Puffer')}${ed('freeTotal','Gesamt (≤10000)')}${ed('maxOut','Max. Antwort-Tokens')}${ed('cacheDays','Cache-Tage')}${ed('dynamic','Dynamik 1/0')}${ed('enabled','Online an 1/0')}</div>
+    <label class="small">Modell<select data-cfg="model">${Object.entries(d.models).map(([m,x])=>`<option value="${m}" ${m===c.model?'selected':''} ${x.ok?'':'disabled'}>${m.split('/').pop()} – ${esc(x.lic)}</option>`).join('')}</select></label>
+    <button class="pri" id="fsCfgSave" style="width:100%;margin-top:6px">Speichern</button></details>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="small"><input type="checkbox" id="fsF" ${fsForce?'checked':''}> Online erzwingen (Vergleich)</label>
+    <select id="fsMod" class="small"><option value="">Standardmodell</option>${Object.keys(d.models).filter(m=>d.models[m].ok).map(m=>`<option ${m===fsModel?'selected':''}>${m}</option>`).join('')}</select></div>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="sm" id="fsCodes">Test-Code erzeugen</button><button class="sm" id="fsRst">Tageszähler Nutzer zurücksetzen</button><button class="sm ghost" id="fsOut">Abmelden</button></div><div id="fsCodeOut" class="small"></div>`);
+  $('#fsF').onchange=e=>{ fsForce=e.target.checked; }; $('#fsMod').onchange=e=>{ fsModel=e.target.value; };
+  $('#fsCfgSave').onclick=async()=>{ const o={}; $$('#sheetBody [data-cfg]').forEach(i=>o[i.dataset.cfg]=i.value); const r=await fsApi('/admin/cfg',{cfg:o}); toast(r.ok?'Gespeichert':'Fehler: '+r.error); if(r.ok) fsMaster(); };
+  $('#fsCodes').onclick=async()=>{ const r=await fsApi('/admin/codes',{n:1,note:'beta'}); $('#fsCodeOut').innerHTML=r.ok?'Neuer Test-Code: <b>'+r.codes[0]+'</b> (nur einmal sichtbar)':'Fehler'; };
+  $('#fsRst').onclick=async()=>{ await fsApi('/admin/reset-day',{}); toast('Zurückgesetzt'); fsMaster(); };
+  $('#fsOut').onclick=()=>{ fsMT=null; fsForce=false; closeSheet(); toast('Abgemeldet'); };
+}
+function fsCodeSheet(){ openSheet(`<h2>🔑 Test-Code (Online-Abgleich)</h2><p class="small mut">Für unsichere Scans darf die Testversion eine Online-KI fragen (begrenzt, kostenlos). Ohne Code bleibt alles offline.</p><input id="fsCd" inputmode="numeric" maxlength="8" placeholder="8-stelliger Code" value="${esc(localStorage.getItem('dmc_fs_code')||'')}"><button class="pri" id="fsCdOk" style="width:100%;margin-top:8px">Speichern</button>`);
+  $('#fsCdOk').onclick=()=>{ const v=$('#fsCd').value.replace(/\D/g,''); if(v) localStorage.setItem('dmc_fs_code',v); else localStorage.removeItem('dmc_fs_code'); closeSheet(); toast(v?'Code gespeichert':'Code entfernt'); }; }
 
 // ---------- NÄHRWERTTABELLE (Texterkennung auf dem Gerät, Tesseract.js) ----------
 function ocrParse(text){

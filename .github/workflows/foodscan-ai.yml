@@ -1,0 +1,70 @@
+name: FoodScan KI-Routing (Testversion, eigener Worker + eigene Datenbank)
+# Eigener Worker muskel-coach-fs-ai mit eigener D1-Datenbank – Live-Server, Live-Datenbank, Kundendaten und echte Freischaltcodes bleiben unberührt.
+on:
+  push:
+    branches: [foodscan]
+    paths: ['worker/foodscan-ai-worker.js', '.github/workflows/foodscan-ai.yml']
+permissions:
+  contents: read
+concurrency: foodscan-ai
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MC_ADMIN_KEY: ${{ secrets.MC_ADMIN_KEY }}
+      NAME: muskel-coach-fs-ai
+      DBNAME: muskel-coach-fs-ai-db
+      URL: https://muskel-coach-fs-ai.cimi80.workers.dev
+    steps:
+      - name: Werte bereinigen
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID MC_ADMIN_KEY; do t=$(printf '%s' "${!v}" | tr -d '[:space:]"'"'"); echo "::add-mask::$t"; echo "$v=$t" >> $GITHUB_ENV; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Tarif prüfen (Workers Free → Überschreitung schlägt fehl statt zu kosten)
+        run: |
+          r=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/subscriptions" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          echo "$r" | jq -c '{success, errors: [.errors[]?.message], plans: [.result[]? | {plan: .rate_plan.id, name: .rate_plan.public_name, product: .product.name, state}]}' || true
+          { echo "### 💶 Tarif"; echo '```'; echo "$r" | jq -c '[.result[]? | {plan: .rate_plan.id, product: .product.name}]' 2>/dev/null || echo "nicht lesbar (Token ohne Abrechnungs-Leserecht)"; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - name: Datenbank (nur Testversion)
+        run: |
+          npm i -g wrangler@4 >/dev/null 2>&1
+          id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1)
+          if [ -z "$id" ]; then wrangler d1 create "$DBNAME" --location weur >/dev/null; id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1); fi
+          [ -n "$id" ] || { echo "::error::D1 fehlt"; exit 1; }; echo "DBID=$id" >> $GITHUB_ENV
+      - name: Veröffentlichen
+        run: |
+          printf 'name = "%s"\nmain = "worker/foodscan-ai-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[ai]\nbinding = "AI"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\n' "$NAME" "$DBNAME" "$DBID" > wrangler.toml
+          wrangler deploy 2>&1 | tail -6
+          printf '%s' "$MC_ADMIN_KEY" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null
+          if ! wrangler secret list --name "$NAME" | grep -q '"SALT"'; then openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME" >/dev/null; fi
+          wrangler secret list --name "$NAME" | jq -r '.[].name'
+      - name: Tests am echten Server
+        run: |
+          sleep 8; S="### 🧪 KI-Routing (Testversion)"; echo "$S" >> $GITHUB_STEP_SUMMARY; p(){ echo "$1"; echo "- $1" >> $GITHUB_STEP_SUMMARY; }
+          p "Start: $(curl -s $URL/)"
+          p "Fremde Herkunft: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/scan -H 'Origin: https://boese.example' -d '{}')"
+          p "Ohne Anmeldung Dashboard: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/admin/dash -d '{}')"
+          p "Falscher Master-Code: HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST $URL/master/login -d '{"key":"falsch"}')"
+          TOK=$(curl -s -X POST $URL/master/login -d "$(jq -nc --arg k "$MC_ADMIN_KEY" '{key:$k}')" | jq -r .token); echo "::add-mask::$TOK"; [ "$TOK" != null ] || { echo "::error::Master-Anmeldung fehlgeschlagen"; exit 1; }
+          A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
+          convert foodscan/bench-sample.jpg -resize 512x512 -quality 82 /tmp/s.jpg; B=$(base64 -w0 /tmp/s.jpg); identify /tmp/s.jpg
+          # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
+          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10}}' | jq -c .ok
+          CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
+          for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
+          okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
+          p "30 parallele Anfragen (echte D1): $okn angenommen, $lim Tageslimit (erwartet 10/20)"
+          curl -s -X POST $URL/admin/reset-day -H "$A" -d '{}' >/dev/null; curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":0}}' | jq -c .ok
+          # Echte KI-Aufrufe (Master, erzwungen) – misst den tatsächlichen Verbrauch
+          for M in "@cf/google/gemma-4-26b-a4b-it" "@cf/mistralai/mistral-small-3.1-24b-instruct"; do
+            r=$(printf '{"img":"%s","conf":99,"force":true,"model":"%s","hints":["Nudeln"]}' "$B" "$M" | curl -s -X POST $URL/scan -H "$A" -H 'Content-Type: application/json' --data-binary @-)
+            echo "$r" | jq -c '{online,why,model,total,items,neurons,reserved,usage,ms,debug}'
+            p "$M → $(echo "$r" | jq -c '{online,why,kcal:.total.kcal,neurons,reserved,usage,ms}')"
+          done
+          d=$(curl -s -X POST $URL/admin/dash -H "$A" -d '{}'); echo "$d" | jq -c 'del(.models,.cfg)'
+          p "Dashboard: $(echo "$d" | jq -c '{neuronsUsed,neuronsLeft,avgPerScan,reservePerScan,estOnlineLeft,costEUR,costLock}')"
+          [ "$okn" = "10" ]

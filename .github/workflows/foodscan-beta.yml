@@ -23,7 +23,7 @@ jobs:
           git ls-files | grep -vE '^(foodscan/models/|tools/|worker/|\.github/|src/|AGENTS|package|tsconfig|app.json)' | while read f; do mkdir -p "beta/$(dirname "$f")"; cp "$f" "beta/$f"; done
           rm -f beta/foodscan/eval-report.json beta/foodscan/text-emb-B.json beta/foodscan/model2.json
           # Modell (85 MB) direkt von GitHub laden (Cloudflare-Dateien max. 25 MB)
-          sed -i 's#<script src="foodscan/foodscan.js" defer></script>#<script>window.FOODSCAN_MODEL_BASE="https://raw.githubusercontent.com/cimi80-hub/Muskel-coach/foodscan/foodscan/models/";window.FOODSCAN_BETA=1;</script><script src="foodscan/foodscan.js" defer></script>#' beta/ernaehrung.html
+          sed -i 's#<script src="foodscan/foodscan.js" defer></script>#<script>window.FOODSCAN_MODEL_BASE="https://raw.githubusercontent.com/cimi80-hub/Muskel-coach/foodscan/foodscan/models/";window.FOODSCAN_BETA=1;window.FOODSCAN_AI="https://muskel-coach-fs-ai.cimi80.workers.dev";</script><script src="foodscan/foodscan.js" defer></script>#' beta/ernaehrung.html
           sed -i 's#<title>#<title>BETA · #' beta/ernaehrung.html beta/index.html
           sed -i "s#'./',##" beta/sw.js; sed -i 's#"start_url": *"[^"]*"#"start_url":"ernaehrung.html"#' beta/manifest.webmanifest
           find beta -size +24M -print -delete

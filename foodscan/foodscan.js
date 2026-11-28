@@ -44,6 +44,8 @@
     return { raw: S.tf.RawImage.fromCanvas(cv), canvas: cv };
   }
 
+  function jpegB64(canvas, max = 512, q = 0.82) { const sc = Math.min(1, max / Math.max(canvas.width, canvas.height)); const c = document.createElement('canvas'); c.width = Math.round(canvas.width * sc); c.height = Math.round(canvas.height * sc);
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; }
   async function scan(file, opt = {}) {
     await load(opt.onProgress);
     const t0 = performance.now();
@@ -75,6 +77,9 @@
       const target = mem ? mem.kcal : res.est.kcal, cur = food.reduce((s, it) => s + (it.kcal || 0), 0);
       if (cur > 0 && target > 0) { const f = target / cur; food.forEach((it) => { it.grams = Math.max(3, Math.round(it.grams * f)); it.kcal = it.db && it.db.kcal != null ? Math.round(it.db.kcal * it.grams / 100) : null; }); }
       res.embWhole = embs[0];
+      // Sicherheitswert 0–100 (kalibriert auf Validierungsdaten, unabhängig auf Testdaten geprüft; ohne Kalibrierung: kein Wert)
+      const M = S.M4 || S.M3; if (M && M.conf) { res.conf = FoodScanCore.confidence(FoodScanCore.confFeat(embs, S.T, M, res.est.kcal), M.conf); res.confThr = M.conf.thrOnline; }
+      if (mem && mem.weighed) res.conf = Math.max(res.conf || 0, 90); // eigenes, gewogenes Gericht wiedererkannt
     }
     res.ms = Math.round(performance.now() - t0); res.device = S.device; res.canvas = canvas; res.crops = cs;
     return res;
@@ -85,7 +90,7 @@
   const n8 = (v) => { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; return v.map((x) => Math.round(x / s * 127 / 0.5)); };
   function memMatch(emb) { const all = memAll(); if (!all.length) return null; const q = n8(emb); let best = null, bs = 0;
     for (const m of all) { let s = 0; for (let j = 0; j < q.length; j++) s += q[j] * m.e[j]; s *= (0.5 / 127) ** 2; if (s > bs) { bs = s; best = m; } }
-    return bs >= 0.93 ? { kcal: best.k, items: best.items, sim: Math.round(bs * 100) / 100, date: best.d } : null; }
+    return bs >= 0.93 ? { kcal: best.k, items: best.items, sim: Math.round(bs * 100) / 100, date: best.d, weighed: best.w > 1 } : null; }
   function remember(emb, items, predKcal, weighed) { const k = items.reduce((s, it) => s + (it.kcal || 0), 0); if (!k) return;
     const all = memAll(); all.push({ e: n8(emb), k: Math.round(k), pk: Math.round(predKcal || 0), m: items[0] && items[0].k, w: weighed ? 3 : 1, items: items.map((it) => [it.k, it.grams]), d: new Date().toISOString().slice(0, 10) });
     try { localStorage.setItem(MEMK, JSON.stringify(all.slice(-60))); } catch (e) {} }
@@ -96,5 +101,5 @@
     const f = Math.exp(Math.log(med) * W / (W + 5)); return { f: Math.round(Math.min(1.35, Math.max(0.75, f)) * 100) / 100, n: r.length, weighed: r.filter((x) => x[1] > 1).length }; }
   function personalStats() { const a = memAll().filter((m) => m.pk > 0); if (a.length < 3) return null; const r = a.map((m) => Math.log(m.k / m.pk)); const mean = r.reduce((x, y) => x + y, 0) / r.length;
     return { n: a.length, factor: Math.round(Math.exp(mean) * 100) / 100 }; }
-  window.FoodScan = { load, scan, isCached, modelSize, state: S, base: BASE, remember, personalStats, memCount: () => memAll().length };
+  window.FoodScan = { jpegB64, load, scan, isCached, modelSize, state: S, base: BASE, remember, personalStats, memCount: () => memAll().length };
 })();

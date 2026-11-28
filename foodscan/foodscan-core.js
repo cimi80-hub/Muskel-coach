@@ -149,5 +149,18 @@
     return { kcal: Math.round(out.kcal), mass: Math.round(out.mass), p: Math.round(out.prot), c: Math.round(out.carb), f: Math.round(out.fat), lo: Math.round(out.kcal * b.q10), hi: Math.round(out.kcal * b.q90), similarity: Math.round(sims[order[0]] * 100) / 100 };
   }
 
-  return { GRID, crops, analyze, probs, decodeEmb, featVec, estimate, estimate3, estimate4 };
+  // ===== Sicherheitswert 0–100 (für KI-Routing): Merkmale + logistische Kalibrierung (auf Validierung gelernt, auf Test geprüft) =====
+  function confFeat(embs, T, M, predKcal) {
+    const x = featVec(embs, T, M.kind, null), xn = nrmA(x), F = trainF(M), D = M.train, d = D.dim;
+    const sims = new Float32Array(D.n); for (let i = 0; i < D.n; i++) { let s = 0; for (let j = 0; j < d; j++) s += F[i * d + j] * xn[j]; sims[i] = s; }
+    const top = Array.from(sims.keys()).sort((a, b) => sims[b] - sims[a]).slice(0, 10);
+    let ws = 0, mu = 0, sm = 0; for (const i of top) { const w = Math.max(1e-6, sims[i]) ** 16; ws += w; mu += w * D.kcal[i]; sm += sims[i] / top.length; } mu /= ws;
+    let v = 0; for (const i of top) { const w = Math.max(1e-6, sims[i]) ** 16; v += w * (D.kcal[i] - mu) ** 2; } v /= ws;
+    const pw = probs(norm(embs[0]), T); const fo = T.labels.map((l, i) => l.cat === 'nonfood' ? 0 : pw[i]).sort((a, b) => b - a);
+    return { sim1: sims[top[0]], simM: sm, spread: Math.sqrt(v), p1: fo[0], margin: fo[0] - fo[1], lk: Math.log((predKcal || 0) + 10) };
+  }
+  const CONF_KEYS = ['sim1', 'simM', 'spread', 'p1', 'margin', 'lk'];
+  function confidence(cf, C) { if (!C) return null; let z = C.b; CONF_KEYS.forEach((k, j) => { z += C.w[j] * (cf[k] - C.mu[j]) / C.sd[j]; }); return Math.round(100 / (1 + Math.exp(-z))); }
+
+  return { GRID, crops, analyze, probs, decodeEmb, featVec, estimate, estimate3, estimate4, confFeat, confidence, CONF_KEYS };
 });
