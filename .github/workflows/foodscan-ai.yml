@@ -61,9 +61,8 @@ jobs:
           A="Authorization: Bearer $TOK"; p "Master-Anmeldung: ok (Token 12 h)"
           p "Konto-Abgleich: $(jq -nc --arg d "$(date -u +%F)" --argjson t "${ACCT:-0}" '{day:$d,total:$t}' | curl -s -X POST $URL/admin/acct -H "$A" --data-binary @-)"
           B=$(base64 -w0 worker/ai-sample.jpg)
-          p "Einstellungen (worker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' worker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
           # Gleichzeitigkeit auf echter D1: 30 parallele Anfragen eines Nutzers (Probelauf ohne KI) → genau 10
-          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10}}' | jq -c .ok
+          curl -s -X POST $URL/admin/cfg -H "$A" -d '{"cfg":{"allowDry":1,"userDaily":10,"thrOnline":100}}' | jq -c .ok
           CODE=$(curl -s -X POST $URL/admin/codes -H "$A" -d '{"n":1,"note":"ci"}' | jq -r '.codes[0]'); echo "::add-mask::$CODE"
           for i in $(seq 1 30); do (printf '{"img":"%s","conf":10,"dry":true,"portion":%s}' "$B" "$i" | curl -s -X POST $URL/scan -H "X-FS-Code: $CODE" -H 'Content-Type: application/json' --data-binary @- > /tmp/r$i.json) & done; wait
           okn=$(cat /tmp/r*.json | jq -s '[.[]|select(.dry==true)]|length'); lim=$(cat /tmp/r*.json | jq -s '[.[]|select(.why=="tageslimit")]|length')
@@ -75,6 +74,7 @@ jobs:
             echo "$r" | jq -c '{online,why,model,total,items,neurons,reserved,usage,ms,debug}'
             p "$M → $(echo "$r" | jq -c '{online,why,kcal:.total.kcal,neurons,reserved,usage,ms}')"
           done
+          p "Einstellungen (worker/foodscan-ai-cfg.json): $(jq -c '{cfg:.}' worker/foodscan-ai-cfg.json | curl -s -X POST $URL/admin/cfg -H "$A" --data-binary @- | jq -c '{ok,error,thrOnline:.cfg.thrOnline}')"
           d=$(curl -s -X POST $URL/admin/dash -H "$A" -d '{}'); echo "$d" | jq -c 'del(.models,.cfg)'
           p "Dashboard: $(echo "$d" | jq -c '{neuronsUsed,neuronsLeft,avgPerScan,reservePerScan,estOnlineLeft,costEUR,costLock}')"
           [ "$okn" = "10" ]
