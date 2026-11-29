@@ -4199,6 +4199,37 @@ function lineChart(pts,color){ if(!pts.length) return ''; const W=320,H=120,pad=
   return `<svg viewBox="0 0 ${W} ${H}" class="pchart"><polyline points="${pl}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.5" fill="${color}"/>`).join('')}
     <text x="4" y="12" font-size="10" fill="#8b959a">${fd1(mx)}</text><text x="4" y="${H-4}" font-size="10" fill="#8b959a">${fd1(mn)}</text></svg>`; }
 
+function strengthProgress(){
+  const latest=new Map(), rows=[];
+  function bestSet(sets){
+    let best=null;
+    for(const set of sets){
+      const kg=kgNum(set.kg), reps=Number(String(set.reps).replace(',','.'));
+      if(!(reps>0)||!Number.isFinite(reps)||kg<0) continue;
+      if(!best||kg>best.kg||(kg===best.kg&&reps>best.reps)) best={kg,reps};
+    }
+    return best;
+  }
+  for(const entry of [...LOG].reverse()){
+    for(const [id,sets] of Object.entries(entry.sets||{})){
+      const exercise=exById(id);
+      if(!exercise||id==='laufband'||latest.get(id)===null) continue;
+      const current=bestSet(sets);
+      if(!current) continue;
+      const recent=latest.get(id);
+      const hold=entry.holds?entry.holds.includes(id):isHold(exercise.sets);
+      if(!recent){latest.set(id,{...current,date:entry.date,hold}); continue;}
+      latest.set(id,null);
+      if(hold!==recent.hold||recent.kg<current.kg||recent.reps<current.reps||
+        (recent.kg===current.kg&&recent.reps===current.reps)) continue;
+      const unit=hold?'s':LX('Wdh.','reps');
+      const show=set=>(set.kg?fmtKg(set.kg)+' kg × ':'')+set.reps+' '+unit;
+      rows.push({date:recent.date,html:`<p><b>${esc(tr(exercise.name))}</b><br>${show(current)} → ${show(recent)} <small class="muted">· ${fmtD(parseD(recent.date))}</small></p>`});
+    }
+  }
+  rows.sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="pc"><div class="pch"><b>${LX('Hier bist du stärker geworden','Where you improved')}</b></div>${rows.length?rows.map(r=>r.html).join(''):`<p class="muted">${LX('Hier erscheinen Steigerungen im Vergleich zum vorigen Training derselben Übung.','Improvements appear here compared with your previous session for each exercise.')}</p>`}</div>`;
+}
 function renderProg(){
   const now=new Date(), m0=monOf(now), weeks=[...Array(8)].map((_,i)=>addD(m0,-7*(7-i)));
   const wVol=weeks.map(w=>LOG.filter(l=>{const d=parseD(l.date);return d>=w&&d<addD(w,7);}).reduce((a,l)=>a+(l.vol||0),0));
@@ -4216,6 +4247,7 @@ function renderProg(){
   $('vProg').innerHTML=`
   <h3 class="vh first">📊 Statistik</h3>
   <div class="stats3" style="margin-top:0"><div><b>${LOG.length}</b><small>Trainings</small></div><div><b>${vol>=1000?fd1(vol/1000)+' t':Math.round(vol)+' kg'}</b><small>bewegt gesamt</small></div><div><b>${st.streak} 🔥</b><small>Wochen-Serie</small></div></div>
+  ${strengthProgress()}
   <div class="pc"><div class="pch"><b>Trainingsvolumen pro Woche</b><small>kg × Wdh., letzte 8 Wochen</small></div>
     ${LOG.length?barChart(wVol,lbl,'#c6ff3d',v=>v>=1000?fd1(v/1000)+'t':Math.round(v)):'<p class="muted">Noch keine Trainings – starte im Plan mit „▶ Training starten“.</p>'}
     ${LOG.length?`<div class="pch" style="margin-top:6px"><b>Trainings pro Woche</b><small>Ø ${mins} Min. pro Training</small></div>${barChart(wCnt,lbl,'#ff9a48',v=>v)}`:''}</div>
