@@ -465,15 +465,15 @@ function recipeSheet(){
 // ---------- FOTO-SCAN (KI auf dem Gerät) ----------
 const FS_COL=['#e11d2e','#ffb020','#22c55e','#3b82f6','#a855f7','#14b8a6'];
 let fsPlate=+(localStorage.getItem('dmc_fs_plate')||26);
-async function nutritionCameraEnabled() {
+async function nutritionCameraEnabled(scan) {
   try {
-    const response = await fetch('https://muskel-coach-server.cimi80.workers.dev/nutrition-camera',
+    const response = await fetch('https://muskel-coach-server.cimi80.workers.dev/nutrition-camera?scan=' + scan,
       {cache:'no-store',signal:AbortSignal.timeout(3500)});
     return response.ok && (await response.json()).enabled === true;
   } catch { return false; }
 }
 async function allowNutritionPhoto() {
-  if (await nutritionCameraEnabled()) return true;
+  if (await nutritionCameraEnabled('photo')) return true;
   toast('Foto-Scan ist vorübergehend offline.');
   return false;
 }
@@ -1324,7 +1324,7 @@ async function readBarcodePhoto(input,status){
   }
 }
 async function scanSheet(){
-  const camera = await nutritionCameraEnabled();
+  const camera = await nutritionCameraEnabled('barcode');
   openSheet(`<h2>Barcode</h2>${camera?`<div class="scanframe"><video id="scanVideo" playsinline muted autoplay></video></div><div class="small mut" id="scanSt" style="margin:8px 0">Kamera wird gestartet …</div>
     <label for="scanPhoto">Barcode fotografieren</label><input id="scanPhoto" type="file" accept="image/*" capture="environment">`:'<p class="mut">Kamera ist vorübergehend offline.</p>'}
     <label for="eanIn">oder Barcode eintippen</label><div class="row"><input id="eanIn" inputmode="numeric" placeholder="z. B. 4001686301265"><button class="pri" id="eanGo">OK</button></div>`);
