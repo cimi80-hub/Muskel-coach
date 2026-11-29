@@ -35,6 +35,7 @@ async function ensureSchema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, v INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID'),
     db.prepare(`CREATE TABLE IF NOT EXISTS tester_signup (
       id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`),
+    db.prepare('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS food_ean (ean TEXT PRIMARY KEY, ts INTEGER NOT NULL, data TEXT) WITHOUT ROWID'),
   ]);
   schemaReady = true;
@@ -696,6 +697,11 @@ async function reserveTesterSpot(req, env) {
   return json(req, env, { ok: false, error: spots.remaining ? 'rate' : 'full', ...spots }, spots.remaining ? 429 : 409);
 }
 
+async function nutritionCameraStatus(req, env) {
+  const setting = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'nutrition_camera'").first();
+  return json(req, env, { enabled: setting?.value === 1 });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -704,6 +710,7 @@ export default {
     await ensureSchema(env.DB);
     try {
       if (url.pathname === '/' && req.method === 'GET') return new Response('Dr. Muskel Coach Server läuft', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req, env) } });
+      if (url.pathname === '/nutrition-camera' && req.method === 'GET') return await nutritionCameraStatus(req, env);
       if (url.pathname === '/tester-signup' && req.method === 'GET') {
         return json(req, env, { ok: true, ...await testerSpots(env.DB) });
       }
@@ -744,6 +751,12 @@ export default {
         const a = await isAdmin(req, env);
         if (a === 'locked') return json(req, env, { ok: false, error: 'locked' }, 429);
         if (a !== 'ok') return json(req, env, { ok: false, error: 'unauthorized' }, 401);
+        if (url.pathname === '/admin/nutrition-camera' && req.method === 'POST') {
+          const body = await req.json().catch(() => null);
+          if (typeof body?.enabled !== 'boolean') return json(req, env, { error: 'invalid' }, 400);
+          await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES ('nutrition_camera', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(Number(body.enabled)).run();
+          return json(req, env, { enabled: body.enabled });
+        }
         if (url.pathname === '/admin/tester-signup' && req.method === 'GET') {
           const { results } = await env.DB.prepare('SELECT email, created_at FROM tester_signup ORDER BY id').all();
           return json(req, env, { ok: true, items: results });
