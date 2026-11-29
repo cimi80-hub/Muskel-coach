@@ -2717,7 +2717,7 @@ function vcRec(o){ const SR=vcSR(); if(!SR){ o.onError('unsupported'); return; }
     const T=(f,ms)=>{ const t=setTimeout(f,ms); VREC.tm.push(t); return t; }; let silence=0;
     const finish=(why)=>{ if(handled) return; handled=true; VREC.tm.forEach(clearTimeout); VREC.tm=[];
       try{ r.onstart=r.onresult=r.onerror=r.onend=r.onaudiostart=r.onsoundstart=r.onspeechstart=r.onspeechend=null; r.abort(); }catch(e){} if(VREC.r===r){ VREC.r=null; VREC.finish=null; } VREC.on=false; VC.on=false; o.onState(false);
-      const t=(fin||heard).trim(); if(t) o.onFinal(t); else o.onError(why||'no-speech'); };
+      const t=(heard||fin).trim(); if(t) o.onFinal(t); else o.onError(why||'no-speech'); };
     /* sanft beenden: stop() statt abort(), damit das iPhone den gesprochenen Text noch liefern kann (kommt dort oft erst nach dem Stopp) */
     const soft=(why)=>{ if(handled) return; if(fin){ finish(); return; } if(softing) return; softing=true; try{ r.stop(); }catch(e){} T(()=>finish(why),2000); };
     VREC.finish=()=>soft();
@@ -2725,11 +2725,11 @@ function vcRec(o){ const SR=vcSR(); if(!SR){ o.onError('unsupported'); return; }
     r.onstart=r.onaudiostart=r.onsoundstart=r.onspeechstart=()=>{ started=true; };
     r.onspeechend=()=>{ T(()=>soft(),900); };
     r.onresult=e=>{ const H=[], F=[]; for(let i=0;i<e.results.length;i++){ const x=((e.results[i][0]||{}).transcript||'').trim(); if(!x) continue; vcAddPart(H,x); if(e.results[i].isFinal) vcAddPart(F,x); } const h=vcDedup(H.join(' ')), f=vcDedup(F.join(' ')); heard=h; if(f) fin=f; o.onText(heard.trim());
-      clearTimeout(silence); if(fin) silence=T(()=>finish(),300); else silence=T(()=>soft(),1500); };
+      clearTimeout(silence); if(fin&&h===f) silence=T(()=>finish(),650); else silence=T(()=>soft(),2200); };
     r.onerror=e=>{ const er=(e&&e.error)||'error'; if(er==='aborted') return; if(er==='no-speech'&&softing) return; finish(heard?null:er); };
     r.onend=()=>finish(null);
     T(()=>{ if(!started&&!heard) soft('start-timeout'); },8000);    // Start kommt nicht → nicht hängen bleiben
-    T(()=>soft(),12000);                                            // höchstens 12 Sekunden zuhören
+    T(()=>soft(),20000);                                            // höchstens 12 Sekunden zuhören
     VREC.on=true; VC.on=true; o.onState(true);
     try{ r.start(); }catch(e){ finish('start-failed'); } };
   if(wait) setTimeout(go,wait); else go(); }
@@ -3136,7 +3136,7 @@ function coRender(){ const m=$('coMsgs'); if(!m) return; m.innerHTML=CO.hist.map
   const sugg=muC&&muC.length?muC:tpC?tpC:fdC?fdC:CO.ctx&&CO.ctx.type==='supp'?LX(['Wie viel davon?','Wann nehmen?','Nebenwirkungen?'],['How much?','When to take it?','Side effects?']):CO.ctx&&CO.ctx.type==='ex'?LX(['Tipps','Typische Fehler','Welche Muskeln?'],['Tips','Common mistakes','Which muscles?']):LX(['Mein Ernährungsplan','Frühstück-Ideen','Wie trainiere ich die untere Brust?','Übungen für breite Schultern','Wie viel Eiweiß brauche ich?','Eiweißquellen','Gute Fette','Zerrung – was tun?','Rücken verklemmt','Abnehm-Plan','Was bringt Kreatin?','Ich will 10 Kilo abnehmen','Wie bekomme ich einen runden Po?','Wie mache ich Kniebeugen?','Mein BMI','Wann ist mein nächstes Training?','Motivier mich!'],['My meal plan','Breakfast ideas','How do I train my lower chest?','Exercises for wide shoulders','How much protein do I need?','Protein sources','Good fats','Pulled muscle – what to do?','Back locked up','Weight loss plan','What does creatine do?','I want to lose 10 kilos','How do I grow my glutes?','How do I do squats?','My BMI','When is my next workout?','Motivate me!']);
   $('coChips').innerHTML=sugg.map(s=>`<button type="button">${esc(s)}</button>`).join('');
   requestAnimationFrame(()=>{ m.scrollTop=m.scrollHeight; }); }
-async function coSend(q){ coPush('u',q); CO.typing=true; coRender(); CO.pendMu=null; CO.pendHtml=''; let a=null; let ai=false; try{ a=await coFoodAns(q); }catch(e){} if(!a){ CO.pendHtml=''; try{ a=await coAnswer(q); }catch(e){} } if(!a){ a=await coAI(q); ai=!!a; } await new Promise(r=>setTimeout(r,350)); CO.typing=false; let h=ai?'<div class="coai">🌐 '+LX('KI-Antwort – ohne Gewähr, keine ärztliche Beratung','AI answer – no guarantee, not medical advice')+'</div>':''; if(a&&CO.pendMu){ try{ h=coMuCard(CO.pendMu); }catch(e){} } else if(a&&CO.pendHtml) h=CO.pendHtml; CO.pendMu=null; CO.pendHtml=''; coPush('a',a||CO_UNK(),false,h); coRender(); }
+async function coSend(q){ q=String(q||'').trim(); if(!q||CO.typing) return; coPush('u',q); CO.typing=true; coRender(); CO.pendMu=null; CO.pendHtml=''; let a=null; let ai=false; try{ a=await coFoodAns(q); }catch(e){} if(!a){ CO.pendHtml=''; try{ a=await coAnswer(q); }catch(e){} } if(!a){ a=await coAI(q); ai=!!a; } CO.typing=false; let h=ai?'<div class="coai">🌐 '+LX('KI-Antwort – ohne Gewähr, keine ärztliche Beratung','AI answer – no guarantee, not medical advice')+'</div>':''; if(a&&CO.pendMu){ try{ h=coMuCard(CO.pendMu); }catch(e){} } else if(a&&CO.pendHtml) h=CO.pendHtml; CO.pendMu=null; CO.pendHtml=''; coPush('a',a||CO_UNK(),false,h); coRender(); }
 /* iPhone-Home-Bildschirm-App: Apples Spracherkennung liefert dort oft nichts → Tastatur-Diktat als sicherer Ersatz */
 const vcIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const vcStandalone=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
@@ -3149,15 +3149,16 @@ function coDictate(){ const i=$('coIn'); if(!i) return; i.value=''; i.placeholde
   try{ i.focus({preventScroll:true}); }catch(e){ i.focus(); } try{ i.click(); }catch(e){}
   if(!coDictate.hint){ coDictate.hint=1; coPush('a',LX('Die Tastatur geht auf – tippe dort unten auf 🎙️ (Diktieren), sprich und dann ➤. Falls keine Tastatur erscheint: einfach ins Textfeld tippen. Halte den grünen Knopf 2 Sek. gedrückt, um die direkte Spracherkennung nochmal zu probieren.','The keyboard opens – tap 🎙️ (dictation) there, speak, then ➤. If no keyboard appears: just tap the text field. Hold the green button for 2 s to try direct speech recognition again.'),true); coRender(); } }
 function coListen(){
+  if(CO.typing) return;
   if(VREC.on&&VREC.finish){ VREC.finish(); return; }
   if(vcKbMode()){ coDictate(); return; }
-  const b=$('coMic'); if(!vcSR()){ coPush('a',LX('Spracherkennung wird hier nicht unterstützt – tipp deine Frage einfach ein.','Speech recognition isn\'t supported here – just type your question.'),true); coRender(); return; }
+  const b=$('coMic'); if(!vcSR()){ coDictate(); return; }
   const ph=LX('Frag deinen Coach …','Ask your coach …');
   vcRec({ onState:on=>{ b&&b.classList.toggle('on',on); const i=$('coIn'); if(i) i.placeholder=on?LX('Ich höre zu … (nochmal tippen = fertig)','Listening … (tap again = done)'):ph; },
     onText:t=>{ const i=$('coIn'); if(i) i.value=t; },
     onFinal:t=>{ const i=$('coIn'); if(i) i.value=''; vcKbSet(false); coListen.fails=0; try{ localStorage.setItem(vcOkKey(),'1'); }catch(e){} coSend(t); },
     onError:er=>{ const i=$('coIn'); if(i){ i.value=''; i.placeholder=ph; }
-      if(vcIOS()&&er!=='audio-capture'&&er!=='network'&&(vcEverOk()||(coListen.fails=(coListen.fails||0)+1)<2)){
+      if(vcIOS()&&er!=='audio-capture'&&er!=='network'&&(coListen.fails=(coListen.fails||0)+1)<2){
         coPush('a',LX('Nichts gehört – tippe nochmal auf 🎙️ und sprich direkt los. Klappt es öfter nicht: oben 🔊 ausschalten, dann blockiert die Sprachausgabe das Mikro nicht.','Didn’t hear anything – tap 🎙️ again and speak right away. If it keeps failing: switch off 🔊 at the top so the voice output doesn’t block the mic.'),true); coRender(); return; }
       if(vcIOS()&&er!=='audio-capture'&&er!=='network'){ vcKbSet(true); coPush('a',LX('Die iPhone-Spracherkennung hat nichts geliefert. Ab jetzt öffnet 🎙️ die Tastatur – dort auf das Diktier-Mikrofon tippen. (Grünen Knopf 2 Sek. halten = direkte Erkennung wieder probieren.)','iPhone speech recognition returned nothing. From now on I use the keyboard dictation – tap 🎙️ again.'),true); coRender(); return; }
       coPush('a',vcErrTxt(er),true); coRender(); } }); }
