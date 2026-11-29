@@ -2330,12 +2330,19 @@ function heroNext(){
   const today=ymd(new Date()), t=LOG.filter(l=>l.date===today), up=upcoming(1)[0];
   if(LIVE) return `🏋️ Training läuft: <b>${esc(shortName(LIVE.day))}</b>`;
   if(t.length){
-    const total = t.reduce((sum, entry) => {
-      const kcal = Number(entry.kcal);
-      return sum + (Number.isFinite(kcal) && kcal > 0 ? kcal : 0);
-    }, 0);
-    const burn = total > 0 ? `<div class="nexttr-kcal">🔥 ${LX('Heute im Training verbraucht · ca.','Burned in training today · approx.')} ${kTxt(total)} kcal</div>` : '';
-    return `${LX('✅ Heute erledigt:','✅ Completed today:')} <b>${esc(shortName(t[t.length-1].day))}</b>${burn}`;
+    let total=0, known=0;
+    const rows=t.map(entry=>{
+      const name=entry.name||shortName(entry.day);
+      const kcal=Number(entry.kcal);
+      const valid=entry.kcal!=null&&Number.isFinite(kcal)&&kcal>=0;
+      if(valid){total+=kcal; known++;}
+      const burn=valid?`<div class="nexttr-kcal">🔥 ca. ${kTxt(kcal)} kcal</div>`:'';
+      const effort=entry.effort==='vigorous'?LX('Intensiv','Vigorous'):entry.effort==='moderate'?LX('Moderat','Moderate'):'';
+      const detail=[Number(entry.mins)>0?Number(entry.mins)+' min':'',effort].filter(Boolean).join(' · ');
+      return `<div>✅ <b>${esc(name)}</b>${burn}${detail?`<small>${esc(detail)}</small>`:''}</div>`;
+    });
+    const sum=t.length>1&&known===t.length?`<div class="nexttr-kcal">${LX('Tagessumme','Daily total')} · ca. ${kTxt(total)} kcal</div>`:'';
+    return LX('Heute erledigt','Completed today')+rows.join('')+sum;
   }
   if(up&&up.date===today) return `📅 Heute dran: <b>${esc(shortName(up.idx))}</b>`;
   return up?`😴 Ruhetag · nächstes Training <b>${fmtD(up.d)}</b>`:'';
