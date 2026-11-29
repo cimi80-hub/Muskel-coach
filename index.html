@@ -788,6 +788,7 @@
       <button class="qbtn q3" data-go="prog"><i>📈</i><b>Fortschritt</b><span>Statistik, Körper, Abzeichen</span></button>
       <button class="qbtn q4" data-go="prof"><i>🥩</i><b>Mein Bedarf</b><span>Profil, Kalorien, Eiweiß</span></button>
     </div>
+    <section id="testerCampaign" class="pc" hidden></section>
     <div id="saleBox"></div>
     <button type="button" class="cocard" id="coCard" onclick="coOpenSheet()"><span class="coi">🧠</span><span class="cot"><b>Dein Personal Trainer</b><small>Frag mich alles zu Übungen, Training, Ernährung & Supplements – auch per Sprache</small></span><span class="comi">🎙️</span></button>
     <div id="nagBox"></div>
@@ -4887,11 +4888,94 @@ function fbCountWorkout(){ let n=0; try{ n=+(localStorage.getItem('mc_fb_wk')||0
   const sb=$('setBox'); if(sb&&!$('fbProf')) sb.parentNode.insertBefore(mk('fbProf','savebtn sec2'),sb);
 })();
 /* Admin-Bereich im Entwickler-Modus – Zugriff nur mit serverseitig geprüftem Admin-Schlüssel */
+function testerCampaign() {
+  const box = $('testerCampaign');
+  const endpoint = API_URL + '/tester-signup';
+  const t = LX;
+  box.innerHTML = `<h2>${t('12 Monate Vollversion geschenkt','Get 12 months of full access free')}</h2>
+    <p>${t('Für die ersten 30 Tester. Deinen Freischaltcode erhältst du innerhalb von 3–4 Stunden per E-Mail. Bis dahin kannst du ganz normal kostenlos weitertesten.','For the first 30 testers. Your activation code will arrive by email within 3–4 hours. You can keep using your free trial while you wait.')}</p>
+    <p data-count></p>
+    <form hidden><label for="testerEmail">${t('Deine E-Mail-Adresse','Your email address')}</label>
+      <input id="testerEmail" type="email" name="email" autocomplete="email" maxlength="254" required>
+      <input name="website" tabindex="-1" autocomplete="off" hidden>
+      <button class="savebtn" type="submit">${t('Gratis Testerplatz sichern','Claim your free spot')}</button>
+      <small>${t('Wir verwenden deine E-Mail-Adresse für diese Testeraktion und den Versand deines Codes.','We use your email address for this promotion and to send your code.')}</small>
+    </form><p role="status"></p>`;
+  const form = box.querySelector('form');
+  const button = form.querySelector('button');
+  const status = box.querySelector('[role="status"]');
+  const renderCount = data => {
+    box.hidden = false;
+    box.querySelector('[data-count]').textContent = data.remaining
+      ? t(`${data.remaining} von ${data.total} Plätzen frei`,`${data.remaining} of ${data.total} spots available`)
+      : t('Alle 30 Plätze sind vergeben.','All 30 spots have been claimed.');
+    form.hidden = data.remaining === 0;
+  };
+  fetch(endpoint,{cache:'no-store'}).then(r=>r.json()).then(data=>{
+    if (data.ok && Number.isInteger(data.remaining)) renderCount(data);
+  }).catch(()=>{});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      const r = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({email:form.elements.email.value,website:form.elements.website.value})});
+      const data = await r.json();
+      if (Number.isInteger(data.remaining)) renderCount(data);
+      if (data.ok) {
+        form.hidden = true;
+        form.reset();
+        status.textContent = t('Dein Platz ist reserviert. Dein Freischaltcode kommt innerhalb von 3–4 Stunden per E-Mail.','Your spot is reserved. Your activation code will arrive by email within 3–4 hours.');
+      } else if (data.error !== 'full') {
+        status.textContent = data.error === 'rate' ? t('Bitte versuche es später erneut.','Please try again later.') :
+          t('Bitte überprüfe deine E-Mail-Adresse und versuche es erneut.','Check your email address and try again.');
+      }
+    } catch {
+      status.textContent = t('Die Anmeldung konnte gerade nicht bestätigt werden. Bitte versuche es erneut.','We could not confirm your signup. Please try again.');
+    } finally { button.disabled = false; }
+  });
+}
+async function testerAdminRender(key) {
+  const box = $('testerAdminList');
+  if (!box) return;
+  box.replaceChildren();
+  if (!key) return;
+  const load = document.createElement('button');
+  load.type = 'button';
+  load.className = 'savebtn sec2';
+  load.textContent = 'Tester-Anmeldungen laden';
+  box.append(load);
+  load.onclick = async () => {
+    load.disabled = true;
+    const list = document.createElement('ol');
+    box.querySelector('ol')?.remove();
+    box.append(list);
+    try {
+      const r = await fetch(API_URL + '/admin/tester-signup',{headers:{Authorization:'Bearer '+key},cache:'no-store'});
+      const data = await r.json();
+      if (!r.ok || !data.ok) throw Error();
+      if (!data.items.length) list.textContent = 'Noch keine Anmeldungen.';
+      for (const {email} of data.items) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('Dein Freischaltcode für Dr. Muskel Coach');
+        link.textContent = email;
+        item.append(link);
+        list.append(item);
+      }
+    } catch {
+      list.textContent = 'Anmeldungen konnten gerade nicht geladen werden.';
+    } finally { load.disabled = false; }
+  };
+}
+testerCampaign();
 const FBA={sort:'date',dir:'desc'};
 function fbAdminMount(){ if(!fbOn()) return; const w=document.querySelector('#devSheet .devwrap'); if(!w||$('fbAdm')) return;
   const sec=document.createElement('div'); sec.id='fbAdm'; sec.className='fbadm';
-  sec.innerHTML=`<h3 class="vh">⭐ Feedback & Bewertungen</h3><div class="pc" id="fbAdmBody"></div>`; const ref=[...w.querySelectorAll('h3')].find(h=>/Freischalt-Code/.test(h.textContent)); ref?w.insertBefore(sec,ref):w.appendChild(sec); fbAdminRender(); }
+  sec.innerHTML=`<h3 class="vh">⭐ Feedback & Bewertungen</h3><div class="pc" id="fbAdmBody"></div><div class="pc" id="testerAdminList"></div>`; const ref=[...w.querySelectorAll('h3')].find(h=>/Freischalt-Code/.test(h.textContent)); ref?w.insertBefore(sec,ref):w.appendChild(sec); fbAdminRender(); }
 function fbAdminRender(){ const box=$('fbAdmBody'); if(!box) return; const key=sessionStorage.getItem('mc_api_key');
+  testerAdminRender(key);
   if(!key){ box.innerHTML=`<p class="muted" style="margin:0">🔑 Oben den Server-Schlüssel eingeben, dann erscheinen hier die Bewertungen.</p>`; return; }
   fbAdminLoad(); }
 async function fbAdminLoad(){ const box=$('fbAdmBody'); const key=sessionStorage.getItem('mc_api_key'); if(!box||!key) return; box.innerHTML='<p class="muted" style="margin:0">⏳ Lade …</p>';
