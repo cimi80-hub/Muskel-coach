@@ -2977,6 +2977,16 @@ async function coAnswer(raw){
   const kb=await coLoadKB(); const t=vcWordsToDigits(vcNorm(raw)), toks=t.split(' '), r=coCalc(); let asp=coAspect(t);
   const follow=/^(und|und was|was ist mit|wie ist es mit|and|what about|how about)\b/.test(t);
   let out=null, small=false;
+  // Context-first follow-ups: do not let generic keywords override a known supplement.
+  if(kb&&CO.ctx&&CO.ctx.type==='supp'&&asp&&toks.length<=12){
+    const current=kb.supps.find(x=>x.id===CO.ctx.id);
+    const explicit=kb.supps.filter(x=>x.n.some(n=>coHas(t,toks,n)));
+    const contextual=/^(und|aber|wie|wann|welche|was|ist|kann|soll|hat|gibt|and|but|how|when|what|is|can|should|does|any)\b/.test(t);
+    const competing=kb.topics.some(x=>x.k.some(k=>vcNorm(k).includes(' ')&&coHas(t,toks,k)));
+    if(current&&!explicit.length&&contextual&&!competing&&!CO_INJ.test(t)&&! /\b(medikament\w*|schwanger\w*|niere\w*|diabetes|pregnan\w*|kidney\w*|medication\w*)\b/.test(t)){
+      CO.asp=asp; return coSuppAns(current,asp,r);
+    }
+  }
   if(/^(hallo|hi|hey|servus|moin|guten (morgen|tag|abend)|hello)\b/.test(t)&&toks.length<=4) small=true, out=coPick(LX(['Hey! Was willst du wissen – Training, Ernährung oder Supplements?','Hi! Frag mich alles rund ums Training.','Servus! Wie kann ich dir helfen?'],['Hey! What do you want to know – training, nutrition or supplements?','Hi! Ask me anything about training.','Hello! How can I help?']));
   else if(/\b(danke|dankeschoen|thanks|thank you|cool|super|top)\b/.test(t)&&toks.length<=4) small=true, out=coPick(LX(['Gerne! Weiter so 💪','Immer doch. Gib Gas!','Kein Ding – frag jederzeit.'],['You\'re welcome! Keep it up 💪','Anytime. Go get it!','No problem – ask anytime.']));
   else if(/^(wie gehts|wie geht es dir|wie gehts dir|alles klar|was geht|how are you|whats up|what s up)\b/.test(t)) small=true, out=coPick(LX(['Mir geht\'s top – ich bin immer im Trainingsmodus 💪 Und bei dir? Was steht heute an?','Läuft! Bereit, wenn du es bist. Training, Essen oder eine Frage?','Bestens! Was kann ich für dich tun – Plan, Rezept oder Technik?'],['Doing great – always in training mode 💪 How about you? What\'s on today?','All good! Ready when you are. Training, food or a question?','Great! What can I do for you – plan, recipe or technique?']));
