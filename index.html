@@ -404,6 +404,7 @@
   .planops button{flex:1;min-width:140px;padding:11px;border-radius:11px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:13.5px}
   .nexttr{margin-top:7px;font-size:12.5px;color:#d6dcde;background:rgba(0,0,0,.28);border-radius:8px;padding:5px 8px}
   .nexttr b{color:var(--acc)}
+  .nexttr-kcal{margin-top:4px;color:var(--acc2);font-weight:600}
   .donebtn{width:100%;margin-top:10px;padding:13px;border-radius:13px;background:#173a1f;border:1px solid #2f7a3e;color:#7dff9c;font-weight:700;font-size:15px}
   .donebtn.is{background:var(--card);color:var(--mut);border-color:var(--line)}
   .today{margin-top:14px;border-radius:18px;padding:16px;background:radial-gradient(circle at 85% 0%,#2a3a10,#171a1c 65%);border:1px solid #3c4d1a}
@@ -2322,7 +2323,14 @@ function heroNext(){
   syncSched();
   const today=ymd(new Date()), t=LOG.filter(l=>l.date===today), up=upcoming(1)[0];
   if(LIVE) return `🏋️ Training läuft: <b>${esc(shortName(LIVE.day))}</b>`;
-  if(t.length) return `✅ Heute erledigt: <b>${esc(shortName(t[t.length-1].day))}</b>`;
+  if(t.length){
+    const total = t.reduce((sum, entry) => {
+      const kcal = Number(entry.kcal);
+      return sum + (Number.isFinite(kcal) && kcal > 0 ? kcal : 0);
+    }, 0);
+    const burn = total > 0 ? `<div class="nexttr-kcal">🔥 ${LX('Heute im Training verbraucht · ca.','Burned in training today · approx.')} ${kTxt(total)} kcal</div>` : '';
+    return `${LX('✅ Heute erledigt:','✅ Completed today:')} <b>${esc(shortName(t[t.length-1].day))}</b>${burn}`;
+  }
   if(up&&up.date===today) return `📅 Heute dran: <b>${esc(shortName(up.idx))}</b>`;
   return up?`😴 Ruhetag · nächstes Training <b>${fmtD(up.d)}</b>`:'';
 }
