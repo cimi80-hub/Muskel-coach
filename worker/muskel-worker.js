@@ -698,8 +698,10 @@ async function reserveTesterSpot(req, env) {
 }
 
 async function nutritionCameraStatus(req, env) {
-  const setting = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'nutrition_camera'").first();
-  return json(req, env, { enabled: setting?.value === 1 });
+  const scan = new URL(req.url).searchParams.get('scan');
+  const key = scan === 'barcode' || scan === 'photo' ? 'nutrition_camera_' + scan : 'nutrition_camera';
+  const setting = await env.DB.prepare("SELECT value FROM app_settings WHERE key IN (?, 'nutrition_camera') ORDER BY key = ? DESC LIMIT 1").bind(key, key).first();
+  return json(req, env, { enabled: setting?.value === 1, separate: true });
 }
 
 export default {
@@ -754,8 +756,11 @@ export default {
         if (url.pathname === '/admin/nutrition-camera' && req.method === 'POST') {
           const body = await req.json().catch(() => null);
           if (typeof body?.enabled !== 'boolean') return json(req, env, { error: 'invalid' }, 400);
-          await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES ('nutrition_camera', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(Number(body.enabled)).run();
-          return json(req, env, { enabled: body.enabled });
+          const scan = url.searchParams.get('scan');
+          if (scan !== 'barcode' && scan !== 'photo' && scan !== null) return json(req, env, { error: 'invalid' }, 400);
+          const key = scan ? 'nutrition_camera_' + scan : 'nutrition_camera';
+          await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, Number(body.enabled)).run();
+          return json(req, env, { enabled: body.enabled, separate: true });
         }
         if (url.pathname === '/admin/tester-signup' && req.method === 'GET') {
           const { results } = await env.DB.prepare('SELECT email, created_at FROM tester_signup ORDER BY id').all();
