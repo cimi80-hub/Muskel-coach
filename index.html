@@ -4688,8 +4688,10 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
     const head = mode==='expired'
       ? `<div class="cd hot"><b>0</b><span>Tage<br>Vollversion</span></div><p><b style="color:#ff9a6e">Deine Vollversion ist abgelaufen.</b> Sie gilt jeweils 1 Jahr. Du nutzt jetzt die kostenlose Basis-Version – mit einem neuen Code hast du wieder ein Jahr alles für ${priceTag()}.</p>`
       : mode==='trial'
-      ? `<div class="cd ${left<=2?'hot':''}"><b>${left}</b><span>${left===1?'Tag':'Tage'}<br>Vollversion gratis</span></div><div class="cddots">${dots()}</div>
-         <p>${left<=2?'⏰ <b>Bald vorbei!</b> ':''}${LX(`Du testest gerade die <b>Vollversion</b>. Danach geht es mit der kostenlosen Basis-Version weiter (nur 3 Übungen, ohne Trainingsplan) – oder du behältst alles 1 Jahr lang für ${priceTag()}.`,`You're currently testing the <b>full version</b>. After that you continue with the free basic version (only 3 exercises, no training plan) – or keep everything for 1 year for ${priceTag()}.`)}</p>${BUY.sale?`<${BUY.stripe?`a href="${stripeUrl()}" target="_blank" rel="noopener"`:'div'} class="bfbanner"><span class="bft">🔥 ${BUY.sale.toUpperCase()} −${BUY.pct} %</span><span class="bfp"><b>${BUY.price}</b> ${LX('statt','instead of')} <s>${BUY.old}</s></span><span class="bfs">${LX('Jetzt Premium sichern ›','Get Premium now ›')}</span></${BUY.stripe?'a':'div'}>`:''}`
+      ? `<h2>${LX(`${MC.TRIAL} Tage kostenlos testen`,`Try free for ${MC.TRIAL} days`)}</h2>
+         <p>${LX('Teste die Vollversion kostenlos. Danach nutzt du automatisch die kostenlose Basis-Version.','Try the full version for free. Afterwards, you automatically continue with the free basic version.')}</p>
+         <button type="button" id="gateTry">${left===MC.TRIAL?LX('Jetzt kostenlos testen','Try for free'):LX('Kostenlos weiter testen','Continue free trial')}</button>
+         <div class="cd ${left<=2?'hot':''}"><b>${left}</b><span>${left===1?LX('Tag','day'):LX('Tage','days')}<br>${LX('übrig','left')}</span></div><div class="cddots">${dots()}</div>`
       : `<p>${why?`🔒 <b>${String(why).replace(/[<>]/g,'')}</b> gehört zur Vollversion.<br>`:'<b style="color:#ff9a6e">Deine 10-Tage-Demo ist vorbei.</b> Du nutzt jetzt die kostenlose Basis-Version.<br>'}Hol dir alles für 1 Jahr – nur ${priceTag()}:</p>`;
     const via=BUY.tawk?'im Chat':'per WhatsApp';
     const codeForm=()=>`<form class="box codebox" id="gateForm" autocomplete="off">
@@ -4707,11 +4709,11 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
       <img src="icon-512.png" alt="Muskel-Coach" style="width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(255,40,40,.35)">
       ${head}
       <ul class="profeat">${PRO_FEATURES.map(f=>`<li${f[3]?' class="isnew"':''}><i>${f[0]}</i><div><b>${f[1]}${f[3]?' <em class="nbadge">'+LX('NEU','NEW')+'</em>':''}</b><small>${f[2]}</small></div></li>`).join('')}</ul>
-      ${BUY.stripe?`<ol class="buysteps"><li><span>1</span><div>Sicher bezahlen mit <b>Karte, Apple Pay oder Google Pay</b> – <b>${BUY.price}</b> für 1 Jahr</div></li><li><span>2</span><div>Dein <b>persönlicher Freischalt-Code</b> kommt per <b>E-Mail</b> an die Adresse, die du beim Bezahlen angibst (meist innerhalb weniger Stunden)</div></li><li><span>3</span><div>Code einmal eingeben – fertig ✅</div></li></ol>
+      ${mode==='trial'?'':BUY.stripe?`<ol class="buysteps"><li><span>1</span><div>Sicher bezahlen mit <b>Karte, Apple Pay oder Google Pay</b> – <b>${BUY.price}</b> für 1 Jahr</div></li><li><span>2</span><div>Dein <b>persönlicher Freischalt-Code</b> kommt per <b>E-Mail</b> an die Adresse, die du beim Bezahlen angibst (meist innerhalb weniger Stunden)</div></li><li><span>3</span><div>Code einmal eingeben – fertig ✅</div></li></ol>
 `
       :`<ol class="buysteps"><li><span>1</span><div>Schreib <b>„Vollversion“</b> ${via} an ${BUY.name}</div></li><li><span>2</span><div>Du bekommst die <b>PayPal-Adresse</b> und zahlst <b>${BUY.price}</b></div></li><li><span>3</span><div>Dein <b>persönlicher Freischalt-Code</b> kommt ${via} – einmal eingeben, fertig ✅</div></li></ol>`}
-      <div class="buyrow">${BUY.stripe?`<a class="buy pay" href="${stripeUrl()}" target="_blank" rel="noopener">💳 Jetzt kaufen · ${BUY.price}</a>`:''}${mode==='trial'?`<button type="button" class="buy chat" id="gateTry">🎁 ${LX('Jetzt 10 Tage kostenlos testen – ohne Einschränkung','Try it free for 10 days – no limits')}</button>`:BUY.tawk?`<button type="button" class="buy chat${BUY.stripe?' alt2':''}" id="gateChat">💬 ${BUY.stripe?'Fragen? Im Chat schreiben':'Jetzt im Chat schreiben'}</button>`:''}${(!BUY.tawk||BUY.whatsapp)?`<a class="buy wa${BUY.tawk?' alt':''}" href="${waUrl}" target="_blank" rel="noopener">${BUY.tawk?'oder per WhatsApp':'💬 „Vollversion“ per WhatsApp senden'}</a>`:''}</div>
-      <div class="codelbl">Schon gekauft? Code einmal eingeben:</div>
+      ${mode==='trial'?'':`<div class="buyrow">${BUY.stripe?`<a class="buy pay" href="${stripeUrl()}" target="_blank" rel="noopener">💳 Jetzt kaufen · ${BUY.price}</a>`:''}${BUY.tawk?`<button type="button" class="buy chat${BUY.stripe?' alt2':''}" id="gateChat">💬 ${BUY.stripe?'Fragen? Im Chat schreiben':'Jetzt im Chat schreiben'}</button>`:''}${(!BUY.tawk||BUY.whatsapp)?`<a class="buy wa${BUY.tawk?' alt':''}" href="${waUrl}" target="_blank" rel="noopener">${BUY.tawk?'oder per WhatsApp':'💬 „Vollversion“ per WhatsApp senden'}</a>`:''}</div>`}
+      <div class="codelbl">${mode==='trial'?LX('Du hast einen Freischalt-Code?','Have an activation code?'):'Schon gekauft? Code einmal eingeben:'}</div>
       <input id="gatePw" type="password" inputmode="numeric" placeholder="Freischalt-Code" aria-label="Freischalt-Code">
       <button type="submit">Freischalten</button>
       <div class="err" id="gateErr"></div>
@@ -4752,7 +4754,7 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
       b.querySelector('.dpmain').onclick=()=>show('renew'); b.querySelector('.dpcode').onclick=()=>show('renew'); return; }
     b.classList.toggle('hot',MC.trial&&left<=2);
     const off=BUY.old?' <span style="color:#ffb347">· −'+BUY.pct+' %</span>':'';
-    b.innerHTML=`<button type="button" class="dpmain">${MC.trial?`🎁 Demo · noch <b>${left} ${left===1?'Tag':'Tage'}</b>${off}`:`🔓 Basis · <b>Vollversion ${BUY.price}</b>${off}`}</button><button type="button" class="dpcode">🔑 Code eingeben</button>`;
+    b.innerHTML=`<button type="button" class="dpmain">${MC.trial?`🎁 Demo · noch <b>${left} ${left===1?'Tag':'Tage'}</b>`:`🔓 Basis · <b>Vollversion ${BUY.price}</b>${off}`}</button><button type="button" class="dpcode">🔑 Code eingeben</button>`;
     b.querySelector('.dpmain').onclick=()=>show(MC.trial?'trial':'basic');
     b.querySelector('.dpcode').onclick=()=>show('code'); }
   window.MC_GATE={show,code:()=>show('code')};
@@ -5339,13 +5341,6 @@ function ptReveal(el){ try{ const tab=el.closest&&el.closest('.ptab'); if(tab&&t
 </style>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <style>
-.bfbanner{display:block;margin:12px 0 6px;padding:14px 14px 13px;border-radius:18px;background:linear-gradient(135deg,#ff3d00,#ff8a00 55%,#ffb300);border:0;color:#fff;text-decoration:none;text-align:center;box-shadow:0 8px 28px rgba(255,90,0,.45),inset 0 1px 0 rgba(255,255,255,.35);animation:bfPulse 2.2s ease-in-out infinite}
-.bfbanner .bft{display:block;font-size:21px;font-weight:900;letter-spacing:.5px;line-height:1.1;text-shadow:0 2px 6px rgba(0,0,0,.25)}
-.bfbanner .bfp{display:block;margin-top:4px;font-size:15px;font-weight:600}.bfbanner .bfp b{font-size:26px;font-weight:900;color:#fff!important;text-shadow:0 2px 8px rgba(0,0,0,.3)} .bfbanner .bfp,.bfbanner .bfp s{color:#fff!important}.bfbanner .bfp s{opacity:.8}
-.bfbanner .bfs{display:inline-block;margin-top:8px;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.28);font-size:13.5px;font-weight:800}
-@keyframes bfPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
-@media (prefers-reduced-motion:reduce){.bfbanner{animation:none}}
-.bfbanner b{color:#ffb347}
 #chatFab{position:fixed;right:12px;bottom:calc(124px + env(safe-area-inset-bottom));z-index:50;
  background:var(--acc);color:#111;border:0;border-radius:18px;padding:10px 14px;text-align:center;
  font-weight:800;font-size:14.5px;line-height:1.2;box-shadow:0 4px 18px rgba(198,255,26,.5);animation:fabPulse 1.8s ease-in-out 4}
