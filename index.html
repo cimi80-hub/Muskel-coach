@@ -3025,7 +3025,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 const CO={ctx:null,asp:null,hist:[],kb:null};
 function coLoadKB(){ if(window.MC_KB) return Promise.resolve(CO.kb=MC_KB);
   if(coLoadKB.p) return coLoadKB.p;
-  return coLoadKB.p=new Promise(res=>{ const s=document.createElement('script'); s.src='coach-kb.js?v='+APP_VERSION; s.onload=()=>res(CO.kb=window.MC_KB||null); s.onerror=()=>{ coLoadKB.p=null; res(null); }; document.head.appendChild(s); }); }
+  return coLoadKB.p=new Promise(res=>{ const s=document.createElement('script'); s.src='coach-kb.js?v='+APP_VERSION+'-nutrition1'; s.onload=()=>res(CO.kb=window.MC_KB||null); s.onerror=()=>{ coLoadKB.p=null; res(null); }; document.head.appendChild(s); }); }
 function coLev(a,b){ if(Math.abs(a.length-b.length)>2) return 9; const d=Array.from({length:b.length+1},(_,i)=>i);
   for(let i=1;i<=a.length;i++){ let p=d[0]; d[0]=i; for(let j=1;j<=b.length;j++){ const t=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t; } } return d[b.length]; }
 function coHas(t,toks,kw){ const k=vcNorm(kw); if(!k) return 0;
@@ -3101,10 +3101,26 @@ function coPersonal(t){
     if(!LOG.length) return LX('Du hast noch kein Training gespeichert – heute ist der perfekte Tag für das erste! 💪','You haven\'t saved a workout yet – today is the perfect day for your first! 💪');
     return LX(`Diese Woche hast du ${wk} ${wk===1?'Training':'Trainings'} gemacht. Deine Wochen-Serie: ${st} ${st===1?'Woche':'Wochen'}. Insgesamt sind es ${LOG.length} Trainings${wk?' – stark!':'. Zeit für das nächste!'}`,`This week you did ${wk} ${wk===1?'workout':'workouts'}. Your week streak: ${st} ${st===1?'week':'weeks'}. ${LOG.length} workouts in total${wk?' – great!':'. Time for the next one!'}`); }
   return null; }
+function coNutritionGuide(kb,t){
+  if(!kb||CO_INJ.test(t)||/\b(diabetes|insulin|medikamente|schwanger|pregnant|kidney|allergie|allergy|gegessen|getrunken|eintragen|speichern|ate|drank|log|save)\b/.test(t)) return null;
+  const words=' '+t+' ';
+  let best=null, length=0;
+  for(const topic of kb.topics){
+    if(!topic.guide) continue;
+    for(const alias of topic.k){
+      const key=vcNorm(alias);
+      const match=words.includes(' '+key+' ')||(key==='mediterran'&&/\bmediterran[a-z]*\b/.test(t));
+      if(match&&key.length>length){best=topic;length=key.length;}
+    }
+  }
+  return best;
+}
 async function coAnswer(raw){
   const kb=await coLoadKB(); const t=vcWordsToDigits(vcNorm(raw)), toks=t.split(' '), r=coCalc(); let asp=coAspect(t);
   const follow=/^(und|und was|was ist mit|wie ist es mit|and|what about|how about)\b/.test(t);
   let out=null, small=false;
+  const guide=coNutritionGuide(kb,t);
+  if(guide){CO.ctx={type:"topic",id:guide.id}; CO.asp=null; return coTopicAns(guide,r);}
   // Exact token-boundary multi-ingredient retrieval; never infer safety of a stack.
   if(kb&&!CO_INJ.test(t)){
     const exact=(n)=>(' '+t+' ').includes(' '+vcNorm(n)+' ');
@@ -3163,6 +3179,7 @@ function coLoadFood(){ if(window.DMCFood) return DMCFood.init({base:'./'}).then(
 const CO_FOODQ=/yedim|ictim|kalori|mc ?donald|mecces|\bkfc\b|subway|burger ?king|big mac|nuggets|\bhatte\b|kalorien|kcal|eiweiss|protein|kohlenhydrat|\bfett\b|zucker|ballaststoff|naehrwert|gegessen|getrunken|eintragen|\btrag\w*\b|notier|wasser|uebrig|bilanz|calories|carbs|\bate\b|\bdrank\b|\bhad\b/;
 async function coFoodAns(q){ const t=vcNorm(q), F0=window.DMCFood, pend=F0&&F0.getPending&&F0.getPending();
   if(!pend&&!CO_FOODQ.test(t)) return null;
+  if(!pend&&coNutritionGuide(await coLoadKB(),t)) return null;
   const E=await coLoadFood(); if(!E) return null;
   const r=await E.answer(q); if(!r||!['confirm','saved','cancel','nutr','compare','summary','water'].includes(r.kind)) return null;
   if(r.kind==='confirm') CO.pendHtml=`<div class="cofood"><button type="button" class="cofrow" data-fq="ja"><i>✅</i><span><small>${LX('Speichern','Save')}</small><b>${LX('Ja, eintragen','Yes, log it')}</b></span></button><button type="button" class="cofrow" data-fq="nein"><i>✖️</i><span><small>${LX('Verwerfen','Discard')}</small><b>${LX('Nein','No')}</b></span></button><a class="cofrow" href="ernaehrung.html#coach" style="text-decoration:none;color:inherit"><i>✏️</i><span><small>${LX('Mengen ändern','Change amounts')}</small><b>${LX('Im Ernährungstracker prüfen','Review in nutrition tracker')}</b></span></a></div>`;
@@ -3215,7 +3232,7 @@ function coPriTopic(t,toks){ const K=CO.kb; if(!K) return null; const inj=CO_INJ
   for(const tp of K.topics){ if(!tp.pri) continue; if(tp.inj&&!inj&&CO_INTENT.test(t)) continue; let sc=0; for(const k of tp.k) sc+=coHas(t,toks,k);
     if(tp.inj&&inj) sc+=2; if(tp.inj&&!inj&&sc<11) continue; if(sc&&(!best||sc>best.sc)) best={tp,sc}; }
   return best&&best.sc>=6?best.tp:null; }
-function coTopicAns(tp,r){ let o=tp[coL()]+(tp.p&&r?' '+coFill(tp.p[coL()],r):''); if(tp.x) o+=LX(' Sag „mehr“ für Details.',' Say “more” for details.'); return o; }
+function coTopicAns(tp,r){ let o=tp[coL()]+(tp.p&&r?' '+coFill(tp.p[coL()],r):''); if(tp.guide){ CO.pendHtml='<a class="cofrow" target="_blank" rel="noopener" href="'+esc(tp.url)+'">'+LX('Quelle','Source')+' · '+esc(tp.source)+'</a>'; } if(tp.x) o+=LX(' Sag „mehr“ für Details.',' Say “more” for details.'); return o; }
 const CO_UNK=()=>coPick(LX(['Hm, da muss ich passen 🤔 Aber frag mich alles zu Training, Ernährung, Rezepten, Verletzungen oder deinen Werten – zum Beispiel „Mein Ernährungsplan“ oder „Zerrung, was tun?“','Puh, das hab ich nicht verstanden. Versuch\'s mal anders – z. B. „Frühstück-Ideen“, „Rücken verklemmt“ oder „Wie trainiere ich die Schultern?“','Da bin ich raus – das ist nicht mein Fachgebiet. Bei Muskeln, Essen und Fitness bin ich aber dein Mann! 💪'],['I don\'t know about that yet. Ask me about exercises, training, nutrition, supplements or your numbers – e.g. “How much protein do I need?”','Hmm, I can\'t answer that (yet). Try e.g.: “What does creatine do?” or “How do I do squats?”']));
 /* Online-KI als Ersatz: nur wenn die Offline-Wissensbasis keine Antwort hat.
    CO_AI_URL = Adresse deines Cloudflare-Workers (siehe worker/ANLEITUNG.md). Leer = KI aus. */
