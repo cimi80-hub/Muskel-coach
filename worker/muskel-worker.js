@@ -33,6 +33,8 @@ async function ensureSchema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS rate (k TEXT NOT NULL, kind TEXT NOT NULL, ts INTEGER NOT NULL)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_rate ON rate(k, kind, ts)'),
     db.prepare('CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, v INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS tester_signup (
+      id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`),
     db.prepare('CREATE TABLE IF NOT EXISTS food_ean (ean TEXT PRIMARY KEY, ts INTEGER NOT NULL, data TEXT) WITHOUT ROWID'),
   ]);
   schemaReady = true;
@@ -661,6 +663,39 @@ async function ttsHandler(req, env, ctx) {
   return new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=2592000', 'X-Cache': 'miss', ...cors(req, env) } });
 }
 
+const TESTER_LIMIT = 30;
+async function testerSpots(db) {
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM tester_signup').first();
+  return { total: TESTER_LIMIT, remaining: Math.max(0, TESTER_LIMIT - n) };
+}
+
+async function reserveTesterSpot(req, env) {
+  const origin = req.headers.get('Origin');
+  if (!origins(env).includes(origin)) return json(req, env, { ok: false, error: 'origin' }, 403);
+  const body = await req.json().catch(() => null);
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
+    return json(req, env, { ok: false, error: 'email' }, 400);
+  }
+  if (body.website) return json(req, env, { ok: false, error: 'invalid' }, 400);
+  const db = env.DB;
+  const key = await clientKey(req, env);
+  const now = Date.now();
+  const [insert] = await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO tester_signup (email, created_at)
+      SELECT ?, ? WHERE (SELECT COUNT(*) FROM tester_signup) < ?
+      AND (SELECT COUNT(*) FROM rate WHERE k = ? AND kind = 'tester' AND ts > ?) < ?`)
+      .bind(email, new Date(now).toISOString(), TESTER_LIMIT, key, now - 3600000, LIMIT_HOUR),
+    db.prepare("INSERT INTO rate (k, kind, ts) SELECT ?, 'tester', ? WHERE changes() > 0").bind(key, now),
+    db.prepare('DELETE FROM rate WHERE ts < ?').bind(now - 2 * 86400000),
+  ]);
+  const spots = await testerSpots(db);
+  if (insert.meta.changes || await db.prepare('SELECT id FROM tester_signup WHERE email = ?').bind(email).first()) {
+    return json(req, env, { ok: true, ...spots });
+  }
+  return json(req, env, { ok: false, error: spots.remaining ? 'rate' : 'full', ...spots }, spots.remaining ? 429 : 409);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -669,6 +704,10 @@ export default {
     await ensureSchema(env.DB);
     try {
       if (url.pathname === '/' && req.method === 'GET') return new Response('Dr. Muskel Coach Server läuft', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req, env) } });
+      if (url.pathname === '/tester-signup' && req.method === 'GET') {
+        return json(req, env, { ok: true, ...await testerSpots(env.DB) });
+      }
+      if (url.pathname === '/tester-signup' && req.method === 'POST') return await reserveTesterSpot(req, env);
       if (url.pathname === '/feedback' && req.method === 'POST') {
         const o = req.headers.get('Origin');
         if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
@@ -705,6 +744,10 @@ export default {
         const a = await isAdmin(req, env);
         if (a === 'locked') return json(req, env, { ok: false, error: 'locked' }, 429);
         if (a !== 'ok') return json(req, env, { ok: false, error: 'unauthorized' }, 401);
+        if (url.pathname === '/admin/tester-signup' && req.method === 'GET') {
+          const { results } = await env.DB.prepare('SELECT email, created_at FROM tester_signup ORDER BY id').all();
+          return json(req, env, { ok: true, items: results });
+        }
         if (url.pathname === '/admin/feedback' && req.method === 'GET') return await adminList(req, env, url);
         if (url.pathname === '/admin/stats' && req.method === 'POST') return await adminStats(req, env);
         if (url.pathname === '/admin/import' && req.method === 'POST') return await adminImport(req, env);
