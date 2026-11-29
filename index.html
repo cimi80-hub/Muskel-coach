@@ -908,6 +908,7 @@
   </div>
 </div>
 
+<script defer src="coach-anatomy.js"></script>
 <script>
 /* =====================================================================
    SPRACHE / LANGUAGE – Deutsch & Englisch
@@ -3115,6 +3116,18 @@ function coNutritionGuide(kb,t){
   }
   return best;
 }
+function coAnatomy(t){
+  if(!window.MC_ANATOMY || CO_INJ.test(t) ||
+    /\b(diagnos\w*|symptom\w*|medikament\w*|behandl\w*|dosier\w*|therapy|treatment|dosage|dose|medication\w*)\b/.test(t)) return null;
+  const definition=/^(was (ist|sind|bedeutet|macht|machen|passiert)|wie (funktionier\w*|arbeit\w*|entsteh\w*)|erklaer\w*|definiere|what (is|are|does|do|happens)|how (does|do|is|are)|explain|define|anatomie|anatomy|kapitel|chapter|abschnitt|section)\b/.test(t);
+  if(!definition && t.split(' ').length>2) return null;
+  const entry=window.MC_ANATOMY.lookup(t,vcNorm,coL());
+  if(!entry) return null;
+  CO.ctx=null;
+  CO.asp=null;
+  CO.pendHtml='<a class="cofrow" target="_blank" rel="noopener" href="'+esc(entry.url)+'">'+LX('Im Lehrbuch lesen','Read in the textbook')+' · '+esc(entry.label)+'</a>';
+  return entry.text;
+}
 async function coAnswer(raw){
   const kb=await coLoadKB(); const t=vcWordsToDigits(vcNorm(raw)), toks=t.split(' '), r=coCalc(); let asp=coAspect(t);
   const follow=/^(und|und was|was ist mit|wie ist es mit|and|what about|how about)\b/.test(t);
@@ -3152,6 +3165,7 @@ async function coAnswer(raw){
   if(!out){ out=coFood(t,toks); if(out) small=true; }
   if(!out) out=coWeight(t,r);
   if(!out) out=coPersonal(t);
+  if(!out) out=coAnatomy(t);
   if(!out&&kb){ const tp=coPriTopic(t,toks); if(tp){ CO.ctx={type:'topic',id:tp.id}; CO.asp=null; out=coTopicAns(tp,r); } }
   if(!out&&kb){ // Supplements
     let best=null; for(const s of kb.supps){ let sc=0; for(const n of s.n) sc=Math.max(sc,coHas(t,toks,n)); if(sc&&(!best||sc>best.sc)) best={s,sc}; }
@@ -3285,7 +3299,7 @@ function coRender(){ const m=$('coMsgs'); if(!m) return; m.innerHTML=CO.hist.map
   const muC=CO.ctx&&CO.ctx.type==='mu'&&CO.kb&&CO.kb.muscles?(()=>{ const me=CO.kb.muscles.find(x=>x.id===CO.ctx.id); return me?CO.kb.muscles.filter(x=>x.grp===me.grp&&x.id!==me.id).slice(0,6).map(x=>{ const n=coMuName(x).replace(/\s*\(.*?\)/g,''); return LX(n+' trainieren','Train '+n.toLowerCase()); }):null; })():null;
   const tpC=CO.ctx&&CO.ctx.type==='topic'&&CO.kb?(()=>{ const tp=CO.kb.topics.find(x=>x.id===CO.ctx.id); if(!tp) return null; const a=(tp.x?[LX('Mehr dazu','More')]:[]).concat(tp.s?tp.s[coL()]:[]); return a.length?a:null; })():null;
   const fdC=CO.ctx&&CO.ctx.type==='food'?(CO.ctx.kind==='plan'?LX(['Anderer Plan','Vegetarisch','Vegan','Snacks für unterwegs','Nachtisch-Ideen'],['Another plan','Vegetarian','Vegan','Snacks on the go','Dessert ideas']):LX(['Mehr Ideen','Mein Ernährungsplan','Frühstück','Mittagessen','Abendessen','Snacks','Nachtisch','Beilagen'],['More ideas','My meal plan','Breakfast','Lunch','Dinner','Snacks','Dessert','Sides'])):null;
-  const sugg=muC&&muC.length?muC:tpC?tpC:fdC?fdC:CO.ctx&&CO.ctx.type==='supp'?LX(['Wie viel davon?','Wann nehmen?','Nebenwirkungen?'],['How much?','When to take it?','Side effects?']):CO.ctx&&CO.ctx.type==='ex'?LX(['Tipps','Typische Fehler','Welche Muskeln?'],['Tips','Common mistakes','Which muscles?']):LX(['Mein Ernährungsplan','Frühstück-Ideen','Wie trainiere ich die untere Brust?','Übungen für breite Schultern','Wie viel Eiweiß brauche ich?','Eiweißquellen','Gute Fette','Zerrung – was tun?','Rücken verklemmt','Abnehm-Plan','Was bringt Kreatin?','Ich will 10 Kilo abnehmen','Wie bekomme ich einen runden Po?','Wie mache ich Kniebeugen?','Mein BMI','Wann ist mein nächstes Training?','Motivier mich!'],['My meal plan','Breakfast ideas','How do I train my lower chest?','Exercises for wide shoulders','How much protein do I need?','Protein sources','Good fats','Pulled muscle – what to do?','Back locked up','Weight loss plan','What does creatine do?','I want to lose 10 kilos','How do I grow my glutes?','How do I do squats?','My BMI','When is my next workout?','Motivate me!']);
+  const sugg=muC&&muC.length?muC:tpC?tpC:fdC?fdC:CO.ctx&&CO.ctx.type==='supp'?LX(['Wie viel davon?','Wann nehmen?','Nebenwirkungen?'],['How much?','When to take it?','Side effects?']):CO.ctx&&CO.ctx.type==='ex'?LX(['Tipps','Typische Fehler','Welche Muskeln?'],['Tips','Common mistakes','Which muscles?']):LX(['Was sind Muskelfasern?','Mein Ernährungsplan','Frühstück-Ideen','Wie trainiere ich die untere Brust?','Übungen für breite Schultern','Wie viel Eiweiß brauche ich?','Eiweißquellen','Gute Fette','Zerrung – was tun?','Rücken verklemmt','Abnehm-Plan','Was bringt Kreatin?','Ich will 10 Kilo abnehmen','Wie bekomme ich einen runden Po?','Wie mache ich Kniebeugen?','Mein BMI','Wann ist mein nächstes Training?','Motivier mich!'],['What are muscle fibers?','My meal plan','Breakfast ideas','How do I train my lower chest?','Exercises for wide shoulders','How much protein do I need?','Protein sources','Good fats','Pulled muscle – what to do?','Back locked up','Weight loss plan','What does creatine do?','I want to lose 10 kilos','How do I grow my glutes?','How do I do squats?','My BMI','When is my next workout?','Motivate me!']);
   $('coChips').innerHTML=sugg.map(s=>`<button type="button">${esc(s)}</button>`).join('');
   requestAnimationFrame(()=>{ m.scrollTop=m.scrollHeight; }); }
 let coLocalWorker=null,coLocalReady=false,coLocalBusy=false;
