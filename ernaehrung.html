@@ -71,7 +71,7 @@ nav.tabs button.mic .i{background:var(--red);color:#fff;width:44px;height:44px;b
 .res .kc{text-align:right;white-space:nowrap;font-size:14px}
 .searchbox{position:sticky;top:calc(58px + env(safe-area-inset-top));z-index:10;background:var(--bg);padding:2px 0 8px}
 .actions{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
-.fsimg{position:relative;border-radius:14px;overflow:hidden;margin:8px 0}.fsimg canvas{width:100%;display:block}
+.fsimg{position:relative;border-radius:14px;overflow:hidden;margin:8px 0}.fsimg canvas{width:100%;max-height:34vh;object-fit:contain;display:block}
 .fsgrid{position:absolute;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:none}.fsgrid i{border:1px solid rgba(255,255,255,.25)}
 .fsit{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}.fsit .dot{width:12px;height:12px;border-radius:3px;flex:none}
 .fsit .nm{flex:1;min-width:0}.fsit .nm b{display:block;font-size:15px}.fsit .nm small{color:var(--mut,#999);font-size:12px}
@@ -506,18 +506,87 @@ const FS_DRINKS = [
   [/\b(?:limonade|lemonade|soft\s*drink)\b/, 'soda', 'Limonade', {}],
   [/\benergy\s*drink\b/, 'energy', 'Energy-Drink', {}],
 ];
-function fsDrinkLabel(text){
-  const clean=String(text||'').normalize('NFKC').toLowerCase().replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ');
+function fsLabelText(text){
+  return String(text||'').normalize('NFKC').toLowerCase().replace(/[‐‑–—]/g,'-')
+    .replace(/\bzer[0o]\b/g,'zero').replace(/\s+/g,' ').trim();
+}
+function fsDrinkLabel(text,familyHint){
+  const clean=fsLabelText(text);
   const brands=FS_DRINKS.slice(0,-4).filter(([pattern])=>pattern.test(clean));
-  if(brands.length>1) return null;
-  const match=brands[0]||FS_DRINKS.slice(-4).find(([pattern])=>pattern.test(clean));
+  const families=FS_DRINKS.slice(-4).filter(([pattern])=>pattern.test(clean));
+  if(brands.length>1||(!brands.length&&families.length>1)) return null;
+  const match=brands[0]||families[0]||FS_DRINKS.slice(-4).find(([,family])=>family===familyHint);
   if(!match) return null;
   const variantText=clean.replace(/\b(?:zero|ohne|no)\s+(?:koffein|caffeine)\b/g,'');
-  const zero=/\b(?:zero|superzero|zuckerfrei|ohne zucker|no sugar|sugar[ -]?free|null zucker|0\s*g?\s*zucker)\b/.test(variantText)
+  const zero=/\b(?:zero|superzero|zuckerfrei|ohne zucker|no sugar|sugar[ -]?free|null zucker|0\s*g?\s*zucker|sans sucres?|sin az[uú]car)\b/.test(variantText)
     || (match[2]==='Pepsi'&&/\bmax\b/.test(clean)) || (match[2]==='Monster'&&/\bultra\b/.test(clean));
   const light=/\b(?:light|diet)\b/.test(clean);
-  const regular=/\b(?:original|classic|klassisch|mit zucker)\b/.test(clean);
-  return {family:match[1],name:match[2],values:match[3],branded:brands.length===1,variant:light?'light':zero?'zero':regular?'regular':null};
+  const regular=/\b(?:original taste|original geschmack|klassisch|classic|mit zucker)\b/.test(clean);
+  // Without a readable brand/category, short words such as “light” also occur on food.
+  const strongVariant=/\b(?:zero sugar|zero zucker|null zucker|ohne zucker|zuckerfrei|no sugar|sugar[ -]?free|original taste)\b/.test(variantText);
+  const variant=(!brands.length&&!families.length&&!strongVariant)?null:light&&zero?null:light?'light':zero?'zero':regular?'regular':null;
+  return {family:match[1],name:match[2],values:match[3],branded:brands.length===1,variant};
+}
+function fsPhotoLabel(reads,family){
+  const labels=reads.map(text=>fsDrinkLabel(text,family)).filter(Boolean);
+  const brands=new Set(labels.filter(label=>label.branded).map(label=>label.name));
+  if(brands.size>1) return null;
+  const best=labels.find(label=>label.branded)||labels[0];
+  if(!best) return null;
+  const variants=new Set(labels.filter(label=>label.family===best.family&&label.variant).map(label=>label.variant));
+  return {...best,variant:variants.size===1?[...variants][0]:null};
+}
+function fsWantsVariant(key){ return ['cola','icetea','energy','soda'].includes(key); }
+function fsProductPhoto(file){
+  let loaded;
+  const getBitmap=()=>loaded||(loaded=(async()=>{
+    try{ return await createImageBitmap(file); }
+    catch(e){
+      const url=URL.createObjectURL(file), image=new Image();
+      try{ image.src=url; await image.decode(); return image; }
+      finally{ URL.revokeObjectURL(url); }
+    }
+  })());
+  return {
+    canvas:async (limit,region=[0,0,1,1],turn=0,maxScale=3)=>{
+      const pic=await getBitmap();
+      const cv=document.createElement('canvas');
+      const [x,y,rw,rh]=region;
+      const w=Math.round(pic.width*rw), h=Math.round(pic.height*rh);
+      const scale=Math.min(maxScale,limit/Math.max(w,h));
+      const width=Math.max(1,Math.round(w*scale)), height=Math.max(1,Math.round(h*scale));
+      cv.width=turn?height:width;
+      cv.height=turn?width:height;
+      const ctx=cv.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle='#fff';
+      ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.imageSmoothingQuality='high';
+      ctx.translate(cv.width/2,cv.height/2);
+      ctx.rotate(turn*Math.PI/2);
+      ctx.drawImage(pic,pic.width*x,pic.height*y,w,h,-width/2,-height/2,width,height);
+      return cv;
+    },
+    close:()=>loaded?.then(pic=>pic.close?.(),()=>{}),
+  };
+}
+function fsWithin(promise,ms,fallback){
+  let timer;
+  return Promise.race([promise.catch(()=>fallback),new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),ms);})])
+    .finally(()=>clearTimeout(timer));
+}
+async function fsBarcodeProduct(photo){
+  const reader=await barcodeReader();
+  try{
+    const canvas=await photo.canvas(1500);
+    const pixels=new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+    const code=reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(pixels))).getText();
+    const product=F.lookupBarcode(code).then(food=>{
+      const label=food&&fsDrinkLabel([food.brand,food.n].filter(Boolean).join(' '));
+      const isDrink=food&&(food.unit==='ml'||label?.branded);
+      return {code,food:isDrink&&F.nutrients(food,100).kcal!=null?food:null,label};
+    }).catch(()=>({code,food:null}));
+    return {code,product};
+  }catch(e){ return null; }
 }
 function fsDrinkFood(drink,variant,base){
   const value=drink.values[variant];
@@ -525,29 +594,69 @@ function fsDrinkFood(drink,variant,base){
     const exact=F.byEan(value);
     if(exact) return {...exact,n:drink.name+' Zero',unit:'ml'};
   }
-  if(variant==='regular'&&!Array.isArray(value)) return base;
-  const [kcal,sug]=Array.isArray(value)?value:[2,null];
   const name=drink.name+(variant==='regular'?' Original':variant==='light'?' Light':' Zero');
+  if(variant==='regular'&&!Array.isArray(value)) return {...base,n:name,approximate:true};
+  if(!value&&drink.family==='cola'&&!drink.branded){
+    const typical=F.getFood('bls:N331000');
+    if(typical) return {...typical,n:name,approximate:true};
+  }
+  const [kcal,sug]=Array.isArray(value)?value:[2,null];
   return {id:'fs-drink:'+drink.name.toLowerCase()+':'+variant,n:name,src:'est',unit:'ml',kcal,sug,c:sug,p:0,f:0,approximate:!Array.isArray(value)};
 }
 async function fsRun(file){
-  openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Starte KI …</p>`);
-  const st=t=>{ const e=$('#fsSt'); if(e) e.textContent=t; }, bar=p=>{ const e=$('#fsBar'); if(e) e.style.width=p+'%'; };
-  const label=ocrText(file,'11').then(data=>fsDrinkLabel(data.text)).catch(()=>null);
+  openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Lese Etikett und Barcode …</p>`);
+  const status=$('#fsSt'), progress=$('#fsBar');
+  const active=()=>status.isConnected&&$('#sheet').classList.contains('on');
+  const photo=fsProductPhoto(file);
+  const read=(crop,psm,turn)=>photo.canvas(1800,crop,turn,crop?1:2).then(canvas=>ocrText(canvas,psm)).then(data=>data.text||'');
+  const first=read(undefined,'11').catch(()=> '');
+  const barcode=fsBarcodeProduct(photo).catch(()=>null);
   try{
-    const res=await FoodScan.scan(file,{plateCm:fsPlate,onProgress:p=>{ st(`Lade KI-Modell … ${p} %`); bar(p*0.5); },onStep:(i,n)=>{ st(`Erkenne Lebensmittel … ${i}/${n}`); bar(50+50*i/n); }});
-    st('Prüfe Getränkeetikett …');
-    let timeout;
-    try{
-      res.drinkLabel=await Promise.race([label,new Promise(resolve=>{timeout=setTimeout(resolve,res.hasDrink?8000:2500);})]);
-    }finally{ clearTimeout(timeout); }
-    fsResult(res);
-  }catch(e){ openSheet(`<h2>Foto-Scan</h2><p class="mut">Das hat nicht geklappt (${esc(String(e&&e.message||e).slice(0,120))}).${navigator.onLine?'':' Beim ersten Mal braucht der Scan Internet, um das KI-Modell zu laden.'}</p><button class="pri" id="fsAgain" style="width:100%">Nochmal</button>`); $('#fsAgain').onclick=fsStart; }
+    const res=await photo.canvas(896,undefined,0,1).then(canvas=>FoodScan.scan(canvas,{
+      plateCm:fsPlate,
+      onProgress:p=>{ status.textContent=`Lade Bildmodell … ${p} %`; progress.style.width=(p*0.5)+'%'; },
+      onStep:(i,n)=>{ status.textContent='Prüfe Foto und Etikett …'; progress.style.width=(50+50*i/n)+'%'; },
+    })).catch(()=>null);
+    if(!active()) return;
+    const hinted=res?.items.find(x=>fsWantsVariant(x.k))||res?.alts.slice(0,2).find(x=>fsWantsVariant(x.k));
+    status.textContent='Prüfe Etikett und Barcode …';
+    const [text,code]=await Promise.all([
+      fsWithin(first,hinted||!res?.items.length?10000:5000,''),
+      fsWithin(barcode,2000,null).then(hit=>hit?fsWithin(hit.product,6000,{code:hit.code,food:null}):null),
+    ]);
+    let label=fsPhotoLabel([text],hinted?.k);
+    if(!code?.food&&!label?.variant&&(hinted||label||!res?.items.length)){
+      status.textContent='Lese kleine Schrift auf dem Etikett …';
+      const reads=[text];
+      const until=performance.now()+8500;
+      // Variantenhinweise sind auf schmalen Dosen oft längs neben das Logo gedruckt.
+      const right=[0.56,0.22,0.14,0.56], left=[0.30,0.22,0.14,0.56], center=[0.12,0.12,0.76,0.76];
+      const passes=[[right,'11',1],[left,'11',-1],[undefined,'11',1],[undefined,'11',-1],[center,'6',0]];
+      for(const [region,psm,turn] of passes){
+        const remaining=until-performance.now();
+        if(remaining<=0||label?.variant||!active()) break;
+        reads.push(await fsWithin(read(region,psm,turn),remaining,''));
+        label=fsPhotoLabel(reads,hinted?.k);
+      }
+    }
+    if(!active()) return;
+    if(!res&&!label&&!code?.food) throw new Error('Foto und Produkt konnten nicht ausgewertet werden');
+    const result=res||{items:[],alts:[],tiles:[],crops:[{w:0}],canvas:await photo.canvas(700),ms:0};
+    const strongImageHint=!result.items.some(x=>x.cat!=='drink');
+    result.drinkLabel=label;
+    result.drinkCode=code;
+    result.drinkHint=strongImageHint?hinted:null;
+    fsResult(result);
+  }catch(e){
+    if(!active()) return;
+    openSheet(`<h2>Foto-Scan</h2><p class="mut">Foto konnte nicht ausgewertet werden (${esc(String(e&&e.message||e).slice(0,100))}).</p><button class="pri" id="fsAgain" style="width:100%">Neues Foto</button>`);
+    $('#fsAgain').onclick=fsStart;
+  }finally{ photo.close(); }
 }
 function fsResult(res){
   const items=res.items.map((x,i)=>({...x,col:FS_COL[i%FS_COL.length],food:x.db&&F.getFood(x.db.fid)})).filter(x=>x.food);
   const initDrink=x=>{
-    if(!['cola','icetea'].includes(x.k)) return x;
+    if(!fsWantsVariant(x.k)) return x;
     x.drink={family:x.k,name:x.de,values:{},variant:null};
     x.baseFood=x.food;
     return x;
@@ -563,9 +672,9 @@ function fsResult(res){
     const candidates=items.filter(x=>x.cat==='drink'||x.drink);
     if(candidates.length>1) return false;
     let item=candidates.find(x=>x.drink?.family===drink.family);
-    const explicit=drink.branded&&(drink.variant==='zero'||drink.variant==='light');
+    const explicit=drink.branded||Boolean(drink.variant);
     if(!item&&(addIfMissing||explicit||(!candidates.length&&drink.variant))){
-      const familyLabel=FoodScan.state.T.labels.find(x=>x.k===drink.family);
+      const familyLabel=FoodScan.state.T?.labels.find(x=>x.k===drink.family);
       const generic=familyLabel&&familyLabel.db&&F.getFood(familyLabel.db.fid);
       if(!generic&&drink.variant==='regular'&&!drink.values.regular) return false;
       const base=generic||{id:'fs-drink:unknown',n:drink.name,unit:'ml',kcal:null};
@@ -578,40 +687,71 @@ function fsResult(res){
       }
     }
     if(!item) return false;
-    const variant=drink.variant==='regular'&&!drink.values.regular&&drink.name!==item.drink?.name?null:drink.variant;
+    const variant=drink.variant==='regular'&&!drink.values.regular&&item.baseFood.kcal==null?null:drink.variant;
     setDrink(item,drink,variant);
+    item.evidence=variant?'Etikett gelesen':'Variante auf dem Etikett nicht eindeutig';
     return true;
   };
-  applyLabel(res.drinkLabel);
+  const barcodeFood=res.drinkCode?.food;
+  const barcodeLabel=res.drinkCode?.label;
+  const frontLabel=res.drinkLabel;
+  const barcodeVariant=barcodeLabel?.variant||(barcodeFood?.sug>=4?'regular':null);
+  const conflict=Boolean(barcodeFood&&frontLabel&&(
+    (barcodeLabel?.branded&&frontLabel.branded&&barcodeLabel.name!==frontLabel.name)||
+    (barcodeVariant&&frontLabel.variant&&barcodeVariant!==frontLabel.variant)
+  ));
+  const putBarcode=(food,code)=>{
+    const candidates=items.filter(x=>x.cat==='drink'||x.drink);
+    const item=candidates.length===1?candidates[0]:{grams:250,i:-1,col:FS_COL[items.length%FS_COL.length]};
+    Object.assign(item,{cat:'drink',de:fname(food),food,k:'drink:'+food.id,drink:null,baseFood:food,evidence:'Barcode '+code+' erkannt'});
+    if(!candidates.includes(item)) items.push(item);
+  };
+  if(barcodeFood&&!conflict&&items.filter(x=>x.cat==='drink').length<=1){
+    putBarcode(barcodeFood,res.drinkCode.code);
+  }else if(frontLabel){
+    applyLabel(conflict?{...frontLabel,variant:null}:frontLabel,true);
+  }else if(res.drinkHint){
+    const drink=fsDrinkLabel('',res.drinkHint.k);
+    if(drink) applyLabel(drink,true);
+  }
+  const labels=FoodScan.state.T?.labels||[];
+  const drinkOnly=items.length>0&&items.every(x=>x.cat==='drink'||x.drink);
+  const pendingDrink=()=>items.some(x=>x.grams>0&&x.drink&&!x.drink.variant);
+  const canSave=()=>items.some(x=>x.grams>0)&&!pendingDrink();
   const draw=()=>{ const cv=$('#fsCv'); if(!cv) return; const g=cv.getContext('2d'); g.drawImage(res.canvas,0,0); const c0=res.crops[0], t=c0.w/4;
     res.tiles.forEach((tl,j)=>{ const it=items.find(x=>x.i===tl.label); if(!it) return; const r=Math.floor(j/4), c=j%4; g.fillStyle=it.col+'55'; g.fillRect(c0.x+c*t,c0.y+r*t,t,t); g.strokeStyle=it.col; g.lineWidth=3; g.strokeRect(c0.x+c*t+1.5,c0.y+r*t+1.5,t-3,t-3); }); };
-  const row=(x,i)=>{ const n=F.nutrients(x.food,x.grams); return `<div class="fsit" data-i="${i}"><span class="dot" style="background:${x.col}"></span><div class="nm"><b>${esc(x.de)}</b><small>${x.drink&&!x.drink.variant?'Welche Variante?':esc(fname(x.food).slice(0,48))}${x.food.approximate?' · Schätzwert':''}${x.fallback?' · Standardportion':''}</small>
+  const row=(x,i)=>{ const n=F.nutrients(x.food,x.grams); return `<div class="fsit" data-i="${i}"><span class="dot" style="background:${x.col}"></span><div class="nm"><b>${esc(x.de)}</b><small>${x.drink&&!x.drink.variant?'Welche Variante?':esc(fname(x.food).slice(0,48))}${x.evidence?' · '+esc(x.evidence):''}${x.food.approximate?' · Schätzwert':''}${x.fallback?' · Standardportion':''}</small>
     ${x.drink?`<div><select data-drink-variant aria-label="Getränkevariante"><option value="" ${x.drink.variant?'':'selected'}>Variante wählen</option>${[['regular','Normal'],['zero','Zero / ohne Zucker'],['light','Light']].filter(([v])=>v!=='regular'||x.baseFood.kcal!=null||x.drink.values.regular).map(([v,title])=>`<option value="${v}" ${x.drink.variant===v?'selected':''}>${title}</option>`).join('')}</select></div>`:''}</div>
     <button class="sm" data-m="-">−</button><input inputmode="numeric" value="${x.grams}" aria-label="${x.cat==='drink'||x.drink?'Milliliter':'Gramm'}"><button class="sm" data-m="+">+</button><div class="kc">${x.drink&&!x.drink.variant?'–':fmt(n.kcal)+' kcal'}</div><button class="sm ghost" data-x aria-label="Entfernen">✕</button></div>`; };
   const tot=()=>items.reduce((a,x)=>{ if(x.drink&&!x.drink.variant) return a; const n=F.nutrients(x.food,x.grams); a.k+=n.kcal||0; a.p+=n.p||0; return a; },{k:0,p:0});
-  const render=()=>{ const T=tot(); $('#fsList').innerHTML=items.length?items.map(row).join(''):'<p class="mut">Kein Lebensmittel sicher erkannt. Wähle unten aus den Vorschlägen oder suche manuell.</p>';
-    $('#fsTot').textContent=`${fmt(T.k)} kcal · ${fmt(T.p)} g Eiweiß`;
+  const renderTotal=()=>{
+    const T=tot();
+    $('#fsTot').textContent=!items.length?'Noch kein Eintrag':pendingDrink()?'Getränkevariante bestätigen':`${fmt(T.k)} kcal · ${fmt(T.p)} g Eiweiß`;
+  };
+  const render=()=>{ $('#fsList').innerHTML=items.length?items.map(row).join(''):'<p class="mut">Kein Lebensmittel sicher erkannt. Wähle unten aus den Vorschlägen oder suche manuell.</p>';
+    renderTotal();
     $('#fsVessel').hidden=!items.some(x=>x.cat==='drink'||x.drink);
-    $('#fsAdd').disabled=items.some(x=>x.grams>0&&x.drink&&!x.drink.variant);
+    $('#fsAdd').disabled=!canSave();
     $$('#fsList .fsit').forEach(el=>{ const x=items[+el.dataset.i], inp=el.querySelector('input');
-      const upd=()=>{ x.grams=Math.max(0,Math.round(+inp.value||0)); el.querySelector('.kc').textContent=x.drink&&!x.drink.variant?'–':fmt(F.nutrients(x.food,x.grams).kcal)+' kcal'; $('#fsAdd').disabled=items.some(y=>y.grams>0&&y.drink&&!y.drink.variant); const T=tot(); $('#fsTot').textContent=`${fmt(T.k)} kcal · ${fmt(T.p)} g Eiweiß`; };
+      const upd=()=>{ x.grams=Math.max(0,Math.round(+inp.value||0)); el.querySelector('.kc').textContent=x.drink&&!x.drink.variant?'–':fmt(F.nutrients(x.food,x.grams).kcal)+' kcal'; $('#fsAdd').disabled=!canSave(); renderTotal(); };
       const variant=el.querySelector('[data-drink-variant]');
-      if(variant) variant.onchange=()=>{ setDrink(x,x.drink,variant.value||null); render(); };
+      if(variant) variant.onchange=()=>{ setDrink(x,x.drink,variant.value||null); x.evidence=variant.value?'Manuell gewählt':''; render(); };
       inp.oninput=upd; el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ inp.value=Math.max(0,(+inp.value||0)+(b.dataset.m==='+'?10:-10)); upd(); });
       el.querySelector('[data-x]').onclick=()=>{ items.splice(+el.dataset.i,1); render(); draw(); }; }); };
   openSheet(`<h2 style="margin:0">Erkannt <span class="fsest">Schätzung</span></h2>
-    <div class="fsimg"><canvas id="fsCv" width="${res.canvas.width}" height="${res.canvas.height}"></canvas></div>
     <div id="fsList"></div>
-    <details style="margin:8px 0"><summary>Getränk prüfen oder ergänzen</summary>
+    <div class="fsimg"><canvas id="fsCv" width="${res.canvas.width}" height="${res.canvas.height}"></canvas></div>
+    ${conflict?`<p class="small">Etikett und Barcode widersprechen sich. Prüfe die Variante oder wähle den Barcode-Treffer.</p>`:''}
+    <details ${conflict||items.some(x=>x.drink&&!x.drink.variant)||(!items.length&&res.drinkCode)?'open':''} style="margin:8px 0"><summary>Getränk prüfen oder ergänzen</summary>
       <label>Getränkeetikett fotografieren</label><input id="fsDrinkPhoto" type="file" accept="image/*" capture="environment">
       <label for="fsBarcodePhoto">Barcode fotografieren</label><input id="fsBarcodePhoto" type="file" accept="image/*" capture="environment">
-      <label for="fsDrinkQuery">Produktname (z. B. Pepsi Zero) oder Barcode</label><input id="fsDrinkQuery" type="search" autocomplete="off">
-      <button class="sm" id="fsDrinkFind">Getränk suchen</button><div id="fsDrinkHits" class="small"></div>
+      <label for="fsDrinkQuery">Produktname (z. B. Pepsi Zero) oder Barcode</label><input id="fsDrinkQuery" type="search" autocomplete="off" value="${esc(res.drinkCode?.code||'')}">
+      <button class="sm" id="fsDrinkFind">Getränk suchen</button><div id="fsDrinkHits" class="small">${res.drinkCode&&!barcodeFood?'Barcode gelesen. Produktdaten fehlen oder gehören zu keinem erkannten Getränk.':''}</div>
     </details>
-    <div class="small mut" style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
+    <div class="small mut" ${drinkOnly?'hidden':''} style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
     ${res.est&&items.some(x=>x.cat!=='drink'&&!x.drink)?`<p class="small" style="margin:6px 0">🧠 KI-Schätzung: <b>≈ ${fmt(res.est.kcal)} kcal</b>${res.est.lo!=null?` · realistisch <b>${fmt(res.est.lo)}–${fmt(res.est.hi)} kcal</b> (80 %-Bereich)`:''}${res.memory?` · <span style="color:var(--acc)">wie dein bestätigtes Gericht vom ${esc(res.memory.date)}</span>`:''}${res.est.personal?` · persönliche Korrektur ×${res.est.personal.f} (${res.est.personal.n} Bestätigungen)`:''}</p>`:''}
-    ${res.conf!=null?`<p class="small" style="margin:4px 0">Sicherheit: <b style="color:${res.conf>=70?'var(--acc)':res.conf>=(res.confThr||50)?'#ffb020':'#e11d2e'}">${res.conf>=70?'hoch':res.conf>=(res.confThr||50)?'mittel':'niedrig'}</b>${fsMT?` · ${res.conf}/100 (Schwelle ${res.confThr})`:''}</p>`:''}<div id="fsAi" class="small"></div>
-    <div class="small mut" style="margin:6px 0">Ist das Hauptgericht richtig? ${res.alts.filter(a=>!FoodScan.state.T.labels.some(l=>l.k===a.k&&l.cat==='drink')).slice(0,3).map(a=>`<button class="sm" data-main="${a.k}" style="margin:3px 2px">${esc(a.de)}</button>`).join('')}</div>
+    ${!drinkOnly&&res.conf!=null?`<p class="small" style="margin:4px 0">Sicherheit: <b style="color:${res.conf>=70?'var(--acc)':res.conf>=(res.confThr||50)?'#ffb020':'#e11d2e'}">${res.conf>=70?'hoch':res.conf>=(res.confThr||50)?'mittel':'niedrig'}</b>${fsMT?` · ${res.conf}/100 (Schwelle ${res.confThr})`:''}</p>`:''}<div id="fsAi" class="small"></div>
+    <div class="small mut" ${drinkOnly?'hidden':''} style="margin:6px 0">Ist das Hauptgericht richtig? ${res.alts.filter(a=>!labels.some(l=>l.k===a.k&&l.cat==='drink')).slice(0,3).map(a=>`<button class="sm" data-main="${a.k}" style="margin:3px 2px">${esc(a.de)}</button>`).join('')}</div>
     <div class="small mut" id="fsVessel" hidden style="margin:6px 0">🥤 Gefäß: ${[['Tasse',200],['Glas',250],['Becher',300],['Glas groß',400],['Flasche',500],['Dose',330]].map(([n,ml])=>`<button class="sm" data-ml="${ml}" style="margin:2px">${n} ${ml}</button>`).join('')} <button class="sm" data-fill="0.75" style="margin:2px">nur ¾ voll</button></div>
     <div class="small mut" style="margin:6px 0">Portion: <button class="sm" data-por="0.75">Kleiner</button> <button class="sm" data-por="1.33">Größer</button> <span>(passt alle Mengen an)</span></div>
     <div class="row" style="justify-content:space-between;margin:6px 0"><b id="fsTot"></b><span class="small mut">${(res.ms/1000).toFixed(1)} s · ${res.device==='webgpu'?'WebGPU':'WASM'}</span></div>
@@ -619,7 +759,8 @@ function fsResult(res){
     <button class="pri" id="fsAdd" style="width:100%;margin-top:10px">✓ Alle eintragen</button>
     <button id="fsRe" style="width:100%;margin-top:6px">📸 Neues Foto</button>`);
   draw(); render();
-  $$('#sheetBody [data-main]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.main); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return;
+  $('#sheet').scrollTop=0;
+  $$('#sheetBody [data-main]').forEach(b=>b.onclick=()=>{ const l=labels.find(y=>y.k===b.dataset.main); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return;
     const main=items.findIndex(x=>x.cat!=='drink'&&!x.drink);
     if(items.some(x=>x.k===l.k)){ const ix=items.findIndex(x=>x.k===l.k); const [m]=items.splice(ix,1); items.unshift(m); }
     else if(main>=0){ items[main]={...items[main],k:l.k,de:l.de,cat:l.cat,db:l.db,food:f}; } else items.push({k:l.k,de:l.de,cat:l.cat,db:l.db,food:f,grams:l.db.portion||150,col:FS_COL[0],i:-1});
@@ -627,8 +768,15 @@ function fsResult(res){
   $$('#sheetBody [data-ml]').forEach(b=>b.onclick=()=>{ items.filter(x=>x.cat==='drink'||x.drink).forEach(x=>x.grams=+b.dataset.ml); render(); toast('Gefäß: '+b.textContent+' ml (≈ g)'); });
   $$('#sheetBody [data-fill]').forEach(b=>b.onclick=()=>{ items.filter(x=>x.cat==='drink'||x.drink).forEach(x=>x.grams=Math.round(x.grams*0.75)); render(); });
   $$('#sheetBody [data-por]').forEach(b=>b.onclick=()=>{ const f=+b.dataset.por; items.forEach(x=>x.grams=Math.max(1,Math.round(x.grams*f))); render(); });
-  $$('#sheetBody [data-alt]').forEach(b=>b.onclick=()=>{ const l=FoodScan.state.T.labels.find(y=>y.k===b.dataset.alt); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return; items.push(initDrink({k:l.k,de:l.de,cat:l.cat,db:l.db,food:f,grams:(l.db.portion||100),col:FS_COL[items.length%FS_COL.length],i:-1})); b.remove(); render(); });
+  $$('#sheetBody [data-alt]').forEach(b=>b.onclick=()=>{ const l=labels.find(y=>y.k===b.dataset.alt); const f=l&&l.db&&F.getFood(l.db.fid); if(!f) return; items.push(initDrink({k:l.k,de:l.de,cat:l.cat,db:l.db,food:f,grams:(l.db.portion||100),col:FS_COL[items.length%FS_COL.length],i:-1})); b.remove(); render(); });
   const drinkHits=$('#fsDrinkHits');
+  if(conflict){
+    const resolve=document.createElement('button');
+    resolve.className='sm';
+    resolve.textContent='Barcode-Treffer übernehmen: '+fname(barcodeFood);
+    resolve.onclick=()=>{ putBarcode(barcodeFood,res.drinkCode.code); resolve.remove(); render(); };
+    drinkHits.append(resolve);
+  }
   $('#fsDrinkPhoto').onchange=async e=>{
     const file=e.target.files[0];
     e.target.value='';
@@ -688,7 +836,7 @@ function fsResult(res){
   };
   $('#fsRe').onclick=fsStart;
   if(!items.some(x=>x.cat==='drink'||x.drink)) fsOnline(res,items,()=>{ render(); draw(); },tot);
-  $('#fsAdd').onclick=async()=>{ if(items.some(x=>x.grams>0&&x.drink&&!x.drink.variant)) return; const meal=$('#fsMeal').value; let n=0, k=0;
+  $('#fsAdd').onclick=async()=>{ if(!canSave()) return; const meal=$('#fsMeal').value; let n=0, k=0;
     try{ if(res.embWhole) FoodScan.remember(res.embWhole, items.filter(x=>x.grams>0).map(x=>({k:x.k,grams:x.grams,kcal:F.nutrients(x.food,x.grams).kcal})), res.est&&res.est.kcal); }catch(e){} for(const x of items){ if(x.grams>0){ await F.addEntry({food:x.food,grams:x.grams,meal,date:day,label:x.food.approximate?'Foto-Scan (Getränk geschätzt)':'Foto-Scan (Schätzung)'}); n++; k+=F.nutrients(x.food,x.grams).kcal||0; } }
     closeSheet(); toast(n?`✓ ${n} Lebensmittel · ${fmt(k)} kcal eingetragen`:'Nichts eingetragen'); if($('#v-heute').classList.contains('on')) renderDay(); };
 }
@@ -794,7 +942,7 @@ function ocrText(file,psm,onProgress){
         workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,logger:m=>ocrProgress?.(m)
       });
       await ocrWorker.setParameters({tessedit_pageseg_mode:psm});
-      const {data}=await ocrWorker.recognize(await ocrPrep(file));
+      const {data}=await ocrWorker.recognize(file instanceof HTMLCanvasElement?file:await ocrPrep(file));
       return data;
     }finally{ ocrProgress=null; }
   });
