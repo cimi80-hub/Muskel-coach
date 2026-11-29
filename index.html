@@ -2627,7 +2627,7 @@ function vcParseSet(t){ let kg=null, reps=null; const n='(\\d+(?:\\.\\d+)?)';
   const mx=t.match(new RegExp(n+'\\s*(?:mal|x|times)\\s*'+n+'(?!\\s*(?:kilo|kg))'));
   if(mx&&!/kilo|kg|pfund|pound|lbs/.test(t)){ return {kg:parseFloat(mx[1]),reps:Math.round(parseFloat(mx[2]))}; }
   let m=t.match(new RegExp(n+'\\s*(?:kilo\\w*|kg|k\\b|kilogramm)'))||t.match(new RegExp(n+'\\s*(?:pfund|pounds?|lbs?)'));
-  if(m){ kg=parseFloat(m[1]); t=t.replace(m[0],' '); }
+  if(m){ kg=parseFloat(m[1]); if(/pfund|pounds?|lbs?/i.test(m[0])) kg=Math.round(kg*0.45359237*100)/100; t=t.replace(m[0],' '); }
   m=t.match(new RegExp(n+'\\s*(?:wiederholung\\w*|wdh|whd|reps?|repetitions?|times|mal|stueck|sekunden|seconds|sek)'))||t.match(new RegExp('(?:mal|x|times)\\s*'+n));
   if(m){ reps=parseFloat(m[1]); t=t.replace(m[0],' '); }
   const rest=(t.match(/\d+(?:\.\d+)?/g)||[]).map(parseFloat);
