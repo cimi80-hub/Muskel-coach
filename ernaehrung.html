@@ -465,8 +465,21 @@ function recipeSheet(){
 // ---------- FOTO-SCAN (KI auf dem Gerät) ----------
 const FS_COL=['#e11d2e','#ffb020','#22c55e','#3b82f6','#a855f7','#14b8a6'];
 let fsPlate=+(localStorage.getItem('dmc_fs_plate')||26);
+async function nutritionCameraEnabled() {
+  try {
+    const response = await fetch('https://muskel-coach-server.cimi80.workers.dev/nutrition-camera',
+      {cache:'no-store',signal:AbortSignal.timeout(3500)});
+    return response.ok && (await response.json()).enabled === true;
+  } catch { return false; }
+}
+async function allowNutritionPhoto() {
+  if (await nutritionCameraEnabled()) return true;
+  toast('Foto-Scan ist vorübergehend offline.');
+  return false;
+}
 $('#aPhoto').onclick=fsStart;
 async function fsStart(){
+  if (!await allowNutritionPhoto()) return;
   const cached=window.FoodScan&&await fsWithin(FoodScan.isCached(),300,false);
   const mb=cached?'':'<br><span class="small">Bildmodell beim ersten Start ca. 85 MB</span>';
   openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
@@ -636,6 +649,7 @@ function packageQuery(reads){
 }
 
 async function packageRun(file){
+  if (!await allowNutritionPhoto()) return;
   openSheet(`<h2>Verpackung scannen</h2><p id="pkgProgress" role="status">Lese Barcode …</p>
     <button id="pkgSkip">Manuell weitermachen</button>`);
   const st=$('#pkgProgress');
@@ -770,6 +784,7 @@ function fsDrinkFood(drink,variant,base){
   return {id:'fs-drink:'+drink.name.toLowerCase()+':'+variant,n:name,src:'est',unit:'ml',kcal,sug,c:sug,p:0,f:0,approximate:!Array.isArray(value)};
 }
 async function fsRun(file){
+  if (!await allowNutritionPhoto()) return;
   openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Lese Etikett und Barcode …</p><button id="fsAsPackage">Als Verpackung auswerten</button>`);
   $('#fsAsPackage').onclick=()=>packageRun(file);
   const status=$('#fsSt'), progress=$('#fsBar');
@@ -1153,6 +1168,7 @@ async function ocrPrep(file){ const bmp=await createImageBitmap(file); const sc=
   for(let i=0,j=0;i<d.length;i+=4,j++){ const y=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; gr[j]=y; } const hist=new Array(256).fill(0); gr.forEach(y=>hist[y|0]++); let acc=0; const N=gr.length; for(let k=0;k<256;k++){ acc+=hist[k]; if(acc>N*0.02&&lo===255) lo=k; if(acc>N*0.98){ hi=k; break; } }
   const span=Math.max(1,hi-lo); for(let i=0,j=0;i<d.length;i+=4,j++){ const y=Math.max(0,Math.min(255,(gr[j]-lo)*255/span)); d[i]=d[i+1]=d[i+2]=y; } g.putImageData(im,0,0); return await new Promise(r=>cv.toBlob(r,'image/png')); }
 async function ocrRun(file){
+  if (!await allowNutritionPhoto()) return;
   openSheet(`<h2>📄 Nährwerttabelle</h2><div class="fsbar"><i id="ocrBar"></i></div><p class="small mut" id="ocrSt">Lade Texterkennung …</p>`);
   const st=t=>{ const e=$('#ocrSt'); if(e) e.textContent=t; }, bar=p=>{ const e=$('#ocrBar'); if(e) e.style.width=p+'%'; };
   try{ const t0=performance.now();
@@ -1308,10 +1324,12 @@ async function readBarcodePhoto(input,status){
   }
 }
 async function scanSheet(){
-  openSheet(`<h2>Barcode scannen</h2><div class="scanframe"><video id="scanVideo" playsinline muted autoplay></video></div><div class="small mut" id="scanSt" style="margin:8px 0">Kamera wird gestartet …</div>
-    <label for="scanPhoto">Barcode fotografieren</label><input id="scanPhoto" type="file" accept="image/*" capture="environment">
+  const camera = await nutritionCameraEnabled();
+  openSheet(`<h2>Barcode</h2>${camera?`<div class="scanframe"><video id="scanVideo" playsinline muted autoplay></video></div><div class="small mut" id="scanSt" style="margin:8px 0">Kamera wird gestartet …</div>
+    <label for="scanPhoto">Barcode fotografieren</label><input id="scanPhoto" type="file" accept="image/*" capture="environment">`:'<p class="mut">Kamera ist vorübergehend offline.</p>'}
     <label for="eanIn">oder Barcode eintippen</label><div class="row"><input id="eanIn" inputmode="numeric" placeholder="z. B. 4001686301265"><button class="pri" id="eanGo">OK</button></div>`);
   $('#eanGo').onclick=()=>handleCode($('#eanIn').value);
+  if (!camera) return;
   const st=$('#scanSt'), photo=$('#scanPhoto'), video=$('#scanVideo');
   let readingPhoto=false;
   photo.onchange=async()=>{
