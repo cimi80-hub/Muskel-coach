@@ -3136,12 +3136,12 @@ function coMuCard(id){ const m=CO.kb&&CO.kb.muscles&&CO.kb.muscles.find(x=>x.id=
 /* Chat-Fenster */
 function coOpenSheet(){ if(!MC.pro){ upsell(LX('Personal Trainer','Personal trainer')); return; }
   let sh=$('coSheet'); if(!sh){ sh=document.createElement('div'); sh.id='coSheet'; sh.className='sheet cosheet';
-    sh.innerHTML=`<div class="topbar"><button class="iconbtn" id="coBack">‹ ${LX('Zurück','Back')}</button><span class="cotitle">🧠 ${LX('Personal Trainer','Personal trainer')}</span><button class="iconbtn cotts" id="coTts" aria-label="${LX('Sprachausgabe','Voice output')}"></button></div>
+    sh.innerHTML=`<div class="topbar"><button class="iconbtn" id="coBack">‹ ${LX('Zurück','Back')}</button><span class="cotitle">🧠 ${LX('Personal Trainer','Personal trainer')}</span><button class="iconbtn" id="coLocal" type="button" aria-label="Experimental local AI">AI</button><button class="iconbtn cotts" id="coTts" aria-label="${LX('Sprachausgabe','Voice output')}"></button></div>
       <div class="comsgs" id="coMsgs"></div>
       <div class="cochips" id="coChips"></div>
       <form class="cobar" id="coForm" autocomplete="off"><input id="coIn" type="text" enterkeyhint="send" placeholder="${LX('Frag deinen Coach …','Ask your coach …')}" aria-label="${LX('Frage','Question')}"><button type="button" class="comic" id="coMic" aria-label="${LX('Sprechen','Speak')}">🎙️</button><button type="submit" class="cosend" aria-label="${LX('Senden','Send')}">➤</button></form>`;
     document.body.appendChild(sh);
-    $('coBack').onclick=coClose; $('coForm').onsubmit=e=>{ e.preventDefault(); const v=$('coIn').value.trim(); if(v){ vcAudioKick(); $('coIn').value=''; coSend(v); } };
+    $('coLocal').onclick=coLocalToggle; $('coBack').onclick=coClose; $('coForm').onsubmit=e=>{ e.preventDefault(); const v=$('coIn').value.trim(); if(v){ vcAudioKick(); $('coIn').value=''; coSend(v); } };
     (()=>{ const mb=$('coMic'); let lp=0, lpT=0;
       mb.addEventListener('touchstart',()=>{ lp=0; clearTimeout(lpT); lpT=setTimeout(()=>{ lp=1; if(vcKbMode()){ vcKbSet(false); coPush('a',LX('Direkte Spracherkennung wieder an – tippe auf 🎙️.','Direct speech recognition back on – tap 🎙️.'),true); coRender(); } },1500); },{passive:true});
       /* iPhone öffnet die Tastatur nur, wenn focus() direkt im Touch-Ereignis passiert */
@@ -3163,6 +3163,19 @@ function coRender(){ const m=$('coMsgs'); if(!m) return; m.innerHTML=CO.hist.map
   const sugg=muC&&muC.length?muC:tpC?tpC:fdC?fdC:CO.ctx&&CO.ctx.type==='supp'?LX(['Wie viel davon?','Wann nehmen?','Nebenwirkungen?'],['How much?','When to take it?','Side effects?']):CO.ctx&&CO.ctx.type==='ex'?LX(['Tipps','Typische Fehler','Welche Muskeln?'],['Tips','Common mistakes','Which muscles?']):LX(['Mein Ernährungsplan','Frühstück-Ideen','Wie trainiere ich die untere Brust?','Übungen für breite Schultern','Wie viel Eiweiß brauche ich?','Eiweißquellen','Gute Fette','Zerrung – was tun?','Rücken verklemmt','Abnehm-Plan','Was bringt Kreatin?','Ich will 10 Kilo abnehmen','Wie bekomme ich einen runden Po?','Wie mache ich Kniebeugen?','Mein BMI','Wann ist mein nächstes Training?','Motivier mich!'],['My meal plan','Breakfast ideas','How do I train my lower chest?','Exercises for wide shoulders','How much protein do I need?','Protein sources','Good fats','Pulled muscle – what to do?','Back locked up','Weight loss plan','What does creatine do?','I want to lose 10 kilos','How do I grow my glutes?','How do I do squats?','My BMI','When is my next workout?','Motivate me!']);
   $('coChips').innerHTML=sugg.map(s=>`<button type="button">${esc(s)}</button>`).join('');
   requestAnimationFrame(()=>{ m.scrollTop=m.scrollHeight; }); }
+let coLocalWorker=null,coLocalReady=false,coLocalBusy=false;
+function coLocalToggle(){
+ if(coLocalBusy)return;
+ if(coLocalWorker){coLocalWorker.terminate();coLocalWorker=null;coLocalReady=false;coPush('a',LX('Lokale KI deaktiviert.','Local AI disabled.'),true);coRender();return;}
+ if(!navigator.gpu){coPush('a',LX('WebGPU ist auf diesem Gerät nicht verfügbar. Der Standardcoach bleibt aktiv.','WebGPU is unavailable. Standard coach remains active.'),true);coRender();return;}
+ if(!confirm(LX('Experimentelle lokale KI: einmaliger Download von mehreren hundert MB. Fortfahren?','Experimental local AI: one-time download of several hundred MB. Continue?')))return;
+ coLocalBusy=true;
+ try{const w=coLocalWorker=new Worker('./coach-local-worker.js',{type:'module'});const timer=setTimeout(()=>fail(),300000);
+ const fail=()=>{clearTimeout(timer);w.terminate();coLocalWorker=null;coLocalReady=false;coLocalBusy=false;coPush('a',LX('Modell konnte nicht geladen werden. Standardcoach bleibt aktiv.','Model could not load. Standard coach remains active.'),true);coRender();};
+ w.onerror=fail;w.onmessage=({data:m})=>{if(m.type==='error')fail();else if(m.type==='ready'){clearTimeout(timer);coLocalReady=true;coLocalBusy=false;coPush('a',LX('Lokales Testmodell geladen.','Local test model loaded.'),true);coRender();}else if(m.type==='progress'){const b=$('coLocal');if(b)b.textContent=Number.isFinite(m.progress)?Math.round(m.progress)+'%':'…';}};
+ w.postMessage({type:'init'});
+ }catch(e){coLocalBusy=false;coLocalWorker=null;}
+}
 async function coSend(q){ q=String(q||'').trim(); if(!q||CO.typing) return; coPush('u',q); CO.typing=true; coRender(); CO.pendMu=null; CO.pendHtml=''; let a=null; let ai=false; try{ a=await coFoodAns(q); }catch(e){} if(!a){ CO.pendHtml=''; try{ a=await coAnswer(q); }catch(e){} } if(!a){ a=await coAI(q); ai=!!a; } CO.typing=false; let h=ai?'<div class="coai">🌐 '+LX('KI-Antwort – ohne Gewähr, keine ärztliche Beratung','AI answer – no guarantee, not medical advice')+'</div>':''; if(a&&CO.pendMu){ try{ h=coMuCard(CO.pendMu); }catch(e){} } else if(a&&CO.pendHtml) h=CO.pendHtml; CO.pendMu=null; CO.pendHtml=''; coPush('a',a||CO_UNK(),false,h); coRender(); }
 /* iPhone-Home-Bildschirm-App: Apples Spracherkennung liefert dort oft nichts → Tastatur-Diktat als sicherer Ersatz */
 const vcIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
