@@ -519,6 +519,8 @@
   .lvcx button.pri{background:var(--acc);color:#111;border-color:var(--acc)}
   .lvend{width:100%;margin-top:8px;padding:11px;border-radius:11px;color:var(--mut);font-size:13.5px}
   .vcwrap{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:13;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .lvname{position:relative;padding-right:82px}
+  .lvname .vcmic{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:1}
   .vcmic{width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,#c6ff3d,#7fd400);color:#111;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(160,255,0,.35),0 0 0 4px rgba(198,255,61,.15)}
   .vcmic.on{background:linear-gradient(135deg,#ff3b30,#ff7a59);box-shadow:0 0 0 0 rgba(255,59,48,.6);animation:vcPulse 1.1s infinite}
   @keyframes vcPulse{70%{box-shadow:0 0 0 18px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
@@ -2888,9 +2890,10 @@ function vcHelp(){ let o=$('vcHelp'); if(!o){ o=document.createElement('div'); o
     <button class="savebtn" id="vcHok">${LX('Verstanden','Got it')}</button></div>`;
   o.classList.add('on'); const cl=()=>o.classList.remove('on'); $('vcHx').onclick=cl; $('vcHok').onclick=cl; o.onclick=e=>{ if(e.target===o) cl(); };
   $('vcTts').onchange=e=>{ try{ localStorage.setItem('mc_vc_tts',e.target.checked?'1':'0'); }catch(x){} }; }
-function vcUI(){ const sh=$('tsheet'); if(!sh||$('vcMic')) return;
+function vcUI(){ const sh=$('tsheet'), name=sh&&sh.querySelector('.lvname'); if(!sh||!name) return;
+  if(vcUI.mic){ name.appendChild(vcUI.mic); return; }
   const w=document.createElement('div'); w.className='vcwrap'; w.innerHTML=`<button class="vchq" id="vcHq" aria-label="${LX('Sprachbefehle','Voice commands')}">?</button><button class="vcmic" id="vcMic" aria-label="${LX('Sprach-Coach','Voice coach')}"><span>🎙️</span></button>`;
-  sh.appendChild(w); $('vcMic').onclick=vcListen; $('vcHq').onclick=vcHelp; }
+  sh.appendChild(w); $('vcMic').onclick=vcListen; $('vcHq').onclick=vcHelp; vcUI.mic=$('vcMic'); name.appendChild(vcUI.mic); }
 async function vcWake(on){ try{ if(on){ if(!VC.wake&&navigator.wakeLock&&document.visibilityState==='visible'){ VC.wake=await navigator.wakeLock.request('screen'); VC.wake.addEventListener('release',()=>{ VC.wake=null; }); } }
   else if(VC.wake){ await VC.wake.release(); VC.wake=null; } }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&$('tsheet')&&$('tsheet').classList.contains('open')) vcWake(true); });
