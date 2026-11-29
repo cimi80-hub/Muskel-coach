@@ -604,7 +604,8 @@ function fsResult(res){
     <div id="fsList"></div>
     <details style="margin:8px 0"><summary>Getränk prüfen oder ergänzen</summary>
       <label>Getränkeetikett fotografieren</label><input id="fsDrinkPhoto" type="file" accept="image/*" capture="environment">
-      <label>Produktname (z. B. Pepsi Zero) oder Barcode</label><input id="fsDrinkQuery" type="search" autocomplete="off">
+      <label for="fsBarcodePhoto">Barcode fotografieren</label><input id="fsBarcodePhoto" type="file" accept="image/*" capture="environment">
+      <label for="fsDrinkQuery">Produktname (z. B. Pepsi Zero) oder Barcode</label><input id="fsDrinkQuery" type="search" autocomplete="off">
       <button class="sm" id="fsDrinkFind">Getränk suchen</button><div id="fsDrinkHits" class="small"></div>
     </details>
     <div class="small mut" style="margin:8px 0">Andere Vorschläge: ${res.alts.filter(a=>!items.some(x=>x.k===a.k)).slice(0,6).map(a=>`<button class="sm" data-alt="${a.k}" style="margin:3px 2px">＋ ${esc(a.de)}</button>`).join('')}</div>
@@ -641,6 +642,13 @@ function fsResult(res){
       }else drinkHits.textContent='Variante nicht eindeutig. Suche nach Name oder Barcode.';
     }catch(e){ drinkHits.textContent='Etikett nicht lesbar. Suche nach Name oder Barcode.'; }
   };
+  const barcodePhoto=$('#fsBarcodePhoto');
+  barcodePhoto.onchange=async()=>{
+    const code=await readBarcodePhoto(barcodePhoto,drinkHits);
+    if(!code||!barcodePhoto.isConnected) return;
+    $('#fsDrinkQuery').value=code;
+    $('#fsDrinkFind').click();
+  };
   $('#fsDrinkFind').onclick=async()=>{
     const q=$('#fsDrinkQuery').value.trim();
     if(!q) return;
@@ -656,7 +664,10 @@ function fsResult(res){
         const f=fsDrinkFood(label,variant);
         if(f) hits.unshift(f);
       }
-      if(!hits.length){ drinkHits.textContent='Kein passendes Produkt. Barcode probieren oder Variante oben auswählen.'; return; }
+      if(!hits.length){
+        drinkHits.textContent=exact?(matches[0]?'Barcode gelesen. Für dieses Produkt fehlen Kalorienangaben.':'Barcode gelesen. Produkt '+q+' wurde nicht gefunden.'):'Kein passendes Produkt. Barcode probieren oder Variante oben auswählen.';
+        return;
+      }
       for(const food of hits){
         const button=document.createElement('button');
         button.type='button';
@@ -664,16 +675,16 @@ function fsResult(res){
         button.textContent=[food.brand,fname(food)].filter(Boolean).join(' · ')+' · '+fmt(F.nutrients(food,100).kcal,1)+' kcal / 100 '+(food.unit||'g');
         button.onclick=()=>{
           if(!drinkHits.isConnected) return;
-          const pending=items.filter(x=>x.drink&&!x.drink.variant);
-          const item=pending.length===1?pending[0]:{grams:250,i:-1,col:FS_COL[items.length%FS_COL.length]};
+          const candidates=items.filter(x=>exact?(x.cat==='drink'||x.drink):(x.drink&&!x.drink.variant));
+          const item=candidates.length===1?candidates[0]:{grams:250,i:-1,col:FS_COL[items.length%FS_COL.length]};
           Object.assign(item,{cat:'drink',de:fname(food),food,k:'drink:'+food.id,drink:null,baseFood:food});
-          if(!pending.includes(item)) items.push(item);
+          if(!candidates.includes(item)) items.push(item);
           drinkHits.textContent='Getränk übernommen.';
           render();
         };
         drinkHits.append(button);
       }
-    }catch(e){ drinkHits.textContent='Suche derzeit nicht verfügbar. Variante oben auswählen oder erneut versuchen.'; }
+    }catch(e){ drinkHits.textContent=e.message==='offline'?'Offline ist dieses Produkt nicht verfügbar. Variante auswählen oder online erneut suchen.':'Suche derzeit nicht verfügbar. Variante auswählen oder erneut versuchen.'; }
   };
   $('#fsRe').onclick=fsStart;
   if(!items.some(x=>x.cat==='drink'||x.drink)) fsOnline(res,items,()=>{ render(); draw(); },tot);
@@ -911,29 +922,96 @@ async function refStats(){
 }
 
 // ---------- Barcode-Scanner ----------
-let scanStream=null, scanLoop=null, zxReader=null;
+let scanStream=null, scanLoop=null;
 $('#aScan').onclick=scanSheet;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});}
+let barcodeLibrary;
+async function barcodeReader(){
+  if(!window.ZXing){
+    if(!barcodeLibrary) barcodeLibrary=loadScript('foodscan/vendor/barcode/zxing.min.js').catch(error=>{ barcodeLibrary=null; throw error; });
+    await barcodeLibrary;
+  }
+  const hints=new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  return new ZXing.BrowserMultiFormatReader(hints);
+}
+async function readBarcodePhoto(input,status){
+  const file=input.files[0];
+  input.value='';
+  if(!file) return null;
+  status.textContent='Lese Barcode …';
+  const url=URL.createObjectURL(file);
+  let reader;
+  try{
+    reader=await barcodeReader();
+  }catch(e){
+    status.textContent='Barcode-Scanner konnte nicht geladen werden. Gib die Nummer ein.';
+    URL.revokeObjectURL(url);
+    return null;
+  }
+  try{
+    const result=await reader.decodeFromImageUrl(url);
+    return result.getText();
+  }catch(e){
+    status.textContent='Barcode nicht lesbar. Fotografiere ihn gerade und vollständig oder gib die Nummer ein.';
+    return null;
+  }finally{
+    reader.reset();
+    URL.revokeObjectURL(url);
+  }
+}
 async function scanSheet(){
   openSheet(`<h2>Barcode scannen</h2><div class="scanframe"><video id="scanVideo" playsinline muted autoplay></video></div><div class="small mut" id="scanSt" style="margin:8px 0">Kamera wird gestartet …</div>
-    <label>oder Barcode eintippen</label><div class="row"><input id="eanIn" inputmode="numeric" placeholder="z. B. 4001686301265"><button class="pri" id="eanGo">OK</button></div>`);
+    <label for="scanPhoto">Barcode fotografieren</label><input id="scanPhoto" type="file" accept="image/*" capture="environment">
+    <label for="eanIn">oder Barcode eintippen</label><div class="row"><input id="eanIn" inputmode="numeric" placeholder="z. B. 4001686301265"><button class="pri" id="eanGo">OK</button></div>`);
   $('#eanGo').onclick=()=>handleCode($('#eanIn').value);
-  const st=$('#scanSt');
+  const st=$('#scanSt'), photo=$('#scanPhoto'), video=$('#scanVideo');
+  let readingPhoto=false;
+  photo.onchange=async()=>{
+    readingPhoto=true;
+    const code=await readBarcodePhoto(photo,st);
+    readingPhoto=false;
+    if(code&&photo.isConnected&&$('#sheet').classList.contains('on')) handleCode(code);
+  };
   try{
-    if('BarcodeDetector' in window){
-      const fmts=await BarcodeDetector.getSupportedFormats(); const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e'].filter(x=>fmts.includes(x))});
-      scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); const v=$('#scanVideo'); v.srcObject=scanStream; await v.play(); st.textContent='Barcode in den roten Rahmen halten';
-      const tick=async()=>{ if(!scanStream) return; try{const c=await det.detect(v); if(c.length){handleCode(c[0].rawValue);return;}}catch(e){} scanLoop=setTimeout(tick,250); }; tick();
-    } else {
-      st.textContent='Scanner wird geladen …';
-      if(!window.ZXing) await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js');
-      const hints=new Map(); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
-      zxReader=new ZXing.BrowserMultiFormatReader(hints); st.textContent='Barcode in den roten Rahmen halten';
-      await zxReader.decodeFromConstraints({video:{facingMode:'environment'}},'scanVideo',(res)=>{ if(res) handleCode(res.getText()); });
+    const active=()=>video.isConnected&&$('#sheet').classList.contains('on');
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    if(!active()){ stream.getTracks().forEach(t=>t.stop()); return; }
+    scanStream=stream;
+    video.srcObject=stream;
+    const reader=await barcodeReader();
+    if(!active()||scanStream!==stream) return;
+    await video.play();
+    if(!active()||scanStream!==stream) return;
+    st.textContent='Barcode in den roten Rahmen halten';
+    const frame=document.createElement('canvas');
+    const ctx=frame.getContext('2d',{willReadFrequently:true});
+    const tick=()=>{
+      if(!active()||scanStream!==stream) return;
+      if(video.readyState>=2&&!readingPhoto){
+        const scale=Math.min(1,960/video.videoWidth);
+        const w=Math.round(video.videoWidth*scale), h=Math.round(video.videoHeight*scale);
+        if(frame.width!==w||frame.height!==h){ frame.width=w; frame.height=h; }
+        ctx.drawImage(video,0,0,w,h);
+        try{
+          const pixels=new ZXing.HTMLCanvasElementLuminanceSource(frame);
+          const result=reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(pixels)));
+          handleCode(result.getText());
+          return;
+        }catch(e){ /* Weiter scannen, bis ein vollständiger Barcode im Bild ist. */ }
+      }
+      scanLoop=setTimeout(tick,250);
+    };
+    tick();
+  }catch(e){
+    if(video.isConnected&&$('#sheet').classList.contains('on')){
+      stopScan();
+      if(!readingPhoto) st.textContent='Live-Scanner nicht verfügbar. Fotografiere den Barcode oder gib die Nummer ein.';
     }
-  }catch(e){ st.textContent='Kamera nicht verfügbar ('+(e.name||e.message)+'). Erlaube den Kamerazugriff in den Einstellungen oder tippe den Barcode ein.'; }
+  }
 }
-function stopScan(){ clearTimeout(scanLoop); if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;} if(zxReader){try{zxReader.reset();}catch(e){} zxReader=null;} }
+function stopScan(){ clearTimeout(scanLoop); if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;} }
 let handling=false;
 async function handleCode(code){
   code=String(code||'').replace(/\D/g,''); if(code.length<8||handling) return; handling=true; stopScan();
