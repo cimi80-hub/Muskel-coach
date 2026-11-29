@@ -255,6 +255,7 @@ svg text{fill:var(--mut);font-size:10px}
 <script src="food-engine.js"></script>
 <script src="foodscan/foodscan-core.js" defer></script>
 <script src="foodscan/foodscan.js" defer></script>
+<script src="foodscan/drink-vision.js?v=1" defer></script>
 <script>
 (function(){
 'use strict';
@@ -625,9 +626,17 @@ async function fsRun(file){
       fsWithin(barcode,2000,null).then(hit=>hit?fsWithin(hit.product,6000,{code:hit.code,food:null}):null),
     ]);
     let label=fsPhotoLabel([text],hinted?.k);
+    if(!code?.food&&!label?.variant&&res?.embWhole&&window.FoodScanDrinkVision&&(!label?.branded||label.name==='Coca-Cola')){
+      const visual=await fsWithin(FoodScanDrinkVision.match(res.canvas,res.embWhole),2000,null);
+      if(visual){
+        const known=fsDrinkLabel(visual.name);
+        label={...known,variant:visual.variant,visual:true};
+      }
+    }
     if(!code?.food&&!label?.variant&&(hinted||label||!res?.items.length)){
       status.textContent='Lese kleine Schrift auf dem Etikett …';
       const reads=[text];
+      const visualLabel=label?.visual?label:null;
       const until=performance.now()+8500;
       // Variantenhinweise sind auf schmalen Dosen oft längs neben das Logo gedruckt.
       const right=[0.56,0.22,0.14,0.56], left=[0.30,0.22,0.14,0.56], center=[0.12,0.12,0.76,0.76];
@@ -636,7 +645,8 @@ async function fsRun(file){
         const remaining=until-performance.now();
         if(remaining<=0||label?.variant||!active()) break;
         reads.push(await fsWithin(read(region,psm,turn),remaining,''));
-        label=fsPhotoLabel(reads,hinted?.k);
+        const textLabel=fsPhotoLabel(reads,hinted?.k);
+        label=textLabel?.variant||textLabel?.branded?textLabel:visualLabel||textLabel;
       }
     }
     if(!active()) return;
@@ -689,7 +699,7 @@ function fsResult(res){
     if(!item) return false;
     const variant=drink.variant==='regular'&&!drink.values.regular&&item.baseFood.kcal==null?null:drink.variant;
     setDrink(item,drink,variant);
-    item.evidence=variant?'Etikett gelesen':'Variante auf dem Etikett nicht eindeutig';
+    item.evidence=drink.visual?(variant?'Verpackung erkannt':'Verpackung erkannt · Variante prüfen'):(variant?'Etikett gelesen':'Variante auf dem Etikett nicht eindeutig');
     return true;
   };
   const barcodeFood=res.drinkCode?.food;
