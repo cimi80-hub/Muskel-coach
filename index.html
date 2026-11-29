@@ -2997,6 +2997,18 @@ async function coAnswer(raw){
   const kb=await coLoadKB(); const t=vcWordsToDigits(vcNorm(raw)), toks=t.split(' '), r=coCalc(); let asp=coAspect(t);
   const follow=/^(und|und was|was ist mit|wie ist es mit|and|what about|how about)\b/.test(t);
   let out=null, small=false;
+  // Exact token-boundary multi-ingredient retrieval; never infer safety of a stack.
+  if(kb&&!CO_INJ.test(t)){
+    const exact=(n)=>(' '+t+' ').includes(' '+vcNorm(n)+' ');
+    const hits=kb.supps.filter(x=>x.n.some(exact));
+    const previous=CO.ctx&&CO.ctx.type==='multi'&&follow?kb.supps.filter(x=>CO.ctx.ids.includes(x.id)):[];
+    const selected=hits.length>=2?hits:(!hits.length&&previous.length&&asp?previous:[]);
+    if(selected.length>=2){
+      CO.ctx={type:'multi',ids:selected.map(x=>x.id)}; CO.asp=asp;
+      const lines=selected.map(x=>x.t[coL()]+': '+coSuppAns(x,asp||'was',r,t));
+      return lines.join('\n\n')+'\n\n'+LX('Die Wirkstoffe sind einzeln beschrieben. Ob die Kombination geeignet ist, hängt von Gesamtmengen, weiteren Zutaten, Medikamenten und Vorerkrankungen ab. Eine kombinierte Wirkung oder Sicherheit ist damit nicht automatisch belegt.','These ingredients are described individually. Suitability of the combination depends on total doses, other ingredients, medication and medical conditions. Combined efficacy or safety is not automatically established.');
+    }
+  }
   // Context-first follow-ups: do not let generic keywords override a known supplement.
   if(kb&&CO.ctx&&CO.ctx.type==='supp'&&asp&&toks.length<=12){
     const current=kb.supps.find(x=>x.id===CO.ctx.id);
