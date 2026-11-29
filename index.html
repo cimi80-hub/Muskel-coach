@@ -2375,7 +2375,7 @@ function calendarWorkoutEditor(entry,index){
         <label>${LX('Körpergewicht (kg)','Body weight (kg)')}<input name="weight" type="number" min="35" max="250" step="any" value="${esc(recordedWeight)}"></label>
         <label>${LX('Anstrengung der Einheit','Session effort')}<select name="effort">
           <option value="">${LX('Nicht angegeben','Unspecified')}</option>
-          <option value="moderate" ${entry.effort==='moderate'?'selected':''}>${LX('Moderat','Moderate')}</option>
+          <option value="moderate" ${(entry.effort??'moderate')==='moderate'?'selected':''}>${LX('Moderat','Moderate')}</option>
           <option value="vigorous" ${entry.effort==='vigorous'?'selected':''}>${LX('Intensiv','Vigorous')}</option>
         </select></label>
       </div>
@@ -3322,7 +3322,12 @@ function finishLive(){
   savePlan();
   const mins=Math.round((Date.now()-LIVE.start)/60000), d=plan.days[LIVE.day]||{name:LIVE.name,items:[]};
   const groups=[...new Set(Object.keys(sets).flatMap(id=>(exById(id)||{g:[]}).g))].filter(g=>g!=='cardio');
-  if(Object.keys(sets).length){ LOG.push({date:LIVE.date,day:LIVE.day,name:LIVE.name,groups,kcal:Math.round(kcal),mins,vol:Math.round(vol),sets,holds,bodyWeightKg:Number(String(prof.w||'').replace(',','.'))||null,ts:Date.now()});
+  if(Object.keys(sets).length){
+    const originalKcal=Math.round(kcal);
+    const weight=Number(String(prof.w||'').replace(',','.'));
+    const estimated=weight>=35&&weight<=250&&mins>0?estimateLoggedWorkout(sets,mins,'moderate',weight):null;
+    kcal=estimated??originalKcal;
+    LOG.push({date:LIVE.date,day:LIVE.day,name:LIVE.name,groups,kcal,originalKcal,effort:'moderate',mins,vol:Math.round(vol),sets,holds,bodyWeightKg:weight||null,ts:Date.now()});
     LOG.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts); saveLog(); }
   const nSets=Object.values(sets).reduce((a,x)=>a+x.length,0);
   const finishedDate=LIVE.date;
