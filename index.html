@@ -2662,7 +2662,20 @@ function vcExInfo(it){ const ex=exById(it.id), left=it.sets.filter(s=>!s.done).l
 function vcCmd(raw){
   if(!LIVE){ vcSay(LX('Starte zuerst ein Training.','Start a workout first.')); return; }
   const t=vcWordsToDigits(vcNorm(raw)); let cmd=null; for(const [k,re] of VC_CMDS) if(re.test(t)){ cmd=k; break; }
-  const exId=vcFindEx(t), ps=vcParseSet(t), hasSet=ps.kg!==null||ps.reps!==null;
+  const exId=vcFindEx(t);
+  const same=/\b(gleiches gewicht|mit dem gleichen gewicht|selbes gewicht|wie im letzten satz|same weight|same load)\b/.test(t);
+  const ordinal=t.match(/\b(?:satz|set)\s*(?:nummer\s*)?(\d+)\b/)||t.match(/\b(erste[nr]?|zweite[nr]?|dritte[nr]?|vierte[nr]?|fuenfte[nr]?|first|second|third|fourth|fifth)\s+(?:satz|set)\b/);
+  const ords={erste:1,zweite:2,dritte:3,vierte:4,fuenfte:5,first:1,second:2,third:3,fourth:4,fifth:5};
+  const requested=ordinal?(Number(ordinal[1])||ords[ordinal[1].replace(/[nr]$/,'')]||ords[ordinal[1]]):null;
+  const ps=vcParseSet(t.replace(/\b(?:erste[nr]?|zweite[nr]?|dritte[nr]?|vierte[nr]?|fuenfte[nr]?|first|second|third|fourth|fifth)\s+(?:satz|set)\b/g,' '));
+  if(same&&!cmd){
+    const item=LIVE.items.find(x=>x.id===(exId||LIVE.items[LIVE.idx].id));
+    const prev=item&&item.sets.slice(0,requested?requested-1:item.sets.length).filter(x=>x.done&&String(x.kg??'').trim()!=='').pop();
+    if(!prev||ps.reps===null||ps.kg!==null){ vcSay(LX('Bitte nenne Gewicht und Wiederholungen eindeutig. Es wurde nichts gespeichert.','Please specify weight and reps clearly. Nothing was saved.')); return; }
+    ps.kg=kgNum(prev.kg);
+  }
+  ps.requested=requested;
+  const hasSet=ps.kg!==null||ps.reps!==null;
   const isQ=/^(wie|was|warum|wieso|weshalb|wann|welche\w*|soll|sollte|kann|ist|sind|brauche|bringt|hilft|how|what|why|when|which|should|can|is|are|do|does)\b/.test(t)||/\b(abnehmen|zunehmen|lose|gain)\b/.test(t);
   if(!cmd&&isQ){ coAnswer(raw).then(a=>a||coAI(raw)).then(a=>vcSay(a||CO_UNK())); return; }
   if(hasSet&&cmd!=='plan'&&cmd!=='record'&&cmd!=='lastt'){ vcLogSet(exId,ps); return; }
@@ -2691,6 +2704,8 @@ function vcCheck(i){ const b=document.querySelector(`#lvSets [data-ck="${i}"]`);
 function vcLogSet(exId,ps){
   let it=LIVE.items[LIVE.idx]; if(exId&&exId!==it.id) it=vcGoEx(exId,false);
   const ex=exById(it.id); let i=it.sets.findIndex(s=>!s.done);
+  if(ps.requested!=null&&ps.requested!==(i<0?it.sets.length+1:i+1)){ vcSay(LX('Die genannte Satznummer passt nicht zum nächsten offenen Satz. Es wurde nichts gespeichert.','That set number does not match the next open set. Nothing was saved.')); return; }
+  if(ps.reps!==null&&(!Number.isFinite(ps.reps)||ps.reps<1||ps.reps>300)||ps.kg!==null&&(!Number.isFinite(ps.kg)||ps.kg<0||ps.kg>1000)){ vcSay(LX('Bitte wiederhole Gewicht und Wiederholungen. Es wurde nichts gespeichert.','Please repeat weight and reps. Nothing was saved.')); return; }
   if(i<0){ const l=it.sets[it.sets.length-1]||{kg:'',reps:'10'}; it.sets.push({kg:l.kg,reps:l.reps,done:false}); i=it.sets.length-1; renderLive(); }
   const s=it.sets[i]; if(ps.kg!==null) s.kg=fmtKg(ps.kg); if(ps.reps!==null) s.reps=String(ps.reps); saveLive();
   const h=history(it.id)[0], prevBest=h?Math.max(0,...h.sets.map(x=>kgNum(x.kg))):0, k=kgNum(s.kg);
