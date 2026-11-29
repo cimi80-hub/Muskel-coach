@@ -2627,7 +2627,7 @@ function vcParseSet(t){ let kg=null, reps=null; const n='(\\d+(?:\\.\\d+)?)';
   const mx=t.match(new RegExp(n+'\\s*(?:mal|x|times)\\s*'+n+'(?!\\s*(?:kilo|kg))'));
   if(mx&&!/kilo|kg|pfund|pound|lbs/.test(t)){ return {kg:parseFloat(mx[1]),reps:Math.round(parseFloat(mx[2]))}; }
   let m=t.match(new RegExp(n+'\\s*(?:kilo\\w*|kg|k\\b|kilogramm)'))||t.match(new RegExp(n+'\\s*(?:pfund|pounds?|lbs?)'));
-  if(m){ kg=parseFloat(m[1]); t=t.replace(m[0],' '); }
+  if(m){ kg=parseFloat(m[1]); if(/pfund|pounds?|lbs?/i.test(m[0])) kg=Math.round(kg*0.45359237*100)/100; t=t.replace(m[0],' '); }
   m=t.match(new RegExp(n+'\\s*(?:wiederholung\\w*|wdh|whd|reps?|repetitions?|times|mal|stueck|sekunden|seconds|sek)'))||t.match(new RegExp('(?:mal|x|times)\\s*'+n));
   if(m){ reps=parseFloat(m[1]); t=t.replace(m[0],' '); }
   const rest=(t.match(/\d+(?:\.\d+)?/g)||[]).map(parseFloat);
@@ -2662,7 +2662,20 @@ function vcExInfo(it){ const ex=exById(it.id), left=it.sets.filter(s=>!s.done).l
 function vcCmd(raw){
   if(!LIVE){ vcSay(LX('Starte zuerst ein Training.','Start a workout first.')); return; }
   const t=vcWordsToDigits(vcNorm(raw)); let cmd=null; for(const [k,re] of VC_CMDS) if(re.test(t)){ cmd=k; break; }
-  const exId=vcFindEx(t), ps=vcParseSet(t), hasSet=ps.kg!==null||ps.reps!==null;
+  const exId=vcFindEx(t);
+  const same=/\b(gleiches gewicht|mit dem gleichen gewicht|selbes gewicht|wie im letzten satz|same weight|same load)\b/.test(t);
+  const ordinal=t.match(/\b(?:satz|set)\s*(?:nummer\s*)?(\d+)\b/)||t.match(/\b(erste[nr]?|zweite[nr]?|dritte[nr]?|vierte[nr]?|fuenfte[nr]?|first|second|third|fourth|fifth)\s+(?:satz|set)\b/);
+  const ords={erste:1,zweite:2,dritte:3,vierte:4,fuenfte:5,first:1,second:2,third:3,fourth:4,fifth:5};
+  const requested=ordinal?(Number(ordinal[1])||ords[ordinal[1].replace(/[nr]$/,'')]||ords[ordinal[1]]):null;
+  const ps=vcParseSet(t.replace(/\b(?:erste[nr]?|zweite[nr]?|dritte[nr]?|vierte[nr]?|fuenfte[nr]?|first|second|third|fourth|fifth)\s+(?:satz|set)\b/g,' '));
+  if(same&&!cmd){
+    const item=LIVE.items.find(x=>x.id===(exId||LIVE.items[LIVE.idx].id));
+    const prev=item&&item.sets.slice(0,requested?requested-1:item.sets.length).filter(x=>x.done&&String(x.kg??'').trim()!=='').pop();
+    if(!prev||ps.reps===null||ps.kg!==null){ vcSay(LX('Bitte nenne Gewicht und Wiederholungen eindeutig. Es wurde nichts gespeichert.','Please specify weight and reps clearly. Nothing was saved.')); return; }
+    ps.kg=kgNum(prev.kg);
+  }
+  ps.requested=requested;
+  const hasSet=ps.kg!==null||ps.reps!==null;
   const isQ=/^(wie|was|warum|wieso|weshalb|wann|welche\w*|soll|sollte|kann|ist|sind|brauche|bringt|hilft|how|what|why|when|which|should|can|is|are|do|does)\b/.test(t)||/\b(abnehmen|zunehmen|lose|gain)\b/.test(t);
   if(!cmd&&isQ){ coAnswer(raw).then(a=>a||coAI(raw)).then(a=>vcSay(a||CO_UNK())); return; }
   if(hasSet&&cmd!=='plan'&&cmd!=='record'&&cmd!=='lastt'){ vcLogSet(exId,ps); return; }
@@ -2691,6 +2704,8 @@ function vcCheck(i){ const b=document.querySelector(`#lvSets [data-ck="${i}"]`);
 function vcLogSet(exId,ps){
   let it=LIVE.items[LIVE.idx]; if(exId&&exId!==it.id) it=vcGoEx(exId,false);
   const ex=exById(it.id); let i=it.sets.findIndex(s=>!s.done);
+  if(ps.requested!=null&&ps.requested!==(i<0?it.sets.length+1:i+1)){ vcSay(LX('Die genannte Satznummer passt nicht zum nächsten offenen Satz. Es wurde nichts gespeichert.','That set number does not match the next open set. Nothing was saved.')); return; }
+  if(ps.reps!==null&&(!Number.isFinite(ps.reps)||ps.reps<1||ps.reps>300)||ps.kg!==null&&(!Number.isFinite(ps.kg)||ps.kg<0||ps.kg>1000)){ vcSay(LX('Bitte wiederhole Gewicht und Wiederholungen. Es wurde nichts gespeichert.','Please repeat weight and reps. Nothing was saved.')); return; }
   if(i<0){ const l=it.sets[it.sets.length-1]||{kg:'',reps:'10'}; it.sets.push({kg:l.kg,reps:l.reps,done:false}); i=it.sets.length-1; renderLive(); }
   const s=it.sets[i]; if(ps.kg!==null) s.kg=fmtKg(ps.kg); if(ps.reps!==null) s.reps=String(ps.reps); saveLive();
   const h=history(it.id)[0], prevBest=h?Math.max(0,...h.sets.map(x=>kgNum(x.kg))):0, k=kgNum(s.kg);
@@ -2717,7 +2732,7 @@ function vcRec(o){ const SR=vcSR(); if(!SR){ o.onError('unsupported'); return; }
     const T=(f,ms)=>{ const t=setTimeout(f,ms); VREC.tm.push(t); return t; }; let silence=0;
     const finish=(why)=>{ if(handled) return; handled=true; VREC.tm.forEach(clearTimeout); VREC.tm=[];
       try{ r.onstart=r.onresult=r.onerror=r.onend=r.onaudiostart=r.onsoundstart=r.onspeechstart=r.onspeechend=null; r.abort(); }catch(e){} if(VREC.r===r){ VREC.r=null; VREC.finish=null; } VREC.on=false; VC.on=false; o.onState(false);
-      const t=(fin||heard).trim(); if(t) o.onFinal(t); else o.onError(why||'no-speech'); };
+      const t=(heard||fin).trim(); if(t) o.onFinal(t); else o.onError(why||'no-speech'); };
     /* sanft beenden: stop() statt abort(), damit das iPhone den gesprochenen Text noch liefern kann (kommt dort oft erst nach dem Stopp) */
     const soft=(why)=>{ if(handled) return; if(fin){ finish(); return; } if(softing) return; softing=true; try{ r.stop(); }catch(e){} T(()=>finish(why),2000); };
     VREC.finish=()=>soft();
@@ -2725,11 +2740,11 @@ function vcRec(o){ const SR=vcSR(); if(!SR){ o.onError('unsupported'); return; }
     r.onstart=r.onaudiostart=r.onsoundstart=r.onspeechstart=()=>{ started=true; };
     r.onspeechend=()=>{ T(()=>soft(),900); };
     r.onresult=e=>{ const H=[], F=[]; for(let i=0;i<e.results.length;i++){ const x=((e.results[i][0]||{}).transcript||'').trim(); if(!x) continue; vcAddPart(H,x); if(e.results[i].isFinal) vcAddPart(F,x); } const h=vcDedup(H.join(' ')), f=vcDedup(F.join(' ')); heard=h; if(f) fin=f; o.onText(heard.trim());
-      clearTimeout(silence); if(fin) silence=T(()=>finish(),300); else silence=T(()=>soft(),1500); };
+      clearTimeout(silence); if(fin&&h===f) silence=T(()=>finish(),650); else silence=T(()=>soft(),2200); };
     r.onerror=e=>{ const er=(e&&e.error)||'error'; if(er==='aborted') return; if(er==='no-speech'&&softing) return; finish(heard?null:er); };
     r.onend=()=>finish(null);
     T(()=>{ if(!started&&!heard) soft('start-timeout'); },8000);    // Start kommt nicht → nicht hängen bleiben
-    T(()=>soft(),12000);                                            // höchstens 12 Sekunden zuhören
+    T(()=>soft(),20000);                                            // höchstens 12 Sekunden zuhören
     VREC.on=true; VC.on=true; o.onState(true);
     try{ r.start(); }catch(e){ finish('start-failed'); } };
   if(wait) setTimeout(go,wait); else go(); }
@@ -2926,8 +2941,13 @@ const CO_ASP={
   wie:/\b(wie mache|wie geht|wie fuehre|ausfuehrung|anleitung|erklaer\w*|technik|how do|how to|explain|form)\b/ };
 function coAspect(t){ for(const k in CO_ASP) if(CO_ASP[k].test(t)) return k; return null; }
 function coOpen(){ return coPick(LX(['','','','','Gute Frage! ','Klar doch: ','Pass auf: ','Okay, hör zu: ','Easy: ','Na klar! '],['','','','','Good question! ','Sure thing: ','Here\'s the deal: ','Okay, listen: ','Easy: ','Got you: '])); }
-function coSuppAns(s,asp,r){ const L=s[coL()], P=s.p&&s.p[coL()]&&r?' '+coFill(s.p[coL()],r):'';
+function coSuppAns(s,asp,r,question=''){ const L=s[coL()], P=s.p&&s.p[coL()]&&r?' '+coFill(s.p[coL()],r):'';
   const N=(s.t?s.t[coL()]:s.n[0])+': ';
+  const aspects=['was','dosis','wann','hinweis'].filter(k=>CO_ASP[k].test(question));
+  if(aspects.length>1){
+    const labels={was:LX('Wirkung','Benefits'),dosis:LX('Dosierung','Dosage'),wann:LX('Einnahmezeitpunkt','Timing'),hinweis:LX('Risiken und Hinweise','Risks and precautions')};
+    return N.trim()+'\n'+aspects.map(k=>labels[k]+': '+L[k]+(k==='dosis'?P:'')).join('\n\n');
+  }
   if(asp==='dosis') return N+L.dosis+P; if(asp==='wann') return N+L.wann; if(asp==='hinweis') return N+L.hinweis; if(asp==='was') return L.was+' '+L.dosis;
   return L.was+' '+L.dosis+' '+(L.wann!=='—'?L.wann+' ':'')+L.hinweis; }
 function coExAns(id,asp){ const e=exById(id); if(!e) return null; const nm=tr(e.name), T=x=>tr(x);
@@ -2977,6 +2997,16 @@ async function coAnswer(raw){
   const kb=await coLoadKB(); const t=vcWordsToDigits(vcNorm(raw)), toks=t.split(' '), r=coCalc(); let asp=coAspect(t);
   const follow=/^(und|und was|was ist mit|wie ist es mit|and|what about|how about)\b/.test(t);
   let out=null, small=false;
+  // Context-first follow-ups: do not let generic keywords override a known supplement.
+  if(kb&&CO.ctx&&CO.ctx.type==='supp'&&asp&&toks.length<=12){
+    const current=kb.supps.find(x=>x.id===CO.ctx.id);
+    const explicit=kb.supps.filter(x=>x.n.some(n=>coHas(t,toks,n)));
+    const contextual=/^(und|aber|wie|wann|welche|was|ist|kann|soll|hat|gibt|and|but|how|when|what|is|can|should|does|any)\b/.test(t);
+    const competing=kb.topics.some(x=>x.k.some(k=>vcNorm(k).includes(' ')&&coHas(t,toks,k)));
+    if(current&&!explicit.length&&contextual&&!competing&&!CO_INJ.test(t)&&! /\b(medikament\w*|schwanger\w*|niere\w*|diabetes|pregnan\w*|kidney\w*|medication\w*)\b/.test(t)){
+      CO.asp=asp; return coSuppAns(current,asp,r,t);
+    }
+  }
   if(/^(hallo|hi|hey|servus|moin|guten (morgen|tag|abend)|hello)\b/.test(t)&&toks.length<=4) small=true, out=coPick(LX(['Hey! Was willst du wissen – Training, Ernährung oder Supplements?','Hi! Frag mich alles rund ums Training.','Servus! Wie kann ich dir helfen?'],['Hey! What do you want to know – training, nutrition or supplements?','Hi! Ask me anything about training.','Hello! How can I help?']));
   else if(/\b(danke|dankeschoen|thanks|thank you|cool|super|top)\b/.test(t)&&toks.length<=4) small=true, out=coPick(LX(['Gerne! Weiter so 💪','Immer doch. Gib Gas!','Kein Ding – frag jederzeit.'],['You\'re welcome! Keep it up 💪','Anytime. Go get it!','No problem – ask anytime.']));
   else if(/^(wie gehts|wie geht es dir|wie gehts dir|alles klar|was geht|how are you|whats up|what s up)\b/.test(t)) small=true, out=coPick(LX(['Mir geht\'s top – ich bin immer im Trainingsmodus 💪 Und bei dir? Was steht heute an?','Läuft! Bereit, wenn du es bist. Training, Essen oder eine Frage?','Bestens! Was kann ich für dich tun – Plan, Rezept oder Technik?'],['Doing great – always in training mode 💪 How about you? What\'s on today?','All good! Ready when you are. Training, food or a question?','Great! What can I do for you – plan, recipe or technique?']));
@@ -2989,7 +3019,7 @@ async function coAnswer(raw){
   if(!out&&kb){ const tp=coPriTopic(t,toks); if(tp){ CO.ctx={type:'topic',id:tp.id}; CO.asp=null; out=coTopicAns(tp,r); } }
   if(!out&&kb){ // Supplements
     let best=null; for(const s of kb.supps){ let sc=0; for(const n of s.n) sc=Math.max(sc,coHas(t,toks,n)); if(sc&&(!best||sc>best.sc)) best={s,sc}; }
-    if(best){ if(!asp&&follow&&(CO.asp==='dosis'||CO.asp==='wann')) asp=CO.asp; CO.ctx={type:'supp',id:best.s.id}; CO.asp=asp; out=coSuppAns(best.s,asp,r); } }
+    if(best){ if(!asp&&follow&&(CO.asp==='dosis'||CO.asp==='wann')) asp=CO.asp; CO.ctx={type:'supp',id:best.s.id}; CO.asp=asp; out=coSuppAns(best.s,asp,r,t); } }
   if(!out){ const id=vcFindEx(t); if(id){ if(!asp&&follow&&CO.asp&&CO.asp!=='was') asp=CO.asp; CO.ctx={type:'ex',id}; CO.asp=asp; out=coExAns(id,asp); } }
   if(!out&&kb){ let best=null; for(const tp of kb.topics){ let sc=0; for(const k of tp.k) sc+=coHas(t,toks,k); if(sc&&(!best||sc>best.sc)) best={tp,sc}; }
     const mu=coMuscle(t,toks);
@@ -2998,7 +3028,7 @@ async function coAnswer(raw){
     if(best){ const tp=best.tp; CO.ctx={type:'topic',id:tp.id}; CO.asp=null; out=coTopicAns(tp,r);
       if(tp.id==='motivation') out+=' '+coPick(kb.motiv[coL()]); } }
   if(!out&&CO.ctx&&(toks.length<=5||follow)&&(asp||/\b(mehr|genauer|nochmal|details|more|again)\b/.test(t))){ // Nachfrage zum letzten Thema
-    if(CO.ctx.type==='supp'&&kb){ const s=kb.supps.find(x=>x.id===CO.ctx.id); if(s){ CO.asp=asp; out=coSuppAns(s,asp,r); } }
+    if(CO.ctx.type==='supp'&&kb){ const s=kb.supps.find(x=>x.id===CO.ctx.id); if(s){ CO.asp=asp; out=coSuppAns(s,asp,r,t); } }
     else if(CO.ctx.type==='mu'&&kb&&kb.muscles){ const m=kb.muscles.find(x=>x.id===CO.ctx.id); if(m){ CO.pendMu=m.id; out=coMuName(m)+': '+m[coL()]; } }
     else if(CO.ctx.type==='ex') out=coExAns(CO.ctx.id,asp==='muskeln'||asp==='fehler'||asp==='tipps'?asp:(asp?null:'tipps'));
     else if(CO.ctx.type==='topic'&&kb){ const tp=kb.topics.find(x=>x.id===CO.ctx.id); if(tp) out=tp.x?tp.x[coL()]:tp[coL()]+(tp.p&&r?' '+coFill(tp.p[coL()],r):''); } }
@@ -3121,7 +3151,7 @@ function coRender(){ const m=$('coMsgs'); if(!m) return; m.innerHTML=CO.hist.map
   const sugg=muC&&muC.length?muC:tpC?tpC:fdC?fdC:CO.ctx&&CO.ctx.type==='supp'?LX(['Wie viel davon?','Wann nehmen?','Nebenwirkungen?'],['How much?','When to take it?','Side effects?']):CO.ctx&&CO.ctx.type==='ex'?LX(['Tipps','Typische Fehler','Welche Muskeln?'],['Tips','Common mistakes','Which muscles?']):LX(['Mein Ernährungsplan','Frühstück-Ideen','Wie trainiere ich die untere Brust?','Übungen für breite Schultern','Wie viel Eiweiß brauche ich?','Eiweißquellen','Gute Fette','Zerrung – was tun?','Rücken verklemmt','Abnehm-Plan','Was bringt Kreatin?','Ich will 10 Kilo abnehmen','Wie bekomme ich einen runden Po?','Wie mache ich Kniebeugen?','Mein BMI','Wann ist mein nächstes Training?','Motivier mich!'],['My meal plan','Breakfast ideas','How do I train my lower chest?','Exercises for wide shoulders','How much protein do I need?','Protein sources','Good fats','Pulled muscle – what to do?','Back locked up','Weight loss plan','What does creatine do?','I want to lose 10 kilos','How do I grow my glutes?','How do I do squats?','My BMI','When is my next workout?','Motivate me!']);
   $('coChips').innerHTML=sugg.map(s=>`<button type="button">${esc(s)}</button>`).join('');
   requestAnimationFrame(()=>{ m.scrollTop=m.scrollHeight; }); }
-async function coSend(q){ coPush('u',q); CO.typing=true; coRender(); CO.pendMu=null; CO.pendHtml=''; let a=null; let ai=false; try{ a=await coFoodAns(q); }catch(e){} if(!a){ CO.pendHtml=''; try{ a=await coAnswer(q); }catch(e){} } if(!a){ a=await coAI(q); ai=!!a; } await new Promise(r=>setTimeout(r,350)); CO.typing=false; let h=ai?'<div class="coai">🌐 '+LX('KI-Antwort – ohne Gewähr, keine ärztliche Beratung','AI answer – no guarantee, not medical advice')+'</div>':''; if(a&&CO.pendMu){ try{ h=coMuCard(CO.pendMu); }catch(e){} } else if(a&&CO.pendHtml) h=CO.pendHtml; CO.pendMu=null; CO.pendHtml=''; coPush('a',a||CO_UNK(),false,h); coRender(); }
+async function coSend(q){ q=String(q||'').trim(); if(!q||CO.typing) return; coPush('u',q); CO.typing=true; coRender(); CO.pendMu=null; CO.pendHtml=''; let a=null; let ai=false; try{ a=await coFoodAns(q); }catch(e){} if(!a){ CO.pendHtml=''; try{ a=await coAnswer(q); }catch(e){} } if(!a){ a=await coAI(q); ai=!!a; } CO.typing=false; let h=ai?'<div class="coai">🌐 '+LX('KI-Antwort – ohne Gewähr, keine ärztliche Beratung','AI answer – no guarantee, not medical advice')+'</div>':''; if(a&&CO.pendMu){ try{ h=coMuCard(CO.pendMu); }catch(e){} } else if(a&&CO.pendHtml) h=CO.pendHtml; CO.pendMu=null; CO.pendHtml=''; coPush('a',a||CO_UNK(),false,h); coRender(); }
 /* iPhone-Home-Bildschirm-App: Apples Spracherkennung liefert dort oft nichts → Tastatur-Diktat als sicherer Ersatz */
 const vcIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const vcStandalone=()=>!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
@@ -3134,15 +3164,16 @@ function coDictate(){ const i=$('coIn'); if(!i) return; i.value=''; i.placeholde
   try{ i.focus({preventScroll:true}); }catch(e){ i.focus(); } try{ i.click(); }catch(e){}
   if(!coDictate.hint){ coDictate.hint=1; coPush('a',LX('Die Tastatur geht auf – tippe dort unten auf 🎙️ (Diktieren), sprich und dann ➤. Falls keine Tastatur erscheint: einfach ins Textfeld tippen. Halte den grünen Knopf 2 Sek. gedrückt, um die direkte Spracherkennung nochmal zu probieren.','The keyboard opens – tap 🎙️ (dictation) there, speak, then ➤. If no keyboard appears: just tap the text field. Hold the green button for 2 s to try direct speech recognition again.'),true); coRender(); } }
 function coListen(){
+  if(CO.typing) return;
   if(VREC.on&&VREC.finish){ VREC.finish(); return; }
   if(vcKbMode()){ coDictate(); return; }
-  const b=$('coMic'); if(!vcSR()){ coPush('a',LX('Spracherkennung wird hier nicht unterstützt – tipp deine Frage einfach ein.','Speech recognition isn\'t supported here – just type your question.'),true); coRender(); return; }
+  const b=$('coMic'); if(!vcSR()){ coDictate(); return; }
   const ph=LX('Frag deinen Coach …','Ask your coach …');
   vcRec({ onState:on=>{ b&&b.classList.toggle('on',on); const i=$('coIn'); if(i) i.placeholder=on?LX('Ich höre zu … (nochmal tippen = fertig)','Listening … (tap again = done)'):ph; },
     onText:t=>{ const i=$('coIn'); if(i) i.value=t; },
     onFinal:t=>{ const i=$('coIn'); if(i) i.value=''; vcKbSet(false); coListen.fails=0; try{ localStorage.setItem(vcOkKey(),'1'); }catch(e){} coSend(t); },
     onError:er=>{ const i=$('coIn'); if(i){ i.value=''; i.placeholder=ph; }
-      if(vcIOS()&&er!=='audio-capture'&&er!=='network'&&(vcEverOk()||(coListen.fails=(coListen.fails||0)+1)<2)){
+      if(vcIOS()&&er!=='audio-capture'&&er!=='network'&&(coListen.fails=(coListen.fails||0)+1)<2){
         coPush('a',LX('Nichts gehört – tippe nochmal auf 🎙️ und sprich direkt los. Klappt es öfter nicht: oben 🔊 ausschalten, dann blockiert die Sprachausgabe das Mikro nicht.','Didn’t hear anything – tap 🎙️ again and speak right away. If it keeps failing: switch off 🔊 at the top so the voice output doesn’t block the mic.'),true); coRender(); return; }
       if(vcIOS()&&er!=='audio-capture'&&er!=='network'){ vcKbSet(true); coPush('a',LX('Die iPhone-Spracherkennung hat nichts geliefert. Ab jetzt öffnet 🎙️ die Tastatur – dort auf das Diktier-Mikrofon tippen. (Grünen Knopf 2 Sek. halten = direkte Erkennung wieder probieren.)','iPhone speech recognition returned nothing. From now on I use the keyboard dictation – tap 🎙️ again.'),true); coRender(); return; }
       coPush('a',vcErrTxt(er),true); coRender(); } }); }
