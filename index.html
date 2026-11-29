@@ -792,8 +792,6 @@
     <div id="saleBox"></div>
     <button type="button" class="cocard" id="coCard" onclick="coOpenSheet()"><span class="coi">🧠</span><span class="cot"><b>Dein Personal Trainer</b><small>Frag mich alles zu Übungen, Training, Ernährung & Supplements – auch per Sprache</small></span><span class="comi">🎙️</span></button>
     <div id="nagBox"></div>
-    <h3 class="vh">🏆 Meine Rekorde</h3>
-    <div id="recBox"></div>
     <h3 class="vh">Mehr</h3>
     <div class="moregrid">
     <button type="button" class="gymcard" id="gymCard" onclick="openGym()"></button>
@@ -2215,7 +2213,7 @@ function renderPlan(){
       <div class="item ${i.ss&&n<d.items.length-1?'ssA':''} ${n>0&&d.items[n-1].ss?'ssB':''}" data-n="${n}">
         <button class="mini" data-open="${e.id}">${figure(e,0.65)}</button>
         <div class="body">
-          <button class="nm" data-open="${e.id}">${n+1}. ${esc(e.name)} <span>· ${e.g.map(gname).join(', ')}</span></button><span class="kcb" data-kc="${n}">🔥 ${kTxt(kcalItem(i))} kcal</span>${(()=>{const rc=maxKgRec(e.id), lt=lastTop(e.id); if(!rc){ const rr=maxRepRec(e.id); return rr?`<span class="prline">🏆 Rekord <b>${unitR(e.id,rr.reps)}</b> am Stück</span>`:''; } return `<span class="prline">🏆 Rekord <b>${fmtKg(rc.kg)} kg</b>${lt&&(lt.kg!==rc.kg||lt.date!==rc.date)?` · zuletzt ${fmtKg(lt.kg)} kg`:''}</span>`;})()}
+          <button class="nm" data-open="${e.id}">${n+1}. ${esc(e.name)} <span>· ${e.g.map(gname).join(', ')}</span></button><span class="kcb" data-kc="${n}">🔥 ${kTxt(kcalItem(i))} kcal</span>
           ${i.id==='laufband' ? `<div class="ins"><input class="r" style="width:150px" data-f="reps" value="${esc(i.reps)}" aria-label="Dauer und Tempo"></div>` : `<div class="ins"><input data-f="sets" value="${esc(i.sets)}" inputmode="numeric" aria-label="Sätze"> Sätze ×
             <input class="r" data-f="reps" value="${esc(i.reps)}" aria-label="Wiederholungen"> Wdh. ·
             <input data-f="kg" value="${esc(i.kg)}" inputmode="decimal" placeholder="–" aria-label="Gewicht"> kg</div>`}
@@ -2570,9 +2568,9 @@ function startLive(dIdx){
   if(lockedN) setTimeout(()=>{ try{ toast2(`🔒 ${lockedN} Pro-Übung${lockedN>1?'en':''} übersprungen – in der Vollversion dabei`); }catch(e){} },600);
   LIVE={date:ymd(new Date()),day:dIdx,name:d.name,start:Date.now(),idx:0,items:d.items.map(it=>{
     if(it.id==='laufband'){ const n=nums(it.reps); return {id:it.id,target:it.reps,sets:[{kg:String(n[2]||4),reps:String(n[0]&&n[1]?Math.round((n[0]+n[1])/2):(n[0]||6)),done:false}]}; }
-    const r=rng(it.reps), cnt=r.list?r.list.length:(parseInt(it.sets)||3), h=history(it.id)[0], sg=suggestKg(it.id,it.reps);
+    const r=rng(it.reps), cnt=r.list?r.list.length:(parseInt(it.sets)||3), h=history(it.id)[0];
     const sets=[]; for(let i=0;i<cnt;i++){ const prev=h&&h.sets[i];
-      const kg=sg?fmtKg(sg.kg):(prev&&prev.kg)||(it.kg||'');
+      const kg=prev?.kg??it.kg??'';
       const reps=r.list?String(r.list[i]):String(r.lo);
       sets.push({kg:String(kg),reps,done:false}); }
     return {id:it.id,target:it.reps,sets,ss:!!it.ss};
@@ -2623,7 +2621,6 @@ function renderLive(){
         <span class="tag p">🔥 ${esc(ex.prim)}</span> <button class="lvinfo" data-open="${ex.id}">ⓘ Anleitung</button></div>
       ${!walk&&optOn('avg')&&avgLine(it.id)?`<div class="lvlast lvavg">📊 ${avgLine(it.id)}</div>`:''}
       ${h&&!walk?`<div class="lvlast">Letztes Mal (${fmtD(parseD(h.date))}): <b>${h.sets.map(s=>(parseFloat(s.kg)?s.kg+' kg × ':'')+s.reps+(hold?' s':'')).join(' · ')}</b></div>`:''}
-      ${(()=>{ if(walk) return ''; if(!MC.pro) return ''; const rc=maxKgRec(it.id), rr=maxRepRec(it.id); return rc?`<div class="lvrec">🏆 Dein Rekord: <b>${fmtKg(rc.kg)} kg × ${rc.reps}</b> <small>(${fmtD(parseD(rc.date))})</small> – schaffst du mehr?</div>`:rr?`<div class="lvrec">🏆 Dein Rekord: <b>${unitR(it.id,rr.reps)}</b> am Stück <small>(${fmtD(parseD(rr.date))})</small> – schaffst du mehr?</div>`:''; })()}
       ${liveHelpers(it,ex)}
       ${sg&&sg.up?`<div class="lvup">⬆️ Stark! Letztes Mal alle Wiederholungen geschafft – heute <b>${fmtKg(sg.kg)} kg</b> versuchen.</div>`:''}
       <div class="lvsets" id="lvSets">
@@ -3338,7 +3335,6 @@ function finishLive(){
     <h2>Training geschafft!</h2><p>${esc(d.name)}</p>
     <div class="stats3"><div><b>${mins}</b><small>Minuten</small></div><div><b>${Math.round(kcal)}</b><small>kcal</small></div><div><b>${nSets}</b><small>Sätze</small></div></div>
     ${vol?`<div class="vol">Bewegtes Gewicht: <b>${Math.round(vol).toLocaleString('de-DE')} kg</b></div>`:''}
-    ${prs.length?`<div class="prs"><h4>🏆 Du bist stärker geworden!</h4>${prs.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:'<p class="muted">Tipp: Steigere dich nächstes Mal um eine Wiederholung oder 2,5 kg – die App zeigt dir den Vorschlag.</p>'}
     <a class="wa full" target="_blank" rel="noopener" href="${waHref('🏁 Training geschafft: '+d.name+'\n⏱ '+mins+' Min · 🔥 '+Math.round(kcal)+' kcal · '+nSets+' Sätze'+(vol?' · '+Math.round(vol).toLocaleString('de-DE')+' kg bewegt':'')+(prs.length?'\n🏆 Neue Rekorde: '+prs.join(', '):'')+'\n\nMit Muskel-Coach 💪 '+appUrl())}">${WA_ICON} Erfolg per WhatsApp teilen</a>
     <button class="savebtn" id="lvDone">Fertig – zum Kalender</button></div>`;
   $('lvDone').onclick=()=>{ closeLive(); calSel=finishedDate; calMonth=parseD(finishedDate); setView('cal');
@@ -3521,14 +3517,10 @@ function renderSale(){ const box=$('saleBox'); if(!box||!SHOW_PREMIUM_PROMOTION)
   clearTimeout(renderSale.t); renderSale.t=setTimeout(renderSale,60000); }
 function weekRow(){ if(!MC.pro||!LOG.length) return ''; const m=ymd(monOf(new Date())); const wk=new Set(LOG.filter(l=>l.date>=m).map(l=>l.date)).size; const st=weekStreak(); let pr=0; try{ pr=allRecords().length; }catch(e){}
   return `<div class="wkrow"><div><b>${wk}</b><small>${LX('Trainings diese Woche','workouts this week')}</small></div><div><b>${st} 🔥</b><small>${LX('Wochen-Serie','week streak')}</small></div><div><b>${pr} 🏆</b><small>${LX('Rekorde','records')}</small></div></div>`; }
-function renderRecords(){
+function renderHomeNotices(){
   const nb=$('nagBox'); if(nb){ nb.innerHTML=(typeof newBanner==='function'?newBanner():'')+backupNag(); const wb=$('wnBan'); if(wb) wb.onclick=()=>showWhatsNew(true); const n=$('nagBak'); if(n) n.onclick=()=>{ setView('prof'); setTimeout(()=>{const b=$('bakMake'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'});},120); }; }
-  const box=$('recBox'); if(!box) return; if(!MC.pro){ box.innerHTML=`<button class="recempty" style="text-align:left;width:100%" onclick="upsell('Rekorde')">🔒 <b>Rekord-Speicher</b> – merkt sich dein schwerstes Gewicht und feiert jeden neuen Rekord. In der Vollversion.</button>`; return; } const all=allRecords(), wk=ymd(new Date(Date.now()-7*864e5));
-  box.innerHTML = all.length ? `<div class="reclist">${all.map(x=>`<button class="recrow" data-rex="${x.id}"><span class="rn">${esc(x.ex.name)}${x.rec.date>=wk?' <em>NEU</em>':''}</span><span class="rk">${x.rec.kg?`${fmtKg(x.rec.kg)} kg <small>× ${x.rec.reps}</small>`:`${x.rec.reps} <small>${holdOf(x.id)?'Sek.':'Wdh.'}</small>`}</span><span class="rd">${fmtD(parseD(x.rec.date))}</span></button>`).join('')}</div>`
-    : `<div class="recempty"><div class="recico">🏆</div><div>${LX('Noch keine Rekorde. Trag beim Training deine Kilo ein – die App merkt sich automatisch dein schwerstes Gewicht pro Übung und feiert jeden neuen Rekord mit dir.','No records yet. Log your weights during your workout – the app automatically remembers your heaviest weight per exercise and celebrates every new record with you.')}</div><button type="button" class="recgo" onclick="setView('plan')">▶ ${LX('Erstes Training starten','Start your first workout')}</button></div>`;
-  box.onclick=e=>{const b=e.target.closest('[data-rex]'); if(b) openEx(b.dataset.rex);};
 }
-function renderSummary(){ setTimeout(renderRecords,0); setTimeout(()=>{ try{ renderInstallCard(); }catch(e){} },0);
+function renderSummary(){ setTimeout(renderHomeNotices,0); setTimeout(()=>{ try{ renderInstallCard(); }catch(e){} },0);
   const r=calc(prof), nm=(prof.name||'').trim();
   $('summary').innerHTML=`<button class="hero" id="sumbtn">
     <span class="hfig" id="heroFig">${heroSvg(0.5)}</span>
