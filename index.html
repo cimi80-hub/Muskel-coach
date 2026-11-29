@@ -2926,8 +2926,13 @@ const CO_ASP={
   wie:/\b(wie mache|wie geht|wie fuehre|ausfuehrung|anleitung|erklaer\w*|technik|how do|how to|explain|form)\b/ };
 function coAspect(t){ for(const k in CO_ASP) if(CO_ASP[k].test(t)) return k; return null; }
 function coOpen(){ return coPick(LX(['','','','','Gute Frage! ','Klar doch: ','Pass auf: ','Okay, hör zu: ','Easy: ','Na klar! '],['','','','','Good question! ','Sure thing: ','Here\'s the deal: ','Okay, listen: ','Easy: ','Got you: '])); }
-function coSuppAns(s,asp,r){ const L=s[coL()], P=s.p&&s.p[coL()]&&r?' '+coFill(s.p[coL()],r):'';
+function coSuppAns(s,asp,r,question=''){ const L=s[coL()], P=s.p&&s.p[coL()]&&r?' '+coFill(s.p[coL()],r):'';
   const N=(s.t?s.t[coL()]:s.n[0])+': ';
+  const aspects=['was','dosis','wann','hinweis'].filter(k=>CO_ASP[k].test(question));
+  if(aspects.length>1){
+    const labels={was:LX('Wirkung','Benefits'),dosis:LX('Dosierung','Dosage'),wann:LX('Einnahmezeitpunkt','Timing'),hinweis:LX('Risiken und Hinweise','Risks and precautions')};
+    return N.trim()+'\n'+aspects.map(k=>labels[k]+': '+L[k]+(k==='dosis'?P:'')).join('\n\n');
+  }
   if(asp==='dosis') return N+L.dosis+P; if(asp==='wann') return N+L.wann; if(asp==='hinweis') return N+L.hinweis; if(asp==='was') return L.was+' '+L.dosis;
   return L.was+' '+L.dosis+' '+(L.wann!=='—'?L.wann+' ':'')+L.hinweis; }
 function coExAns(id,asp){ const e=exById(id); if(!e) return null; const nm=tr(e.name), T=x=>tr(x);
@@ -2984,7 +2989,7 @@ async function coAnswer(raw){
     const contextual=/^(und|aber|wie|wann|welche|was|ist|kann|soll|hat|gibt|and|but|how|when|what|is|can|should|does|any)\b/.test(t);
     const competing=kb.topics.some(x=>x.k.some(k=>vcNorm(k).includes(' ')&&coHas(t,toks,k)));
     if(current&&!explicit.length&&contextual&&!competing&&!CO_INJ.test(t)&&! /\b(medikament\w*|schwanger\w*|niere\w*|diabetes|pregnan\w*|kidney\w*|medication\w*)\b/.test(t)){
-      CO.asp=asp; return coSuppAns(current,asp,r);
+      CO.asp=asp; return coSuppAns(current,asp,r,t);
     }
   }
   if(/^(hallo|hi|hey|servus|moin|guten (morgen|tag|abend)|hello)\b/.test(t)&&toks.length<=4) small=true, out=coPick(LX(['Hey! Was willst du wissen – Training, Ernährung oder Supplements?','Hi! Frag mich alles rund ums Training.','Servus! Wie kann ich dir helfen?'],['Hey! What do you want to know – training, nutrition or supplements?','Hi! Ask me anything about training.','Hello! How can I help?']));
@@ -2999,7 +3004,7 @@ async function coAnswer(raw){
   if(!out&&kb){ const tp=coPriTopic(t,toks); if(tp){ CO.ctx={type:'topic',id:tp.id}; CO.asp=null; out=coTopicAns(tp,r); } }
   if(!out&&kb){ // Supplements
     let best=null; for(const s of kb.supps){ let sc=0; for(const n of s.n) sc=Math.max(sc,coHas(t,toks,n)); if(sc&&(!best||sc>best.sc)) best={s,sc}; }
-    if(best){ if(!asp&&follow&&(CO.asp==='dosis'||CO.asp==='wann')) asp=CO.asp; CO.ctx={type:'supp',id:best.s.id}; CO.asp=asp; out=coSuppAns(best.s,asp,r); } }
+    if(best){ if(!asp&&follow&&(CO.asp==='dosis'||CO.asp==='wann')) asp=CO.asp; CO.ctx={type:'supp',id:best.s.id}; CO.asp=asp; out=coSuppAns(best.s,asp,r,t); } }
   if(!out){ const id=vcFindEx(t); if(id){ if(!asp&&follow&&CO.asp&&CO.asp!=='was') asp=CO.asp; CO.ctx={type:'ex',id}; CO.asp=asp; out=coExAns(id,asp); } }
   if(!out&&kb){ let best=null; for(const tp of kb.topics){ let sc=0; for(const k of tp.k) sc+=coHas(t,toks,k); if(sc&&(!best||sc>best.sc)) best={tp,sc}; }
     const mu=coMuscle(t,toks);
@@ -3008,7 +3013,7 @@ async function coAnswer(raw){
     if(best){ const tp=best.tp; CO.ctx={type:'topic',id:tp.id}; CO.asp=null; out=coTopicAns(tp,r);
       if(tp.id==='motivation') out+=' '+coPick(kb.motiv[coL()]); } }
   if(!out&&CO.ctx&&(toks.length<=5||follow)&&(asp||/\b(mehr|genauer|nochmal|details|more|again)\b/.test(t))){ // Nachfrage zum letzten Thema
-    if(CO.ctx.type==='supp'&&kb){ const s=kb.supps.find(x=>x.id===CO.ctx.id); if(s){ CO.asp=asp; out=coSuppAns(s,asp,r); } }
+    if(CO.ctx.type==='supp'&&kb){ const s=kb.supps.find(x=>x.id===CO.ctx.id); if(s){ CO.asp=asp; out=coSuppAns(s,asp,r,t); } }
     else if(CO.ctx.type==='mu'&&kb&&kb.muscles){ const m=kb.muscles.find(x=>x.id===CO.ctx.id); if(m){ CO.pendMu=m.id; out=coMuName(m)+': '+m[coL()]; } }
     else if(CO.ctx.type==='ex') out=coExAns(CO.ctx.id,asp==='muskeln'||asp==='fehler'||asp==='tipps'?asp:(asp?null:'tipps'));
     else if(CO.ctx.type==='topic'&&kb){ const tp=kb.topics.find(x=>x.id===CO.ctx.id); if(tp) out=tp.x?tp.x[coL()]:tp[coL()]+(tp.p&&r?' '+coFill(tp.p[coL()],r):''); } }
