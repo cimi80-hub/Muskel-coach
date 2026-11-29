@@ -3508,7 +3508,8 @@ function hero3D(){ try{ const c=JSON.parse(localStorage.getItem('mc_hero')||'nul
   setTimeout(()=>{ try{ if(G3.busy&&G3.busy()){ hero3D.busy=false; setTimeout(hero3D,1500); return; } delete G3.TH['_hero']; G3.thumbs([HERO3],()=>{ hero3D.busy=false; const u=G3.TH['_hero']; if(!u) return; heroShow(u); try{ localStorage.setItem('mc_hero',JSON.stringify({k:heroKey(),u})); }catch(e){} }); }catch(e){ hero3D.busy=false; } },400); }
 function saleLeft(){ const ms=(typeof SALE_END!=='undefined'?SALE_END.getTime():0)-Date.now(); if(ms<=0) return ''; const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4);
   return d>0?LX(`${d} ${d===1?'Tag':'Tage'} ${h} Std.`,`${d} ${d===1?'day':'days'} ${h} h`):LX(`${h} Std. ${m} Min.`,`${h} h ${m} min`); }
-function renderSale(){ const box=$('saleBox'); if(!box) return; let on=false; try{ on=typeof BUY!=='undefined'&&BUY.sale&&!MC.unlocked; }catch(e){}
+const SHOW_PREMIUM_PROMOTION = false;
+function renderSale(){ const box=$('saleBox'); if(!box||!SHOW_PREMIUM_PROMOTION) return; let on=false; try{ on=typeof BUY!=='undefined'&&BUY.sale&&!MC.unlocked; }catch(e){}
   if(!on){ box.innerHTML=''; return; }
   box.innerHTML=`<button type="button" class="bfhome" id="bfHome"><span class="bfl"><span class="bft">🔥 ${BUY.sale.toUpperCase()} −${BUY.pct} %</span><span class="bfp"><b>${BUY.price}</b> ${LX('statt','instead of')} <s>${BUY.old}</s></span><span class="bfc">${LX('1 Jahr Vollversion','1 year full version')} · ${LX('Einmalzahlung','One-time payment')}</span></span><span class="bfgo">${LX('Jetzt<br>sichern','Grab<br>it')} ›</span></button>`;
   $('bfHome').onclick=()=>{ const u=typeof mcBuyUrl==='function'?mcBuyUrl():''; if(u) window.open(u,'_blank','noopener'); else upsell(); };
@@ -5465,7 +5466,7 @@ function ptReveal(el){ try{ const tab=el.closest&&el.closest('.ptab'); if(tab&&t
     if(row) row.classList.toggle('hasbadge',!b.hidden);
     let pro=false; try{ pro=!!MC.unlocked; }catch(e){}
     if(pro){ if(b.className==='pro') return; b.hidden=false; b.className='pro'; b.innerHTML='<span class="gift">✓</span>Vollversion'; b.onclick=null; row&&row.classList.add('hasbadge'); return; }
-    if(typeof BUY==='undefined'){ b.hidden=true; return; }
+    if(!SHOW_PREMIUM_PROMOTION||typeof BUY==='undefined'){ b.hidden=true; row&&row.classList.remove('hasbadge'); return; }
     b.hidden=false; b.className=''; row&&row.classList.add('hasbadge');
     const h=BUY.old? '<span class="gift">🎁</span>'+(BUY.pct?'−'+BUY.pct+' %':BUY.sale)+' · <b>'+BUY.price+'</b>'
                        : '<span class="gift">🎁</span>Vollversion · <b>'+BUY.price+'</b>';
