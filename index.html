@@ -5051,29 +5051,43 @@ function apiBoxMount(){ if(!apiOn()) return; const w=document.querySelector('#de
 async function nutritionCameraAdmin(scan) {
   const button = $('nutritionCameraToggle-' + scan);
   const status = $('nutritionCameraStatus-' + scan);
-  const suffix = '/nutrition-camera?scan=' + scan;
-  const url = API_URL + suffix;
+  const path = '/nutrition-camera?scan=' + scan;
   let enabled;
-  button.onclick = async () => {
-    button.disabled = true;
+
+  async function request(url, options) {
+    const response = await fetch(url, {...options, cache:'no-store', signal:AbortSignal.timeout(8000)});
+    if(response.status===401) throw Error('Admin-Schlüssel abgelehnt. Bitte abmelden und erneut verbinden.');
+    if(response.status===429) throw Error('Zu viele Anfragen. Bitte später erneut versuchen.');
+    if(!response.ok) throw Error('Serverfehler ('+response.status+').');
+    const data=await response.json();
+    if(data.separate!==true || typeof data.enabled!=='boolean') throw Error('Ungültige Serverantwort.');
+    return data.enabled;
+  }
+
+  async function update(write) {
+    button.disabled=true;
+    const next=!enabled;
+    status.textContent=write?'Änderung wird gespeichert …':'Status wird geladen …';
+    button.textContent=write?'Speichert …':'Lädt …';
     try {
-      const r = await fetch(enabled === undefined ? url : API_URL + '/admin' + suffix,
-        enabled === undefined ? {cache:'no-store'} : {
-          method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},
-          body:JSON.stringify({enabled:!enabled})
-        });
-      const data = await r.json();
-      if (!r.ok || data.separate !== true || typeof data.enabled !== 'boolean') throw Error();
-      enabled = data.enabled;
-      status.textContent = enabled ? 'Kamera ist freigegeben.' : 'Kamera ist offline.';
-      button.textContent = enabled ? 'Kamera offline setzen' : 'Kamera freigeben';
-    } catch {
-      enabled = undefined;
-      status.textContent = 'Kamerastatus konnte nicht bestätigt werden.';
-      button.textContent = 'Status erneut laden';
-    } finally { button.disabled = false; }
-  };
-  await button.onclick();
+      if(write){
+        await request(API_URL+'/admin'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},body:JSON.stringify({enabled:next})});
+      }
+      enabled=await request(API_URL+path,{});
+      const label=scan==='barcode'?'Barcode-Scan':'Foto-Scan';
+      const message=label+(enabled?' ist eingeschaltet.':' ist ausgeschaltet.');
+      status.textContent=write && enabled!==next?'Änderung nicht bestätigt. '+message:message;
+      button.textContent=enabled?'Ausschalten':'Einschalten';
+      if(write) toast2(status.textContent);
+    } catch(error) {
+      enabled=undefined;
+      status.textContent=error.name==='TimeoutError'?'Server antwortet nicht. Bitte erneut versuchen.':error.message||'Verbindung fehlgeschlagen.';
+      button.textContent='Status erneut laden';
+      if(write) toast2(status.textContent);
+    } finally {button.disabled=false;}
+  }
+  button.onclick=()=>update(typeof enabled==='boolean');
+  await update(false);
 }
 function apiBoxRender(){ const b=$('apiBox'); if(!b) return;
   if(!apiKey()){ b.innerHTML=`<b>🔑 ${LX('Server-Schlüssel','Server key')}</b><p class="muted" style="margin:4px 0 8px">${LX('Für Statistik, Bewertungen und Codes vom eigenen Server. Wird vom Server geprüft und nur bis zum Schließen der App gemerkt.','For statistics, ratings and codes from your own server. Checked by the server and remembered only until the app is closed.')}</p><form id="apiKeyF" autocomplete="off"><input type="password" id="apiKeyIn" class="devin" style="letter-spacing:2px;font-size:16px" placeholder="${LX('Admin-Schlüssel','Admin key')}" autocomplete="off"><div class="fberr" id="apiKeyErr"></div><button class="savebtn" type="submit">${LX('Verbinden','Connect')}</button></form>`;
