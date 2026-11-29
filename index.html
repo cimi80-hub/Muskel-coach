@@ -778,23 +778,24 @@
   <div id="nav" hidden></div>
 
   <section class="view" id="vHome">
-    <div id="summary"></div>
-    <a class="todayfood" id="todayFood" href="ernaehrung.html" hidden></a>
     <h3 class="vh sr">Schnellzugriff</h3>
     <div class="qgrid qg3">
       <button class="qbtn q1" data-go="plan"><i>▶️</i><b>Training</b><span>Heutigen Plan öffnen</span></button>
       <button class="qbtn q2" data-go="ex"><i>🏋️</i><b>Übungen</b><span>90 Übungen mit 3D-Vorführung</span></button>
       <a class="qbtn q5" href="ernaehrung.html" style="text-decoration:none;color:inherit"><i>🍽️</i><b>Ernährung</b><span>33.000+ Lebensmittel, türkisch, Fastfood, Barcode</span></a>
+      <button type="button" class="qbtn q3" id="coCard" onclick="coOpenSheet()"><i>🧠</i><b>Dein Personal Trainer</b></button>
+      <button type="button" class="qbtn q4" id="gymCard" onclick="openGym()"><i>🏢</i><b>Wie voll ist dein Studio?</b></button>
+      <button type="button" class="qbtn q2" id="wnTile" onclick="showWhatsNew(true)"><i>🚀</i><b>Update 2.0 ist da!</b></button>
       <button class="qbtn q3" data-go="prog"><i>📈</i><b>Fortschritt</b><span>Statistik, Körper, Abzeichen</span></button>
       <button class="qbtn q4" data-go="prof"><i>🥩</i><b>Mein Bedarf</b><span>Profil, Kalorien, Eiweiß</span></button>
     </div>
+    <div id="summary"></div>
+    <a class="todayfood" id="todayFood" href="ernaehrung.html" hidden></a>
     <section id="testerCampaign" class="pc" hidden></section>
     <div id="saleBox"></div>
-    <button type="button" class="cocard" id="coCard" onclick="coOpenSheet()"><span class="coi">🧠</span><span class="cot"><b>Dein Personal Trainer</b><small>Frag mich alles zu Übungen, Training, Ernährung & Supplements – auch per Sprache</small></span><span class="comi">🎙️</span></button>
     <div id="nagBox"></div>
     <h3 class="vh">Mehr</h3>
     <div class="moregrid">
-    <button type="button" class="gymcard" id="gymCard" onclick="openGym()"></button>
     <div id="instBox"></div>
     <div class="sharecard"><b>📲 Muskel-Coach teilen</b><span>Schick die App an Freunde oder Familie – sie öffnen den Link einfach im Browser.</span>
     <div class="shbtns"><a class="wa" id="waApp" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg> WhatsApp</a><button id="copyApp">🔗 Link kopieren</button></div><small id="copyMsg"></small></div>
@@ -3518,7 +3519,7 @@ function renderSale(){ const box=$('saleBox'); if(!box||!SHOW_PREMIUM_PROMOTION)
 function weekRow(){ if(!MC.pro||!LOG.length) return ''; const m=ymd(monOf(new Date())); const wk=new Set(LOG.filter(l=>l.date>=m).map(l=>l.date)).size; const st=weekStreak(); let pr=0; try{ pr=allRecords().length; }catch(e){}
   return `<div class="wkrow"><div><b>${wk}</b><small>${LX('Trainings diese Woche','workouts this week')}</small></div><div><b>${st} 🔥</b><small>${LX('Wochen-Serie','week streak')}</small></div><div><b>${pr} 🏆</b><small>${LX('Rekorde','records')}</small></div></div>`; }
 function renderHomeNotices(){
-  const nb=$('nagBox'); if(nb){ nb.innerHTML=(typeof newBanner==='function'?newBanner():'')+backupNag(); const wb=$('wnBan'); if(wb) wb.onclick=()=>showWhatsNew(true); const n=$('nagBak'); if(n) n.onclick=()=>{ setView('prof'); setTimeout(()=>{const b=$('bakMake'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'});},120); }; }
+  const nb=$('nagBox'); if(nb){ nb.innerHTML=backupNag(); const n=$('nagBak'); if(n) n.onclick=()=>{ setView('prof'); setTimeout(()=>{const b=$('bakMake'); if(b) b.scrollIntoView({behavior:'smooth',block:'center'});},120); }; }
 }
 function renderSummary(){ setTimeout(renderHomeNotices,0); setTimeout(()=>{ try{ renderInstallCard(); }catch(e){} },0);
   const r=calc(prof), nm=(prof.name||'').trim();
@@ -3554,7 +3555,10 @@ function gymUrl(){ const g=(prof.gym||'').trim(); return g?'https://www.google.c
 function openGym(){ const u=gymUrl(); if(u) window.open(u,'_blank','noopener'); else { setView('prof'); setTimeout(()=>{ const f=$('f_gym'); if(f){ f.scrollIntoView({behavior:'smooth',block:'center'}); f.focus(); } },150); } }
 function renderGymRow(){ const r=$('gymRow'); if(!r) return; r.innerHTML=(prof.gym||'').trim()?`<button type="button" class="gymbtn" onclick="openGym()">📍 ${LX('Auslastung in Google Maps ansehen','View busy times in Google Maps')}</button><small>${LX('Google Maps zeigt dort „Stoßzeiten“ und oft live, wie voll es gerade ist.','Google Maps shows “Popular times” there and often live how busy it is right now.')}</small>`:`<small>${LX('Trag dein Fitnessstudio mit Ort ein – dann siehst du mit einem Tipp, wie voll es gerade ist.','Enter your gym with its location – then one tap shows how busy it is right now.')}</small>`; }
 function renderGymCard(){ const b=$('gymCard'); if(!b) return; const g=(prof.gym||'').trim();
-  b.innerHTML=g?`<span class="gi">🏢</span><span class="gt"><b>${esc(g)}</b><small>${LX('Wie voll ist es gerade? Auslastung in Google Maps','How busy is it now? Busy times in Google Maps')}</small></span><span class="gg">›</span>`:`<span class="gi">🏢</span><span class="gt"><b>${LX('Mein Studio','My gym')}</b><small>${LX('Studio eintragen und sehen, wie voll es gerade ist','Add your gym and see how busy it is right now')}</small></span><span class="gg">›</span>`; }
+  b.title=g?LX('Auslastung ansehen: ','View busy times: ')+g:LX('Studio auswählen','Choose gym');
+  b.querySelector('b').textContent=LX('Wie voll ist dein Studio?','How busy is your gym?');
+  $('wnTile').querySelector('b').textContent=LX('Update '+WN_VER+' ist da!','Update '+WN_VER+' is here!');
+  }
 function saveProf(){ try{localStorage.setItem('mc_prof',JSON.stringify(prof))}catch(e){} }
 $('f_stepchips').onclick=e=>{const b=e.target.closest('button'); if(!b)return; prof.steps=b.dataset.s; fillForm(); renderResults(); saveProf();};
 /* Profilbild */
@@ -4467,8 +4471,7 @@ function showWhatsNew(force){ let seen=''; try{ seen=localStorage.getItem('mc_se
   const close=()=>{ ov.classList.remove('on'); try{ localStorage.setItem('mc_seen_ver',APP_VERSION); }catch(e){} };
   const draw=all=>{ ov.innerHTML=whatsNewHTML(all); $('wnX').onclick=close; $('wnOk').onclick=close; const m=$('wnMore'); if(m) m.onclick=e=>{ e.stopPropagation(); draw(true); }; };
   draw(false); ov.classList.add('on'); ov.onclick=e=>{ if(e.target===ov) close(); }; }
-function newBanner(){ if(!isFresh(RELEASE)) return '';
-  return `<button class="wnbanner" id="wnBan"><span>🚀</span><div><b>${LX('Update '+WN_VER+' ist da!','Update '+WN_VER+' is here!')}</b><small>${LX('KI-Coach, Food-Tracker, Freunde & Gruppen, 3D – tippen für die Highlights','AI coach, food tracker, friends & groups, 3D – tap for highlights')}</small></div><em>${LX('NEU','NEW')}</em></button>`; }
+
 (function waitGate(){ const gg=document.getElementById('gate'); if(gg&&gg.style.display!=='none') return setTimeout(waitGate,500); setTimeout(()=>showWhatsNew(false),700); })();
 
 
