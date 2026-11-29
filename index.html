@@ -446,6 +446,12 @@
   .legendc{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
   .legendc i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
   .dayinfo{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px}
+  .logedit{margin:8px 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px}
+  .logedit summary{cursor:pointer;font-weight:650}
+  .logedit fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid var(--line);border-radius:8px}
+  .logedit .logfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;align-items:end;margin:8px 0}
+  .logedit label{display:block;min-width:0;font-size:13px}
+  .logedit input,.logedit select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--txt);font:inherit}
   .dayinfo h5{font-size:14px;margin-bottom:6px}
   .dayinfo .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:13.5px}
   .dayinfo .row button{padding:5px 9px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:12px;color:#ffb08a}
@@ -2335,6 +2341,83 @@ function heroNext(){
   return up?`😴 Ruhetag · nächstes Training <b>${fmtD(up.d)}</b>`:'';
 }
 let calMonth=null, calSel=null;
+// MET values for varied resistance training and vigorous lifting (Adult Compendium 02054/02050).
+const LOG_EFFORT_MET={moderate:3.5,vigorous:6};
+function estimateLoggedWorkout(sets,mins,effort,weight){
+  const walks=sets.laufband||[];
+  const walkingMins=walks.reduce((sum,set)=>sum+Number(set.reps),0);
+  const hasStrength=Object.keys(sets).some(id=>id!=='laufband'&&sets[id].length);
+  if(walkingMins>mins||(hasStrength&&walkingMins===mins)) return null;
+  const walkKcal=walks.reduce((sum,set)=>sum+(walkMET(Number(set.kg||4))-1)*weight*Number(set.reps)/60,0);
+  const strengthKcal=hasStrength?(LOG_EFFORT_MET[effort]-1)*weight*(mins-walkingMins)/60:0;
+  return Math.round(walkKcal+strengthKcal);
+}
+function calendarWorkoutEditor(entry,index){
+  const exercises=Object.entries(entry.sets||{}).filter(([,sets])=>sets.length);
+  if(!exercises.length) return `<p class="muted">${LX('Für diesen Eintrag wurden keine einzelnen Sätze gespeichert.','No individual sets were saved for this entry.')}</p>`;
+  const recordedWeight=Number(entry.bodyWeightKg)||Number(String(prof.w||'').replace(',','.'))||'';
+  return `<details class="logedit" data-log-editor="${index}">
+    <summary>${LX('Sätze ansehen und bearbeiten','View and edit sets')}${Number.isFinite(entry.kcal)?` · 🔥 ca. ${entry.kcal} kcal`:''}</summary>
+    <form data-log-form="${index}">
+      ${exercises.map(([id,sets])=>{
+        const ex=exById(id), walk=id==='laufband';
+        const hold=entry.holds?entry.holds.includes(id):isHold(ex?.sets);
+        return `<fieldset data-log-exercise="${esc(id)}"><legend>${esc(ex?.name||id)}</legend>
+          ${sets.map((set,i)=>`<div class="logfields" data-log-set>
+            <span>${walk?LX('Abschnitt','Segment'):LX('Satz','Set')} ${i+1}</span>
+            <label>${walk?'km/h':'kg'}<input data-log-kg type="number" inputmode="decimal" min="0" step="any" value="${esc(String(set.kg??'').replace(',','.'))}"></label>
+            <label>${walk?LX('Minuten','Minutes'):hold?LX('Sekunden','Seconds'):LX('Wdh.','Reps')}<input data-log-reps type="number" inputmode="decimal" min="0" step="any" value="${esc(String(set.reps??'').replace(',','.'))}"></label>
+          </div>`).join('')}</fieldset>`;
+      }).join('')}
+      <div class="logfields">
+        <label>${LX('Training inkl. Satzpausen (Min.)','Training incl. rest (min)')}<input name="minutes" type="number" min="1" step="any" value="${esc(entry.mins||'')}"></label>
+        <label>${LX('Körpergewicht (kg)','Body weight (kg)')}<input name="weight" type="number" min="35" max="250" step="any" value="${esc(recordedWeight)}"></label>
+        <label>${LX('Anstrengung der Einheit','Session effort')}<select name="effort">
+          <option value="">${LX('Nicht angegeben','Unspecified')}</option>
+          <option value="moderate" ${entry.effort==='moderate'?'selected':''}>${LX('Moderat','Moderate')}</option>
+          <option value="vigorous" ${entry.effort==='vigorous'?'selected':''}>${LX('Intensiv','Vigorous')}</option>
+        </select></label>
+      </div>
+      <p class="muted">${LX('Kcal sind eine Schätzung für die gesamte Einheit. Lange Unterbrechungen aus der Dauer herausrechnen.','Calories are an estimate for the whole session. Exclude long interruptions from the duration.')}</p>
+      <div class="add"><button type="submit">${LX('Training speichern','Save workout')}</button></div>
+      <p role="status" data-log-status></p>
+    </form></details>`;
+}
+function saveCalendarWorkout(form){
+  const index=Number(form.dataset.logForm), entry=LOG[index];
+  const fields=new FormData(form), effort=fields.get('effort'), mins=Number(fields.get('minutes')), weight=Number(fields.get('weight'));
+  const sets=Object.fromEntries([...form.querySelectorAll('[data-log-exercise]')].map(ex=>[ex.dataset.logExercise,
+    [...ex.querySelectorAll('[data-log-set]')].map(row=>({
+      kg:row.querySelector('[data-log-kg]').value,
+      reps:row.querySelector('[data-log-reps]').value
+    }))
+  ]));
+  const status=form.querySelector('[data-log-status]');
+  if(effort&&(!mins||!weight)){
+    status.textContent=LX('Für die Kalorienschätzung bitte Dauer und Körpergewicht eintragen.','Enter duration and body weight to estimate calories.');
+    return;
+  }
+  const activeKcal=effort?estimateLoggedWorkout(sets,mins,effort,weight):null;
+  if(effort&&activeKcal===null){
+    status.textContent=LX('Die Trainingsdauer muss die Laufbandzeit und das Krafttraining abdecken.','Training duration must cover treadmill time and strength training.');
+    return;
+  }
+  const volume=Object.entries(sets).reduce((sum,[id,rows])=>id==='laufband'?sum:sum+rows.reduce((v,row)=>v+Number(row.kg)*Number(row.reps),0),0);
+  const previousKcal=entry.originalKcal??entry.kcal;
+  const setsChanged=JSON.stringify(sets)!==JSON.stringify(entry.sets);
+  const originalKcal=setsChanged?Math.round(Object.entries(sets).reduce((sum,[id,rows])=>{
+    const hold=entry.holds?entry.holds.includes(id):isHold(exById(id)?.sets);
+    return sum+rows.reduce((kcal,row)=>kcal+kcalFor(id,1,
+      id==='laufband'?`${row.reps||6} Min · ${row.kg||4} km/h`:hold?`${row.reps||30} s`:row.reps||10,
+      weight||undefined),0);
+  },0)):previousKcal;
+  Object.assign(entry,{sets,mins,vol:Math.round(volume),effort,bodyWeightKg:weight||null,originalKcal,kcal:activeKcal??originalKcal});
+  saveLog();
+  renderCal();
+  document.querySelector(`[data-log-editor="${index}"]`).open=true;
+  document.querySelector(`[data-log-form="${index}"] [data-log-status]`).textContent=LX('Gespeichert.','Saved.');
+  renderSummary();
+}
 function renderCal(){
   if(!MC.pro){ $('vCal').innerHTML=proTeaser('Trainingskalender'); return; }
   syncSched();
@@ -2372,7 +2455,7 @@ function renderCal(){
   let info='';
   if(calSel){ const d=parseD(calSel), lg=LOG.map((x,i)=>[x,i]).filter(([x])=>x.date===calSel), u=upMap[calSel];
     info=`<div class="dayinfo"><h5>${fmtD(d)}${calSel===today?' (heute)':''}</h5>
-      ${lg.map(([x,i])=>`<div class="row"><span>✅ ${esc(x.name)}</span><button data-del="${i}">Löschen</button></div>`).join('')}
+      ${lg.map(([x,i])=>`<div class="row"><span>✅ ${esc(x.name)}</span><button data-del="${i}">Löschen</button></div>${calendarWorkoutEditor(x,i)}`).join('')}
       ${!lg.length&&u?`<div class="row"><span>📅 Geplant: ${esc(plan.days[u.idx].name)}</span></div>`:''}
       ${!lg.length&&!u?(calSel<today&&calSel>=SCHED.since&&SCHED.wd.includes(wdOf(d))?'<div class="row"><span style="color:#ff9a6e">Geplant, aber nicht eingetragen</span></div>':'<div class="row"><span style="color:var(--mut)">Kein Training geplant</span></div>'):''}
       ${calSel<=today?`<div class="add"><select id="selDay">${plan.days.map((x,i)=>`<option value="${i}" ${i===(u?u.idx:nextIdx())?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button id="addLog">＋ Eintragen</button></div>`:''}
@@ -2405,6 +2488,7 @@ function renderCal(){
   $('calNext').onclick=()=>{calMonth=new Date(y,m+1,1); renderCal();};
   $('calGrid').onclick=e=>{const b=e.target.closest('.c[data-k]'); if(!b)return; calSel=calSel===b.dataset.k?null:b.dataset.k; renderCal();};
   if($('addLog')) $('addLog').onclick=()=>{ logTraining(calSel,+$('selDay').value); renderCal(); renderSummary(); };
+  $('vCal').querySelectorAll('[data-log-form]').forEach(form=>form.onsubmit=e=>{ e.preventDefault(); saveCalendarWorkout(form); });
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ LOG.splice(+b.dataset.del,1); saveLog(); renderCal(); renderSummary(); });
   $('wds').onclick=e=>{const b=e.target.closest('button'); if(!b)return; const w=+b.dataset.w; SCHED.wd=SCHED.wd.includes(w)?SCHED.wd.filter(x=>x!==w):[...SCHED.wd,w].sort(); if(!SCHED.wd.length) SCHED.wd=[w]; SCHED.auto=false; saveSched(); renderCal(); renderSummary();};
   if($('autoSched')) $('autoSched').onclick=()=>{ SCHED.auto=true; syncSched(); saveSched(); renderCal(); renderSummary(); };
@@ -3216,7 +3300,7 @@ function finishLive(){
   if(LIVE.test){ LIVE=null; saveLive(); restEnd=0;
     $('tbody').innerHTML='<div class="sum2"><div style="font-size:58px">👀</div><h2>Testlauf beendet</h2><p class="muted">Es wurde nichts gespeichert – kein Kalender-Eintrag, keine Rekorde, dein Plan ist unverändert.</p><button class="savebtn" id="lvDone">Fertig</button></div>';
     $('lvDone').onclick=()=>{ closeLive(); try{ if(view==='plan') renderPlan(); }catch(e){} }; return; }
-  const sets={}, prs=[]; let kcal=0, vol=0;
+  const sets={}, prs=[], holds=[]; let kcal=0, vol=0;
   for(const it of LIVE.items){ const done=it.sets.filter(s=>s.done); if(!done.length) continue;
     const clean=done.map(s=>({kg:String(s.kg||'').replace(',','.'),reps:String(s.reps||'')}));
     if(it.id==='laufband'){ kcal+=kcalFor('laufband',1,`${clean[0].reps} Min · ${clean[0].kg||4} km/h`); sets[it.id]=clean; continue; }
@@ -3227,6 +3311,7 @@ function finishLive(){
     else if(rrPrev&&topR>rrPrev.reps){ prs.push(`${exById(it.id).name}: zum ersten Mal ${unitR(it.id,topR)} am Stück (bisher ${unitR(it.id,rrPrev.reps)})`); }
     else if(prev.length&&nowBest>prevBest+0.01){ const top=clean.reduce((a,s)=>e1rm(s)>e1rm(a)?s:a,clean[0]);
       prs.push(`${exById(it.id).name}: ${parseFloat(top.kg)?fmtKg(parseFloat(top.kg))+' kg × ':''}${top.reps}${hold?' s':''}`); }
+    if(hold) holds.push(it.id);
     for(const s of clean){ kcal+=kcalFor(it.id,1,hold?`${s.reps} s`:String(s.reps||10)); vol+=(parseFloat(s.kg)||0)*(parseFloat(s.reps)||0); }
     sets[it.id]=clean;
     // Plan-Gewicht aktualisieren
@@ -3236,9 +3321,11 @@ function finishLive(){
   savePlan();
   const mins=Math.round((Date.now()-LIVE.start)/60000), d=plan.days[LIVE.day]||{name:LIVE.name,items:[]};
   const groups=[...new Set(Object.keys(sets).flatMap(id=>(exById(id)||{g:[]}).g))].filter(g=>g!=='cardio');
-  if(Object.keys(sets).length){ LOG.push({date:LIVE.date,day:LIVE.day,name:LIVE.name,groups,kcal:Math.round(kcal),mins,vol:Math.round(vol),sets,ts:Date.now()});
+  if(Object.keys(sets).length){ LOG.push({date:LIVE.date,day:LIVE.day,name:LIVE.name,groups,kcal:Math.round(kcal),mins,vol:Math.round(vol),sets,holds,bodyWeightKg:Number(String(prof.w||'').replace(',','.'))||null,ts:Date.now()});
     LOG.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts); saveLog(); }
   const nSets=Object.values(sets).reduce((a,x)=>a+x.length,0);
+  const finishedDate=LIVE.date;
+  const finishedIndex=nSets?LOG.findIndex(entry=>entry.sets===sets):-1;
   LIVE=null; saveLive(); restEnd=0;
   $('tbody').innerHTML=`<div class="sum2">
     <div style="font-size:58px">${prs.length?'🏆':'💪'}</div>
@@ -3248,7 +3335,10 @@ function finishLive(){
     ${prs.length?`<div class="prs"><h4>🏆 Du bist stärker geworden!</h4>${prs.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`:'<p class="muted">Tipp: Steigere dich nächstes Mal um eine Wiederholung oder 2,5 kg – die App zeigt dir den Vorschlag.</p>'}
     <a class="wa full" target="_blank" rel="noopener" href="${waHref('🏁 Training geschafft: '+d.name+'\n⏱ '+mins+' Min · 🔥 '+Math.round(kcal)+' kcal · '+nSets+' Sätze'+(vol?' · '+Math.round(vol).toLocaleString('de-DE')+' kg bewegt':'')+(prs.length?'\n🏆 Neue Rekorde: '+prs.join(', '):'')+'\n\nMit Muskel-Coach 💪 '+appUrl())}">${WA_ICON} Erfolg per WhatsApp teilen</a>
     <button class="savebtn" id="lvDone">Fertig – zum Kalender</button></div>`;
-  $('lvDone').onclick=()=>{ closeLive(); setView('cal'); window.scrollTo({top:0}); renderSummary(); };
+  $('lvDone').onclick=()=>{ closeLive(); calSel=finishedDate; calMonth=parseD(finishedDate); setView('cal');
+    const editor=$('vCal').querySelector(`[data-log-editor="${finishedIndex}"]`);
+    if(editor) editor.open=true;
+    window.scrollTo({top:0}); renderSummary(); };
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tickLive(); });
 
