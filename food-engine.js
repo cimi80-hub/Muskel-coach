@@ -937,7 +937,7 @@
     addEntry, updateEntry, removeEntry, getDay, getRange, entryNutr, sumEntries, copyDay,
     getWater, addWater, getWeights, addWeight, getGoals, setGoals, calcGoals, findProfile, appBedarf,
     toggleFav, isFav, listFavs, listRecent, listFrequent, listCustom, saveCustom, deleteCustom, buildRecipe,
-    lookupBarcode, searchOnline, exportData, importData, today, addDays, dateKey, fmt, kvGet, kvSet,
+    lookupBarcode, searchOnline, cacheProduct: async f => { if(f?.src==='off'&&!byId.has(f.id)) await cacheOFF(f); }, exportData, importData, today, addDays, dateKey, fmt, kvGet, kvSet,
     setLang: async (l) => { api.lang = l; await kvSet('lang', l); },
   };
   window.DMCFood = api;

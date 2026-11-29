@@ -256,6 +256,7 @@ svg text{fill:var(--mut);font-size:10px}
 <script src="foodscan/foodscan-core.js" defer></script>
 <script src="foodscan/foodscan.js" defer></script>
 <script src="foodscan/drink-vision.js?v=1" defer></script>
+<script src="foodscan/package-scan.js" defer></script>
 <script>
 (function(){
 'use strict';
@@ -431,14 +432,15 @@ function ownFood(pre){
    <div class="grid2"><div><label>Einheit</label><select id="oU"><option value="g">g</option><option value="ml">ml</option></select></div>${fld('oK','Kalorien kcal *')}</div>
    <div class="grid3">${fld('oP','Eiweiß g')}${fld('oC','Kohlenh. g')}${fld('oF','Fett g')}${fld('oS','davon ges. g')}${fld('oZ','Zucker g')}${fld('oBa','Ballastst. g')}${fld('oSa','Salz g')}${fld('oPg','Portion g')}${fld('oPl','Portion Name','1 Portion','text')}</div>
    <button class="pri" style="width:100%;margin-top:12px" id="oSave">Speichern</button>`);
+  if(pre.unit==='ml') $('#oU').value='ml';
   if(pre.vals){ const m={kcal:'oK',p:'oP',c:'oC',f:'oF',sat:'oS',sug:'oZ',fib:'oBa',salt:'oSa'}; Object.entries(m).forEach(([k,id])=>{ if(pre.vals[k]!=null) $('#'+id).value=pre.vals[k]; }); if(pre.unit) $('#oU').value=pre.unit; }
   $('#oSave').onclick=async()=>{const v=(id)=>{const x=$('#'+id).value.trim();return x===''?null:parseFloat(x.replace(',','.'));};
-    const n=$('#oN').value.trim(), k=v('oK'); if(!n||k==null){toast('Name und Kalorien sind Pflicht');return;}
+    const n=$('#oN').value.trim(), k=v('oK'); if(!n||!Number.isFinite(k)||k<0){toast('Gib einen Namen und gültige Kalorien pro 100 g/ml ein');return;}
     if(k>950){toast('Mehr als 950 kcal/100 g ist nicht plausibel');return;}
     const f={n,brand:$('#oB').value.trim()||null,ean:$('#oE').value.replace(/\D/g,'')||null,unit:$('#oU').value,kcal:k,kj:Math.round(k*4.184),p:v('oP'),c:v('oC'),f:v('oF'),sat:v('oS'),sug:v('oZ'),fib:v('oBa'),salt:v('oSa'),src:'user',updated:F.today()};
     const pg=v('oPg'); if(pg) f.portion={g:pg,label:$('#oPl').value||'1 Portion'};
     const macro=(f.p||0)+(f.c||0)+(f.f||0); if(macro>100){toast('Eiweiß+KH+Fett > 100 g – bitte prüfen');return;}
-    const saved=await F.saveCustom(f); toast('Gespeichert'); foodSheet(saved); };
+    try{const saved=await F.saveCustom(f); toast('Gespeichert'); foodSheet(saved);}catch(e){toast('Das Gerät konnte das Produkt nicht speichern.');} };
 }
 
 // ---------- Rezept ----------
@@ -465,20 +467,21 @@ const FS_COL=['#e11d2e','#ffb020','#22c55e','#3b82f6','#a855f7','#14b8a6'];
 let fsPlate=+(localStorage.getItem('dmc_fs_plate')||26);
 $('#aPhoto').onclick=fsStart;
 async function fsStart(){
-  if(!window.FoodScan){ toast('Foto-Scan lädt noch – bitte gleich nochmal'); return; }
-  const cached=await FoodScan.isCached(); let mb='';
-  if(!cached){ const sz=await FoodScan.modelSize(); mb=sz?` (${Math.round(sz/1048576)} MB, einmalig – WLAN empfohlen)`:''; }
+  const cached=window.FoodScan&&await fsWithin(FoodScan.isCached(),300,false);
+  const mb=cached?'':'<br><span class="small">Bildmodell beim ersten Start ca. 85 MB</span>';
   openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
-    <p class="small mut" style="margin:0 0 8px">Teller <b>von oben</b>, ganz im Bild · KI läuft nur auf deinem Handy.</p>
+    <button class="pri" id="packageOpen" style="width:100%;margin:6px 0 12px;padding:14px">Verpackung scannen</button>
+    <p class="small mut" style="margin:0 0 8px">Für ein Gericht den Teller von oben fotografieren.</p>
     <div class="fsplate">${[[20,'S · 20 cm'],[26,'M · 26 cm'],[30,'L · 30 cm']].map(([v,l])=>`<button data-pl="${v}" class="${fsPlate===v?'on':''}">${l}</button>`).join('')}</div>
     <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden><input type="file" id="ocrFile" accept="image/*" capture="environment" hidden>
-    <button class="pri" id="fsCam" style="width:100%;margin-top:6px;padding:14px">📸 Foto aufnehmen${cached?'':`<br><span class="small">${mb.replace(/^ \(|\)$/g,'')}</span>`}</button>
+    <button id="fsCam" style="width:100%;margin-top:6px;padding:14px">Gericht fotografieren${mb}</button>
     <div class="row" style="gap:6px;margin-top:6px"><button id="fsPick" style="flex:1">🖼️ Galerie</button><button id="ocrBtn" style="flex:1">📄 Nährwerttabelle</button></div>
     <details class="small mut" style="margin-top:10px"><summary>Genauigkeit & Technik</summary><div id="fsInfo">…</div></details>
     ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button>${window.FOODSCAN_AI?`<div class="row" style="gap:6px;margin-top:6px"><button id="fsCode" style="flex:1">🔑 Test-Code</button><button id="fsMst" style="flex:1">👑 Master</button></div>`:''}</details>`:''}`);
   if($('#fsCode')) $('#fsCode').onclick=fsCodeSheet; if($('#fsMst')) $('#fsMst').onclick=fsMaster;
   if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats; if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
   $$('#sheetBody [data-pl]').forEach(b=>b.onclick=()=>{ fsPlate=+b.dataset.pl; localStorage.setItem('dmc_fs_plate',fsPlate); $$('#sheetBody [data-pl]').forEach(x=>x.classList.toggle('on',x===b)); });
+  $('#packageOpen').onclick=packageStart;
   $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
   $('#ocrBtn').onclick=()=>$('#ocrFile').click(); $('#ocrFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) ocrRun(f); };
   $('#fsFile').onchange=$('#fsGal').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) fsRun(f); };
@@ -575,20 +578,182 @@ function fsWithin(promise,ms,fallback){
   return Promise.race([promise.catch(()=>fallback),new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),ms);})])
     .finally(()=>clearTimeout(timer));
 }
-async function fsBarcodeProduct(photo){
+async function packageBarcode(photo){
   const reader=await barcodeReader();
+  const canvas=await photo.canvas(1500);
   try{
-    const canvas=await photo.canvas(1500);
     const pixels=new ZXing.HTMLCanvasElementLuminanceSource(canvas);
-    const code=reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(pixels))).getText();
-    const product=F.lookupBarcode(code).then(food=>{
-      const label=food&&fsDrinkLabel([food.brand,food.n].filter(Boolean).join(' '));
-      const isDrink=food&&(food.unit==='ml'||label?.branded);
-      return {code,food:isDrink&&F.nutrients(food,100).kcal!=null?food:null,label};
-    }).catch(()=>({code,food:null}));
-    return {code,product};
+    return reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(pixels))).getText();
   }catch(e){ return null; }
 }
+async function fsBarcodeProduct(photo){
+  const code=await packageBarcode(photo);
+  if(!code) return null;
+  const product=F.lookupBarcode(code).then(food=>{
+    const label=food&&fsDrinkLabel([food.brand,food.n].filter(Boolean).join(' '));
+    const isDrink=food&&(food.unit==='ml'||label?.branded);
+    return {code,food:isDrink&&F.nutrients(food,100).kcal!=null?food:null,label};
+  }).catch(()=>({code,food:null}));
+  return {code,product};
+}
+
+function packageStart(){
+  openSheet(`<h2>Verpackung scannen</h2>
+    <p class="small mut">Halte Barcode oder Produktname gut lesbar ins Bild. Das Foto wird auf deinem Gerät ausgewertet.</p>
+    <input type="file" id="pkgCamFile" accept="image/*" capture="environment" hidden>
+    <input type="file" id="pkgGalleryFile" accept="image/*" hidden>
+    <button class="pri" id="pkgCam" style="width:100%">Verpackung fotografieren</button>
+    <button id="pkgGallery" style="width:100%;margin-top:6px">Foto aus Galerie wählen</button>
+    <button id="pkgManual" style="width:100%;margin-top:6px">Produktname oder Barcode eingeben</button>`);
+  $('#sheet').scrollTop=0;
+  $('#pkgCam').onclick=()=>$('#pkgCamFile').click();
+  $('#pkgGallery').onclick=()=>$('#pkgGalleryFile').click();
+  $('#pkgManual').onclick=()=>packageResults({});
+  for(const input of [$('#pkgCamFile'),$('#pkgGalleryFile')]){
+    input.onchange=()=>{
+      const file=input.files[0];
+      input.value='';
+      if(file) packageRun(file);
+    };
+  }
+}
+
+function packageQuery(reads){
+  const lines=reads.map(text=>PackageScan.productLines([text])).find(group=>group.some(line=>line.length>=4))||[];
+  const cleaned=reads.map(read=>PackageScan.labelLines(read).join('\n'));
+  const text=cleaned.join('\n');
+  const brand=fsPhotoLabel(cleaned);
+  const expected=brand?.variant||PackageScan.variant(text);
+  if(brand?.branded){
+    const name=brand.name;
+    const qualifier=expected==='zero'?' Zero':expected==='light'?' Light':expected==='regular'?' Original':'';
+    const flavor=text.match(/\b(cherry|kirsche|vanilla|vanille|lemon|zitrone|peach|pfirsich|mango|limette|lime)\b/i);
+    return {query:name+qualifier+(flavor?' '+flavor[0]:''),brand:name,expected};
+  }
+  const joined=lines.slice(0,2).join(' ').slice(0,68);
+  const qualifier=expected==='zero'?' Zero':expected==='light'?' Light':'';
+  return {query:joined+(joined&&!PackageScan.variant(joined)?qualifier:''),expected};
+}
+
+async function packageRun(file){
+  openSheet(`<h2>Verpackung scannen</h2><p id="pkgProgress" role="status">Lese Barcode …</p>
+    <button id="pkgSkip">Manuell weitermachen</button>`);
+  const st=$('#pkgProgress');
+  const active=()=>st.isConnected&&$('#sheet').classList.contains('on');
+  const photo=fsProductPhoto(file);
+  const result={};
+  $('#pkgSkip').onclick=()=>packageResults(result);
+  try{
+    result.code=await fsWithin(packageBarcode(photo),3500,null);
+    if(!active()) return;
+    if(result.code){
+      st.textContent='Suche Barcode in Open Food Facts …';
+      const food=await fsWithin(F.lookupBarcode(result.code),6500,null);
+      if(!active()) return;
+      if(food&&F.nutrients(food,100).kcal!=null){ foodSheet(food); return; }
+      result.status=food?'Barcode gefunden. Für dieses Produkt fehlen Kalorienwerte.':'Barcode gelesen. Die Produktdaten sind gerade nicht verfügbar oder fehlen.';
+      if(food){ result.query=food.n; result.brand=food.brand; result.unit=food.unit; }
+    }
+    st.textContent='Lese den Produktnamen auf der Verpackung …';
+    const original=await photo.canvas(1700);
+    const region=PackageScan.labelRegion(original);
+    const passes=[
+      [undefined,'11',0],
+      ...(region?[[region,'11',0],[[region[0]+region[2]*.35,region[1]+region[3]*.30,region[2]*.65,region[3]*.36],'6',0]]:[]),
+      [[.13,.16,.74,.70],'6',0],
+      [undefined,'11',1],
+      [undefined,'11',-1],
+    ];
+    const reads=[], deadline=performance.now()+18000;
+    for(const [crop,mode,turn] of passes){
+      if(!active()||performance.now()>=deadline) break;
+      const image=crop||turn?photo.canvas(1600,crop,turn,5):Promise.resolve(original);
+      const data=await fsWithin(image.then(canvas=>ocrText(canvas,mode)),Math.min(reads.length?6000:12000,Math.max(1,deadline-performance.now())),null);
+      if(data?.text) reads.push(data.text);
+      const parsed=packageQuery(reads);
+      if(parsed.query) Object.assign(result,parsed);
+      if(parsed.brand&&parsed.expected) break;
+      if(!parsed.brand&&reads.length>=2&&PackageScan.productLines(reads).some(line=>line.length>=7)) break;
+    }
+    if(!active()) return;
+    result.status=result.query?'Prüfe den gelesenen Namen und wähle das passende Produkt.':result.status||'Produktname nicht eindeutig gelesen. Gib ihn ein oder fotografiere das Etikett näher.';
+    packageResults(result);
+  }catch(e){
+    if(active()) packageResults({...result,status:'Foto konnte nicht gelesen werden. Wähle ein Bild aus der Galerie oder suche manuell.'});
+  }finally{ photo.close(); }
+}
+
+function packageResults(result){
+  openSheet(`<h2>Produkt prüfen</h2>
+    <label for="pkgQuery">Produktname oder Barcode</label>
+    <form id="pkgForm" class="row"><input type="search" id="pkgQuery" value="${esc(result.query||result.code||'')}" placeholder="z. B. Coca-Cola Cherry Zero" autocomplete="off"><button class="pri" id="pkgSearch">Suchen</button></form>
+    <p id="pkgStatus" class="small mut" role="status">${esc(result.status||'Suche nach Produktname oder Barcode.')}</p>
+    <div id="pkgHits"></div>
+    <button id="pkgOwn" style="width:100%;margin-top:8px">Eigenes Produkt lokal speichern</button>
+    <button id="pkgAgain" style="width:100%;margin-top:6px">Neues Foto</button>`);
+  $('#sheet').scrollTop=0;
+  const input=$('#pkgQuery'), status=$('#pkgStatus'), hits=$('#pkgHits'), search=$('#pkgSearch');
+  let request=0;
+  $('#pkgAgain').onclick=packageStart;
+  $('#pkgOwn').onclick=()=>ownFood({n:/^\d+$/.test(input.value.trim())?'':input.value.trim(),brand:result.brand,
+    ean:result.code||(PackageScan.validCode(input.value.trim())?input.value.trim():''),unit:result.unit});
+  const run=async()=>{
+    const query=input.value.trim().slice(0,80);
+    if(query.length<2){ status.textContent='Gib mindestens zwei Zeichen oder den Barcode ein.'; return; }
+    const revision=++request;
+    const active=()=>revision===request&&input.isConnected&&$('#sheet').classList.contains('on');
+    const exact=/^\d+$/.test(query);
+    if(exact&&!PackageScan.validCode(query)){ status.textContent='Der Barcode ist unvollständig oder hat eine falsche Prüfziffer.'; return; }
+    status.textContent='Suche Produkt …';
+    hits.replaceChildren();
+    search.disabled=true;
+    try{
+      const expected=PackageScan.variant(query)||(query===result.query?result.expected:null);
+      let foods, onlineFailed=false;
+      if(exact){
+        const food=await F.lookupBarcode(query);
+        foods=food?[food]:[];
+      }else{
+        const remembered=await F.kvGet('package-choice:'+PackageScan.normalize(query),null).catch(()=>null);
+        const saved=remembered&&F.getFood(remembered);
+        const local=F.search(query,{limit:24}).filter(food=>food.src==='off'||food.src==='user');
+        const remote=saved?[]:await fsWithin(F.searchOnline(query,{timeout:6500}),8500,null);
+        onlineFailed=remote===null;
+        foods=PackageScan.rank([saved,...local,...(remote||[]).filter(food=>food.src==='off')],query,expected);
+        if(saved&&foods.includes(saved)) foods=[saved,...foods.filter(food=>food!==saved)];
+        const known=fsDrinkLabel(query);
+        if(known?.variant&&known.values[known.variant]&&PackageScan.normalize(query)===PackageScan.normalize(known.name+' '+(known.variant==='regular'?'Original':known.variant))){
+          const generic=fsDrinkFood(known,known.variant);
+          if(generic) foods.unshift(generic);
+        }
+      }
+      if(!active()) return;
+      status.textContent=foods.length?'Wähle die Variante auf deiner Packung.':onlineFailed?'Online-Suche nicht erreichbar und kein lokaler Treffer. Du kannst das Produkt lokal speichern.':'Kein passender Treffer. Prüfe die Schreibweise oder speichere das Produkt lokal.';
+      for(const food of foods){
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.style.cssText='display:block;width:100%;margin-bottom:6px;text-align:left';
+        const kcal=F.nutrients(food,100).kcal;
+        btn.textContent=[food.n,food.brand,food.src==='est'?'Standardvariante':null,kcal==null?'Kalorien fehlen':fmt(kcal,1)+' kcal / 100 '+food.unit].filter(Boolean).join(' · ');
+        btn.onclick=async()=>{
+          if(!active()) return;
+          if(kcal==null){ ownFood({n:food.n,brand:food.brand,ean:food.ean,unit:food.unit}); return; }
+          await F.cacheProduct(food).catch(()=>{});
+          if(!exact&&F.getFood(food.id)) await F.kvSet('package-choice:'+PackageScan.normalize(query),food.id).catch(()=>{});
+          if(active()) foodSheet(food);
+        };
+        hits.append(btn);
+      }
+    }catch(e){
+      if(active()) status.textContent=e.message==='offline'?'Offline ist kein Produkteintrag für diesen Barcode verfügbar.':'Suche derzeit nicht erreichbar. Du kannst das Produkt trotzdem lokal speichern.';
+    }finally{
+      if(active()) search.disabled=false;
+    }
+  };
+  $('#pkgForm').onsubmit=e=>{e.preventDefault();run();};
+  if(result.query) run();
+}
+
 function fsDrinkFood(drink,variant,base){
   const value=drink.values[variant];
   if(typeof value==='string'){
@@ -605,7 +770,8 @@ function fsDrinkFood(drink,variant,base){
   return {id:'fs-drink:'+drink.name.toLowerCase()+':'+variant,n:name,src:'est',unit:'ml',kcal,sug,c:sug,p:0,f:0,approximate:!Array.isArray(value)};
 }
 async function fsRun(file){
-  openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Lese Etikett und Barcode …</p>`);
+  openSheet(`<h2 style="margin:0">📸 Analysiere …</h2><div class="fsbar"><i id="fsBar"></i></div><p class="small mut" id="fsSt">Lese Etikett und Barcode …</p><button id="fsAsPackage">Als Verpackung auswerten</button>`);
+  $('#fsAsPackage').onclick=()=>packageRun(file);
   const status=$('#fsSt'), progress=$('#fsBar');
   const active=()=>status.isConnected&&$('#sheet').classList.contains('on');
   const photo=fsProductPhoto(file);
@@ -659,8 +825,9 @@ async function fsRun(file){
     fsResult(result);
   }catch(e){
     if(!active()) return;
-    openSheet(`<h2>Foto-Scan</h2><p class="mut">Foto konnte nicht ausgewertet werden (${esc(String(e&&e.message||e).slice(0,100))}).</p><button class="pri" id="fsAgain" style="width:100%">Neues Foto</button>`);
+    openSheet(`<h2>Foto-Scan</h2><p class="mut">Foto konnte nicht ausgewertet werden (${esc(String(e&&e.message||e).slice(0,100))}).</p><button class="pri" id="fsAgain" style="width:100%">Neues Foto</button><button id="fsPackageFallback" style="width:100%;margin-top:6px">Als Verpackung auswerten</button>`);
     $('#fsAgain').onclick=fsStart;
+    $('#fsPackageFallback').onclick=()=>packageRun(file);
   }finally{ photo.close(); }
 }
 function fsResult(res){
@@ -945,16 +1112,37 @@ let ocrProgress=null;
 function ocrText(file,psm,onProgress){
   const job=ocrQueue.then(async()=>{
     ocrProgress=onProgress;
-    try{
+    let timeout,expired=false;
+    const execute=async()=>{
       if(!window.Tesseract) await loadScript('foodscan/vendor/ocr/tesseract.min.js');
+      if(expired) return null;
       const base=new URL('foodscan/vendor/ocr/',location.href).href;
-      if(!ocrWorker) ocrWorker=await Tesseract.createWorker(['deu','eng'],1,{
-        workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,logger:m=>ocrProgress?.(m)
-      });
-      await ocrWorker.setParameters({tessedit_pageseg_mode:psm});
-      const {data}=await ocrWorker.recognize(file instanceof HTMLCanvasElement?file:await ocrPrep(file));
+      if(!ocrWorker){
+        const worker=await Tesseract.createWorker(['deu','eng'],1,{
+          workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,logger:m=>ocrProgress?.(m)
+        });
+        if(expired){ await worker.terminate(); return null; }
+        ocrWorker=worker;
+      }
+      const worker=ocrWorker;
+      await worker.setParameters({tessedit_pageseg_mode:psm});
+      if(expired) return null;
+      const image=file instanceof HTMLCanvasElement?file:await ocrPrep(file);
+      if(expired) return null;
+      const {data}=await worker.recognize(image);
       return data;
-    }finally{ ocrProgress=null; }
+    };
+    try{
+      return await Promise.race([execute(),new Promise((resolve,reject)=>{
+        timeout=setTimeout(()=>{
+          expired=true;
+          const worker=ocrWorker;
+          ocrWorker=null;
+          worker?.terminate().catch(()=>{});
+          reject(new Error('Texterkennung hat zu lange gedauert'));
+        },22000);
+      })]);
+    }finally{ clearTimeout(timeout); ocrProgress=null; }
   });
   ocrQueue=job.catch(()=>{});
   return job;
