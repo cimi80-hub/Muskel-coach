@@ -713,6 +713,10 @@ export default {
     try {
       if (url.pathname === '/' && req.method === 'GET') return new Response('Dr. Muskel Coach Server läuft', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req, env) } });
       if (url.pathname === '/nutrition-camera' && req.method === 'GET') return await nutritionCameraStatus(req, env);
+      if (url.pathname === '/license-mode' && req.method === 'GET') {
+        const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'license_sale'").first();
+        return json(req, env, {ok:true,mode:row?.value===1?'sale':'free'});
+      }
       if (url.pathname === '/tester-signup' && req.method === 'GET') {
         return json(req, env, { ok: true, ...await testerSpots(env.DB) });
       }
@@ -753,6 +757,12 @@ export default {
         const a = await isAdmin(req, env);
         if (a === 'locked') return json(req, env, { ok: false, error: 'locked' }, 429);
         if (a !== 'ok') return json(req, env, { ok: false, error: 'unauthorized' }, 401);
+        if (url.pathname === '/admin/license-mode' && req.method === 'POST') {
+          const body=await req.json().catch(()=>null);
+          if(!body||!['free','sale'].includes(body.mode)) return json(req,env,{ok:false,error:'invalid_mode'},400);
+          await env.DB.prepare("INSERT INTO app_settings (key,value) VALUES ('license_sale',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.mode==='sale'?1:0).run();
+          return json(req,env,{ok:true,mode:body.mode});
+        }
         if (url.pathname === '/admin/nutrition-camera' && req.method === 'POST') {
           const body = await req.json().catch(() => null);
           if (typeof body?.enabled !== 'boolean') return json(req, env, { error: 'invalid' }, 400);
