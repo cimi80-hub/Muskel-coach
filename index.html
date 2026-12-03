@@ -1074,11 +1074,12 @@ const MC=(function(){ const H='1o8nfmawtnm', TRIAL=10, D=864e5;
   const ck=(document.cookie.match(/(?:^|; )mc_trial=(\d+)/)||[])[1]; if(ck&&(!st||+ck<st)) st=+ck;
   if(!st) st=Date.now();
   const left=Math.max(0,TRIAL-Math.floor((Date.now()-st)/D));
-  const o={H,TRIAL,YEAR,unlocked:true,expired:false,until:0,kind:'master',daysLeft:Infinity,start:st,left:0,trial:false,pro:true}; // Öffentliche kostenlose Vollversion
+  const saleMode=(()=>{try{return sessionStorage.getItem('mc_license_mode')==='sale';}catch(e){return false;}})();
+  const o={H,TRIAL,YEAR,unlocked:saleMode?unlocked:true,expired:saleMode?expired:false,until:saleMode?until:0,kind:saleMode?kind:'master',daysLeft:saleMode?daysLeft:Infinity,start:st,left:saleMode?left:0,trial:saleMode?!unlocked&&!expired&&left>0:false,pro:saleMode?(unlocked||(!expired&&left>0)):true};
   /* Entwickler-Vorschau: nur auf freigeschalteten Geräten, nur zum Ansehen (kann nichts freischalten) */
   let pv=''; try{ pv=localStorage.getItem('mc_dev_view')||''; }catch(e){}
   o.real={unlocked,kind,until,daysLeft}; o.preview='';
-  if(false&&['basic','trial','expired','renew'].includes(pv)){ o.preview=pv;
+  if(saleMode&&unlocked&&['basic','trial','expired','renew'].includes(pv)){ o.preview=pv;
     if(pv==='renew'){ o.kind='code'; o.daysLeft=5; o.until=Date.now()+5*D; }
     else { o.unlocked=false; o.expired=pv==='expired'; o.left=pv==='trial'?7:0; o.trial=pv==='trial'; o.pro=pv==='trial'; } }
   o.grant=(k,months)=>{ try{ localStorage.removeItem('mc_dev_view'); }catch(e){} const now=Date.now(); const base=Math.max(now,(unlocked&&kind!=='master'?until:0));
@@ -1094,6 +1095,24 @@ const MC=(function(){ const H='1o8nfmawtnm', TRIAL=10, D=864e5;
       if(!v||v>st){ idbPut(st); return; }
       if(v<st){ o.persist(v,false); const nl=Math.max(0,TRIAL-Math.floor((Date.now()-v)/D)); if(!unlocked&&(nl>0)!==(left>0)) location.reload(); } }; }catch(e){} }; }catch(e){}
   return o; })();
+
+
+// Globaler Lizenzmodus: Server ist maßgeblich; bei Fehler bleibt die App kostenlos.
+// Eine Verkaufseinstellung wird nur nach erfolgreicher Serverabfrage in dieser Sitzung verwendet.
+(function(){
+  const endpoint='https://muskel-coach-server.cimi80.workers.dev/license-mode';
+  async function refreshLicense(){
+    let mode='free';
+    try{
+      const c=new AbortController(), t=setTimeout(()=>c.abort(),6500);
+      try{const r=await fetch(endpoint,{cache:'no-store',signal:c.signal});if(r.ok){const j=await r.json();if(j.ok===true&&j.mode==='sale')mode='sale';}}finally{clearTimeout(t);}
+    }catch(e){}
+    let prev='free';try{prev=sessionStorage.getItem('mc_license_mode')||'free';sessionStorage.setItem('mc_license_mode',mode);}catch(e){}
+    if(prev!==mode) location.reload();
+  }
+  refreshLicense();
+  setInterval(refreshLicense,60000);
+})();
 
 /* ===== Nutzer-Zähler (anonym) & Einmal-Codes ===== */
 const CNT={ns:'muskel-coach-cimi80', base:'https://abacus.jasoncameron.dev'};
@@ -5433,7 +5452,7 @@ updResume();
 /* tawk: Chat-ID aus tawk.to (Format 'xxxxxxxx/yyyyyyy'), leer = kein Chat */
 /* Angebot: old = alter Preis (durchgestrichen), sale = Name der Aktion. Angebot beenden: old:'' und sale:'' setzen. */
 /* stripe: Zahlungslink aus Stripe (Preis dort einstellen – bei Preisänderung neuen Link eintragen) */
-const BUY={ price:'19,99 €', old:'24,99 €', get sale(){return LX('Premium-Angebot','Premium offer');}, pct:20, stripe:'', paypal:'', whatsapp:'', tawk:'6b02bbae04d1f13cac8bfb30/1k81aq8bi', name:'Dr. Muskel Coach' };
+const BUY={ price:'19,99 €', old:'24,99 €', get sale(){return LX('Premium-Angebot','Premium offer');}, pct:20, stripe:'https://buy.stripe.com/bJe7sEgab7nv5CgcSz8so03', paypal:'', whatsapp:'', tawk:'6b02bbae04d1f13cac8bfb30/1k81aq8bi', name:'Dr. Muskel Coach' };
 function mcOrderNo(){ let o=''; try{ o=localStorage.getItem('mc_order')||''; }catch(e){} if(!/^MC-\d{5}$/.test(o)){ const a=new Uint32Array(1); crypto.getRandomValues(a); o='MC-'+String(10000+a[0]%90000); try{ localStorage.setItem('mc_order',o); }catch(e){} } return o; }
 function mcBuyUrl(){ return BUY.stripe?BUY.stripe+(BUY.stripe.includes('?')?'&':'?')+'client_reference_id='+encodeURIComponent(mcOrderNo())+'&locale='+(LANG==='en'?'en':'de'):''; }
 /* Premium-Angebot ohne festgelegtes Ablaufdatum */
@@ -5815,13 +5834,23 @@ async function nutritionCameraAdmin(scan) {
   button.onclick=()=>update(typeof enabled==='boolean');
   await update(false);
 }
+
+async function licenseModeAdmin(){
+ const status=$('licenseModeStatus'),button=$('licenseModeSwitch');if(!status||!button)return;
+ let current=null;
+ async function get(){const r=await fetch(API_URL+'/license-mode',{cache:'no-store'});if(!r.ok)throw Error('Server nicht erreichbar');const j=await r.json();if(j.ok!==true||!['free','sale'].includes(j.mode))throw Error('Serverversion unterstützt den Schalter noch nicht');return j.mode;}
+ async function refresh(){button.disabled=true;try{current=await get();status.textContent='Weltweit aktiv: '+(current==='free'?'Kostenlose Vollversion':'Verkaufsmodus');button.textContent=current==='free'?'Verkaufsmodus aktivieren':'Kostenlose Vollversion aktivieren';button.disabled=false;}catch(e){status.textContent=e.message;button.textContent='Nicht verfügbar';}}
+ button.onclick=async()=>{if(!current)return;const next=current==='free'?'sale':'free';if(!confirm('Weltweit '+(next==='sale'?'Verkaufsmodus mit Stripe und Testphase':'kostenlose Vollversion')+' aktivieren?'))return;button.disabled=true;status.textContent='Änderung wird gespeichert …';try{const r=await fetch(API_URL+'/admin/license-mode',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},body:JSON.stringify({mode:next})});if(!r.ok)throw Error('Server hat die Änderung abgelehnt ('+r.status+')');const j=await r.json();if(j.ok!==true||j.mode!==next)throw Error('Änderung nicht bestätigt');await refresh();toast2('Weltweiter Modus gespeichert');}catch(e){status.textContent=e.message;button.disabled=false;}};
+ await refresh();
+}
+
 function apiBoxRender(){ const b=$('apiBox'); if(!b) return;
   if(!apiKey()){ b.innerHTML=`<b>🔑 ${LX('Server-Schlüssel','Server key')}</b><p class="muted" style="margin:4px 0 8px">${LX('Für Statistik, Bewertungen und Codes vom eigenen Server. Wird vom Server geprüft und nur bis zum Schließen der App gemerkt.','For statistics, ratings and codes from your own server. Checked by the server and remembered only until the app is closed.')}</p><form id="apiKeyF" autocomplete="off"><input type="password" id="apiKeyIn" class="devin" style="letter-spacing:2px;font-size:16px" placeholder="${LX('Admin-Schlüssel','Admin key')}" autocomplete="off"><div class="fberr" id="apiKeyErr"></div><button class="savebtn" type="submit">${LX('Verbinden','Connect')}</button></form>`;
     $('apiKeyF').onsubmit=e=>{ e.preventDefault(); const k=$('apiKeyIn').value.trim(); if(!k) return; try{ sessionStorage.setItem('mc_api_key',k); }catch(x){} DEVA.fallback=false; apiBoxRender(); devStats(true); fbAdminRender(); }; return; }
   b.innerHTML=`<div class="apirow"><span id="devUpd"></span><button class="iconbtn" id="apiRef" aria-label="Aktualisieren">🔄</button><button class="iconbtn" id="apiOut" aria-label="Abmelden">🔒</button></div>
     <div style="margin:10px 0">${[['barcode','Barcode-Scan'],['photo','Foto-Scan']].map(([scan,label])=>`<div><b>${label}</b><p id="nutritionCameraStatus-${scan}" role="status">Status wird geladen …</p><button type="button" class="savebtn sec2" id="nutritionCameraToggle-${scan}" disabled>Status laden</button></div>`).join('')}</div>
-    <details class="apiimp"><summary>📥 Altdaten aus Abacus übernehmen</summary><p class="muted" style="margin:6px 0">Liest einmalig alle bisherigen Zähler (Gesamtzahlen, jeder Tag, Länder, Sicherheitsprotokoll, deine Codes) und übernimmt sie. Dauert wegen des Abacus-Limits einige Minuten – App so lange geöffnet lassen. Kann gefahrlos wiederholt werden: Werte werden nur erhöht, nie verringert oder doppelt gezählt.</p><button class="savebtn sec2" id="apiImp">Import starten</button><div id="apiImpSt" class="muted" style="margin-top:6px"></div></details>`;
-  $('apiRef').onclick=()=>devStats(true); $('apiOut').onclick=apiLogout; $('apiImp').onclick=apiImport; nutritionCameraAdmin('barcode'); nutritionCameraAdmin('photo'); updLine(DEVA.busy?'load':''); }
+    <div style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px"><b>Lizenz- und Verkaufssteuerung (weltweit)</b><p id="licenseModeStatus" role="status">Serverstatus wird geprüft …</p><button class="savebtn sec2" id="licenseModeSwitch" disabled>Bitte warten …</button><p class="muted" style="font-size:12px">Umschalten wirkt für alle Geräte nach der nächsten Serverabfrage (spätestens etwa 60 Sekunden bei geöffneter App). Bei Serverausfall bleibt die App kostenlos.</p></div><details class="apiimp"><summary>📥 Altdaten aus Abacus übernehmen</summary><p class="muted" style="margin:6px 0">Liest einmalig alle bisherigen Zähler (Gesamtzahlen, jeder Tag, Länder, Sicherheitsprotokoll, deine Codes) und übernimmt sie. Dauert wegen des Abacus-Limits einige Minuten – App so lange geöffnet lassen. Kann gefahrlos wiederholt werden: Werte werden nur erhöht, nie verringert oder doppelt gezählt.</p><button class="savebtn sec2" id="apiImp">Import starten</button><div id="apiImpSt" class="muted" style="margin-top:6px"></div></details>`;
+  $('apiRef').onclick=()=>devStats(true); $('apiOut').onclick=apiLogout; $('apiImp').onclick=apiImport; nutritionCameraAdmin('barcode'); nutritionCameraAdmin('photo'); licenseModeAdmin(); updLine(DEVA.busy?'load':''); }
 function updLine(state){ const e=$('devUpd'); if(!e) return; const D=apiCache(); const tm=D&&D.at?new Date(D.at).toLocaleTimeString('de-DE'):null;
   e.innerHTML=state==='load'?`⏳ Wird aktualisiert …${tm?' <small>(Stand '+tm+')</small>':''}`
     :state==='err'?`⚠️ Server gerade nicht erreichbar${tm?' – angezeigt: Stand '+tm:''}`
