@@ -12,6 +12,7 @@
  * Statistik: nur anonyme Zähler (Schlüssel → Zahl), z. B. „heute aktiv“, Länder-Zähler. Keine Geräte-IDs.
  * Keine IP-Adressen. Für den Spamschutz wird ein Einweg-Hash (IP + SALT + Tag) max. 48 h gehalten.
  */
+import { handleAuth, handleAdminAccounts, stripeWebhook, getMode, setMode, reminders } from './accounts.js';
 const LIMIT_HOUR = 3;        // Einsendungen je Gerät/Netz pro Stunde
 const LIMIT_DAY = 10;        // … pro Tag
 const ADMIN_FAIL_LIMIT = 10; // falsche Admin-Versuche pro Stunde je Netz
@@ -704,7 +705,13 @@ async function nutritionCameraStatus(req, env) {
   return json(req, env, { enabled: setting?.value === 1, separate: true });
 }
 
+const H = { json, clientKey, countSince, cors };
 export default {
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    await ensureSchema(env.DB);
+    ctx.waitUntil(reminders(env).catch(() => {}));
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
@@ -713,10 +720,13 @@ export default {
     try {
       if (url.pathname === '/' && req.method === 'GET') return new Response('Dr. Muskel Coach Server läuft', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req, env) } });
       if (url.pathname === '/nutrition-camera' && req.method === 'GET') return await nutritionCameraStatus(req, env);
-      if (url.pathname === '/license-mode' && req.method === 'GET') {
-        const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'license_sale'").first();
-        return json(req, env, {ok:true,mode:row?.value===1?'sale':'free'});
+      if (url.pathname === '/license-mode' && req.method === 'GET') return json(req, env, { ok: true, ...(await getMode(env.DB)) });
+      if (url.pathname.startsWith('/auth/')) {
+        const o = req.headers.get('Origin');
+        if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
+        return await handleAuth(req, env, url, H);
       }
+      if (url.pathname === '/stripe/webhook' && req.method === 'POST') return await stripeWebhook(req, env, H);
       if (url.pathname === '/tester-signup' && req.method === 'GET') {
         return json(req, env, { ok: true, ...await testerSpots(env.DB) });
       }
@@ -758,10 +768,12 @@ export default {
         if (a === 'locked') return json(req, env, { ok: false, error: 'locked' }, 429);
         if (a !== 'ok') return json(req, env, { ok: false, error: 'unauthorized' }, 401);
         if (url.pathname === '/admin/license-mode' && req.method === 'POST') {
-          const body=await req.json().catch(()=>null);
-          if(!body||!['free','sale'].includes(body.mode)) return json(req,env,{ok:false,error:'invalid_mode'},400);
-          await env.DB.prepare("INSERT INTO app_settings (key,value) VALUES ('license_sale',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(body.mode==='sale'?1:0).run();
-          return json(req,env,{ok:true,mode:body.mode});
+          const body = await req.json().catch(() => null);
+          if (!body || !['free', 'sale'].includes(body.mode)) return json(req, env, { ok: false, error: 'invalid_mode' }, 400);
+          return json(req, env, { ok: true, ...(await setMode(env.DB, body.mode)) });
+        }
+        if (url.pathname.startsWith('/admin/accounts') || url.pathname === '/admin/payments' || url.pathname === '/admin/run-reminders') {
+          const r = await handleAdminAccounts(req, env, url, H); if (r) return r;
         }
         if (url.pathname === '/admin/nutrition-camera' && req.method === 'POST') {
           const body = await req.json().catch(() => null);
@@ -785,7 +797,7 @@ export default {
       }
       return json(req, env, { ok: false, error: 'not_found' }, 404);
     } catch (e) {
-      return json(req, env, { ok: false, error: 'server' }, 500);
+      return json(req, env, { ok: false, error: 'server', ...(env.STAGING ? { detail: String(e && e.stack || e).slice(0, 400) } : {}) }, 500);
     }
   },
 };

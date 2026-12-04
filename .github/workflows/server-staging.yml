@@ -1,0 +1,84 @@
+name: Testserver (Konten & Lizenzen) prüfen
+# Eigener Test-Worker + eigene Test-Datenbank – berührt den Live-Server und die Live-Datenbank NICHT.
+# Alle Mails gehen ausschließlich ins Testpostfach (MAIL_REDIRECT), nie an echte Kunden.
+# Mit Secret MC_SMTP_PASS: echter Versand über netcup + Empfangsprüfung per IMAP. Ohne: Tests ohne Mailteil.
+on:
+  push:
+    branches: [feature/konten-lizenzen]
+    paths: ['worker/**', 'tests/**', '.github/workflows/server-staging.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: server-staging
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MC_SMTP_PASS: ${{ secrets.MC_SMTP_PASS }}
+      NAME: muskel-coach-staging
+      DBNAME: muskel-coach-db-staging
+      TESTBOX: muskel.coach@cimi3.de
+    steps:
+      - name: Werte bereinigen
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do t=$(printf '%s' "${!v}" | tr -d '[:space:]"'"'"); echo "::add-mask::$t"; echo "$v=$t" >> $GITHUB_ENV; done
+          # Testschlüssel nur für diesen Lauf
+          ak=$(openssl rand -hex 24); wh="whsec_test_$(openssl rand -hex 16)"; echo "::add-mask::$ak"; echo "::add-mask::$wh"
+          echo "STG_ADMIN=$ak" >> $GITHUB_ENV; echo "STG_WHSEC=$wh" >> $GITHUB_ENV
+          if [ -n "$MC_SMTP_PASS" ]; then echo "MAILBOX=imap" >> $GITHUB_ENV; else echo "MAILBOX=none" >> $GITHUB_ENV; echo "::warning::MC_SMTP_PASS fehlt – Mailtests werden übersprungen"; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Wrangler
+        run: npm i -g wrangler@4 >/dev/null 2>&1 && wrangler --version
+      - name: Test-Datenbank (frisch für jeden Lauf)
+        run: |
+          id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1)
+          if [ -n "$id" ]; then wrangler d1 delete "$DBNAME" -y >/dev/null; fi
+          wrangler d1 create "$DBNAME" --location weur >/dev/null
+          id=$(wrangler d1 list --json | jq -r --arg n "$DBNAME" '.[]|select(.name==$n)|.uuid' | head -1)
+          [ -n "$id" ] || { echo "::error::Test-Datenbank fehlt"; exit 1; }
+          echo "DBID=$id" >> $GITHUB_ENV
+          SUB=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -r '.result.subdomain')
+          echo "URL=https://$NAME.$SUB.workers.dev" >> $GITHUB_ENV
+      - name: Test-Worker veröffentlichen
+        run: |
+          cat > wrangler.toml <<TOML
+          name = "$NAME"
+          main = "worker/muskel-worker.js"
+          compatibility_date = "2025-09-01"
+          workers_dev = true
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$DBNAME"
+          database_id = "$DBID"
+          [vars]
+          STAGING = "1"
+          MAIL_REDIRECT = "$TESTBOX"
+          SMTP_USER = "$TESTBOX"
+          SMTP_HOST = "mxf929.netcup.net"
+          SMTP_PORT = "465"
+          REG_PER_HOUR = "40"
+          APP_URL = "https://cimi80-hub.github.io/Muskel-coach/"
+          TOML
+          wrangler deploy
+          printf '%s' "$STG_ADMIN" | wrangler secret put ADMIN_KEY --name "$NAME"
+          printf '%s' "$STG_WHSEC" | wrangler secret put STRIPE_WEBHOOK_SECRET --name "$NAME"
+          openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME"
+          if [ -n "$MC_SMTP_PASS" ]; then printf '%s' "$MC_SMTP_PASS" | tr -d '\r\n' | wrangler secret put SMTP_PASS --name "$NAME"; fi
+          for i in $(seq 1 12); do t=$(curl -s "$URL/" || true); [ "$t" = "Dr. Muskel Coach Server läuft" ] && break; sleep 5; done; echo "Antwort: $t"
+      - name: Ende-zu-Ende-Tests (Konten, Lizenz, Modi, Stripe-Testmodus, Admin, Mail)
+        env:
+          IMAP_USER: muskel.coach@cimi3.de
+          IMAP_PASS: ${{ secrets.MC_SMTP_PASS }}
+        run: |
+          sleep 5
+          set +e; BASE="$URL" ADMIN_KEY="$STG_ADMIN" STRIPE_WHSEC="$STG_WHSEC" python3 -u tests/e2e_accounts.py > e2e.log 2>&1; rc=$?; set -e; cat e2e.log
+          { echo "### 🧪 Testserver – Ende-zu-Ende ($MAILBOX)"; echo '```'; grep -E "^(✅|❌|⏭)|Tests bestanden|aufgeräumt" e2e.log; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          exit $rc
+      - name: Test-Worker wieder entfernen (Datenbank bleibt bis zum nächsten Lauf)
+        if: always()
+        run: wrangler delete --name "$NAME" --force >/dev/null 2>&1 || wrangler delete "$NAME" --force >/dev/null 2>&1 || true

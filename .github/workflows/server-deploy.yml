@@ -1,6 +1,7 @@
 name: Server bereitstellen (Cloudflare)
 # Legt bei Cloudflare die Datenbank an, veröffentlicht worker/muskel-worker.js und setzt die Geheimnisse.
 # Benötigte Repository-Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, MC_ADMIN_KEY (mind. 12 Zeichen)
+# Optional: MC_SMTP_PASS (Postfach muskel.coach@cimi3.de → Mails), STRIPE_WEBHOOK_SECRET (whsec_… → Zahlungen automatisch dem Konto zuordnen)
 on:
   push:
     branches: [main, stats-cloudflare]
@@ -19,6 +20,8 @@ jobs:
       FDC_API_KEY: ${{ secrets.FDC_API_KEY }}
       AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
       AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+      MC_SMTP_PASS: ${{ secrets.MC_SMTP_PASS }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
       NAME: muskel-coach-server
       DBNAME: muskel-coach-db
     steps:
@@ -69,6 +72,13 @@ jobs:
           fi
           [ -n "$sub" ] || { echo "::error::Keine workers.dev-Adresse"; exit 1; }
           echo "SUB=$sub" >> $GITHUB_ENV
+      - name: Sicherung vor dem Deploy (D1-Wiederherstellungspunkt)
+        if: env.READY == '1'
+        run: |
+          # Zeitpunkt + Bookmark festhalten: Wiederherstellung mit  wrangler d1 time-travel restore muskel-coach-db --timestamp=<Zeit>
+          echo "BACKUP_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV
+          { echo "### 🛟 Sicherung vor Deploy $(date -u +%FT%TZ)"; echo '```'; wrangler d1 time-travel info "$DBNAME" 2>&1 | grep -viE "wrangler|─|^$" | tail -4; echo '```'; } | tee -a $GITHUB_STEP_SUMMARY
+          for t in accounts feedback codes tester_signup app_settings fr_members; do n=$(wrangler d1 execute "$DBNAME" --remote --json --command "SELECT COUNT(*) AS n FROM $t" 2>/dev/null | jq -r '.[0].results[0].n' 2>/dev/null || echo "-"); echo "| $t | $n |" | tee -a $GITHUB_STEP_SUMMARY; done
       - name: Worker veröffentlichen
         if: env.READY == '1'
         run: |
@@ -81,6 +91,13 @@ jobs:
           binding = "DB"
           database_name = "$DBNAME"
           database_id = "$DBID"
+          [vars]
+          SMTP_USER = "muskel.coach@cimi3.de"
+          SMTP_HOST = "mxf929.netcup.net"
+          SMTP_PORT = "465"
+          APP_URL = "https://cimi80-hub.github.io/Muskel-coach/"
+          [triggers]
+          crons = ["23 6 * * *"]
           TOML
           wrangler deploy
       - name: Geheimnisse setzen
@@ -89,6 +106,8 @@ jobs:
           printf '%s' "$MC_ADMIN_KEY" | wrangler secret put ADMIN_KEY --name "$NAME"
           if [ -n "$AZURE_SPEECH_KEY" ]; then printf '%s' "$AZURE_SPEECH_KEY" | tr -d ' \r\n' | wrangler secret put AZURE_SPEECH_KEY --name "$NAME"; printf '%s' "${AZURE_SPEECH_REGION:-westeurope}" | tr -d ' \r\n' | tr 'A-Z' 'a-z' | wrangler secret put AZURE_SPEECH_REGION --name "$NAME"; fi
           if [ -n "$FDC_API_KEY" ]; then printf '%s' "$FDC_API_KEY" | tr -d ' \r\n' | wrangler secret put FDC_API_KEY --name "$NAME"; fi
+          if [ -n "$MC_SMTP_PASS" ]; then printf '%s' "$MC_SMTP_PASS" | tr -d '\r\n' | wrangler secret put SMTP_PASS --name "$NAME"; echo "Mailversand: Passwort gesetzt"; else echo "::warning::MC_SMTP_PASS fehlt – Konten funktionieren, Mails werden noch nicht versendet"; fi
+          if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then printf '%s' "$STRIPE_WEBHOOK_SECRET" | tr -d ' \r\n' | wrangler secret put STRIPE_WEBHOOK_SECRET --name "$NAME"; fi
           if ! wrangler secret list --name "$NAME" | grep -q '"SALT"'; then openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME"; fi
       - name: Test
         if: env.READY == '1'
@@ -99,8 +118,11 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/admin/stats" -H 'Content-Type: application/json' -d '{}')
           ok=$(curl -s -X POST "$URL/admin/stats" -H "Authorization: Bearer $MC_ADMIN_KEY" -H 'Content-Type: application/json' -d '{"k":["users"]}' | jq -r '.ok')
           echo "Ohne Schlüssel: HTTP $code (erwartet 401) · mit Schlüssel: ok=$ok"
-          { echo "### ✅ Server läuft"; echo "Adresse: **$URL**"; echo "Antwort: $t · ohne Schlüssel HTTP $code · mit Schlüssel ok=$ok"; } >> $GITHUB_STEP_SUMMARY
-          [ "$t" = "Dr. Muskel Coach Server läuft" ] && [ "$code" = "401" ] && [ "$ok" = "true" ]
+          lm=$(curl -s "$URL/license-mode"); acc=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts"); me=$(curl -s -o /dev/null -w '%{http_code}' "$URL/auth/me")
+          acc2=$(curl -s "$URL/admin/accounts?limit=1" -H "Authorization: Bearer $MC_ADMIN_KEY" | jq -c '{ok,total,mode,mailConfigured}')
+          echo "Lizenzmodus: $lm · Kundenliste ohne Schlüssel HTTP $acc · /auth/me ohne Anmeldung HTTP $me · mit Schlüssel $acc2"
+          { echo "### ✅ Server läuft"; echo "Adresse: **$URL**"; echo "Antwort: $t · ohne Schlüssel HTTP $code · mit Schlüssel ok=$ok"; echo "Lizenzmodus: \`$lm\` · Kunden ohne Schlüssel HTTP $acc · Konto ohne Anmeldung HTTP $me · Kunden mit Schlüssel \`$acc2\`"; } >> $GITHUB_STEP_SUMMARY
+          [ "$t" = "Dr. Muskel Coach Server läuft" ] && [ "$code" = "401" ] && [ "$ok" = "true" ] && [ "$acc" = "401" ] && [ "$me" = "401" ] && echo "$lm" | jq -e '.ok==true' >/dev/null
       - name: Lebensmittel-Suche testen
         if: env.READY == '1'
         run: |
