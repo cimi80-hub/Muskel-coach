@@ -107,6 +107,8 @@ ok('Registrierung (kostenlos-Modus)',st==200 and j.get('ok') and j['account']['p
 ok('Kostenlos-Modus: keine Testphase gestartet (kommt über die Aktion)',j.get('account',{}).get('trial_start') is None,j)
 tokA=j.get('token'); accA=j.get('account',{}).get('id')
 ok('Bestätigungsmail verschickt',j.get('mail')=='sent',j.get('mail'))
+if j.get('mail')!='sent' and accA:
+    _st,_d=call('GET','/admin/accounts/'+accA,admin=True); print('   Mail-Protokoll:',[(m['kind'],m['ok'],m['err']) for m in (_d.get('mails') or [])][:3])
 st,j=call('POST','/auth/register',{'email':addr('a'),'password':PW}); ok('Doppelte Registrierung abgelehnt',st==409,j)
 st,j=call('POST','/auth/register',{'email':'kein-mail','password':PW}); ok('Ungültige E-Mail abgelehnt',st==400,j)
 st,j=call('POST','/auth/register',{'email':addr('x'),'password':'kurz'}); ok('Zu kurzes Passwort abgelehnt',st==400,j)

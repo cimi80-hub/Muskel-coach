@@ -78,6 +78,19 @@ jobs:
           openssl rand -hex 32 | tr -d '\n' | wrangler secret put SALT --name "$NAME"
           if [ -n "$MC_SMTP_PASS" ]; then printf '%s' "$MC_SMTP_PASS" | tr -d '\r\n' | wrangler secret put SMTP_PASS --name "$NAME"; fi
           for i in $(seq 1 12); do t=$(curl -s "$URL/" || true); [ "$t" = "Dr. Muskel Coach Server läuft" ] && break; sleep 5; done; echo "Antwort: $t"
+      - name: SMTP-Anmeldung bei netcup prüfen (ohne Mailversand)
+        if: env.MAILBOX == 'imap'
+        run: |
+          python3 - <<'PY'
+          import os,smtplib,ssl,imaplib
+          try:
+              s=smtplib.SMTP_SSL('mxf929.netcup.net',465,timeout=20,context=ssl.create_default_context()); print('SMTP verbunden:',s.ehlo()[0])
+              print('SMTP-Anmeldung:',s.login('muskel.coach@cimi3.de',os.environ['MC_SMTP_PASS'])[0]); s.quit()
+          except Exception as e: print('SMTP-Fehler:',type(e).__name__,str(e)[:160])
+          try:
+              m=imaplib.IMAP4_SSL('mxf929.netcup.net',993); print('IMAP-Anmeldung:',m.login('muskel.coach@cimi3.de',os.environ['MC_SMTP_PASS'])[0]); m.logout()
+          except Exception as e: print('IMAP-Fehler:',type(e).__name__,str(e)[:160])
+          PY
       - name: Ende-zu-Ende-Tests (Konten, Lizenz, Modi, Stripe-Testmodus, Admin, Mail)
         env:
           IMAP_USER: muskel.coach@cimi3.de
