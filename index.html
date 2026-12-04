@@ -4881,10 +4881,9 @@ function backupNag(){ const bak=localStorage.getItem('mc_bak'); if(LOG.length<3)
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-04a';
-const RELEASE='2026-12-04';
+const APP_VERSION='2026-11-30a';
+const RELEASE='2026-11-30';
 const CHANGES=[
-  ['👤','Konto & Gratisaktion','Neu: kostenloses Konto mit E-Mail-Bestätigung. Während der Gratisaktion bekommt jedes bestätigte Konto automatisch die Vollversion bis 03.12.2027 – auf allen Geräten, auf denen du dich anmeldest. Passwort vergessen? Einfach per Link zurücksetzen. Deine Trainings- und Ernährungsdaten bleiben auf deinem Gerät.'],
   ['🍑','Frauen-Training','Neues 3-Tage-Programm mit Po- und Ganzkörper-Fokus: Level Anfängerin oder Fortgeschritten, 5 Ziele (Po & Beine, Muskelaufbau, Fettabbau, Kraft, Haltung & Rumpf), 12 Wochen mit automatischer Steigerung. Optional Tagesform und Zyklus-Symptome. 23 neue Übungen mit 3D-Animation, Atmung, Anatomie und Alternativen. Jederzeit wechselbar – dein Verlauf bleibt erhalten.'],
   ['👥','Freunde & Gruppen','Trainiere gemeinsam: Lade Partner, Freunde oder eine ganze Gruppe per Link ein. Nach jedem Training seht ihr automatisch Dauer, bewegte Kilos und neue Rekorde – mit 💪🔥👏, Wochen-Rangliste, Serien und Meilensteinen. Nur mit Spitzname, jederzeit pausier- und löschbar.'],
   ['⭐','Feedback & Bewertung','Sag uns, wie dir Dr. Muskel Coach gefällt: Sterne vergeben und einen Kommentar schreiben – auf der Startseite unter „Teilen“ oder im Profil. Name ist freiwillig.'],
@@ -4932,7 +4931,6 @@ const WN_SHOW=5; /* so viele Neuigkeiten sieht man sofort, der Rest per „weite
 /* Update 2.0: im „Was ist neu“-Fenster nur die Highlights (CHANGES bleibt als Verlauf erhalten) */
 const WN_VER='2.0';
 const WN_HIGHLIGHTS=[
-  ['👤',LX('Neu: Konto – Vollversion bis 03.12.2027','New: account – full version until 03.12.2027'),LX('Kostenlos registrieren, E-Mail bestätigen, fertig – gilt auf allen deinen Geräten.','Sign up for free, confirm your e-mail, done – works on all your devices.')],
   ['🍑',LX('Neu: Frauen-Training','New: women’s training'),LX('3 Tage, 2 Level, 5 Ziele – mit Po-Fokus, 23 neuen 3D-Übungen und automatischer Steigerung.','3 days, 2 levels, 5 goals – glute focus, 23 new 3D exercises and automatic progression.')],
   ['🤖',LX('All-in-One mit KI','All-in-one with AI'),LX('Training, Ernährung, Coach und Community – alles in einer App, smart unterstützt von KI.','Training, nutrition, coach and community – all in one app, powered by AI.')],
   ['💬',LX('Persönlicher KI-Chat','Personal AI chat'),LX('Dein Personal Trainer kennt deinen Plan, deine Rekorde und deine Ernährung – frag ihn alles, auch per Sprache.','Your personal trainer knows your plan, records and nutrition – ask anything, by voice too.')],

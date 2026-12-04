@@ -14,3 +14,12 @@
 - Geändert: index.html (Frauen-Programm, 23 Übungen + 3D-Vorlagen, Profil „Keine Angabe“, Jugendschutz), coach-kb.js (11 Coach-Themen), sw.js (Cache v104).
 - Nutzerdaten: bestehende Pläne werden nur auf ausdrücklichen Tipp ersetzt (vorheriger Plan in `mc_plan_prev`, „Vorherigen Plan wiederherstellen“); Verlauf (`mc_log`) wird nie verändert.
 - Live-Server (worker/) unverändert.
+
+# Release Konten & Lizenzmodus (vorbereitet, Registrierung geschlossen) – 04.12.2026 (Cache muskel-coach-v105)
+
+- Gesicherter Live-Stand vorher: Branch `backup/live-20261204` (Commit 2212031).
+- Rollback: Actions → „Live zurücksetzen (Rollback)“ → Ref `backup/live-20261204` (Standard) – setzt App UND Server zurück.
+- Datenbank: nur neue Tabellen (accounts, sessions, auth_tokens, mail_log, lic_events, stripe_events); bestehende Tabellen unverändert. Wiederherstellungspunkt im Deploy-Protokoll.
+- App bleibt im kostenlosen Vollversionsmodus. Stripe im Live-Angebot aus (kein STRIPE_WEBHOOK_SECRET).
+- Registrierung bleibt geschlossen, bis der Workflow „Live – Mailversand prüfen & Registrierung freigeben“ den echten Mailtest besteht (braucht Secret MC_SMTP_PASS).
+- Kundenliste/CSV serverseitig gesperrt, solange MC_ADMIN_KEY kürzer als 16 Zeichen ist.
