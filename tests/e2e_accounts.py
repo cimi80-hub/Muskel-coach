@@ -67,7 +67,7 @@ def imap_cleanup():
     except Exception as e: print('Aufräumen nicht möglich:',e)
 def wait_mail(addr,kind_re,timeout=None):
     if MAILBOX=='none': return None
-    timeout=timeout or (5 if MAILBOX=='mock' else 150); t0=time.time()
+    timeout=timeout or (5 if MAILBOX=='mock' else 240); t0=time.time()
     while time.time()-t0<timeout:
         for key,subj,txt,to,x in (mails_mock() if MAILBOX=='mock' else mails_imap()):
             if key in SEEN: continue
@@ -191,7 +191,10 @@ m=wait_mail(addr('b'),r'(?i)payment|zahlung'); ok('Zahlungsbestätigung per Mail
 # --- 6. Ablauf
 st,j=call('POST','/admin/accounts/'+accB,{'action':'grant','until':time.strftime('%Y-%m-%d',time.gmtime(time.time()+5*86400))},admin=True); ok('Admin: Ablaufdatum setzen',st==200 and j.get('ok'),j)
 st,j=call('POST','/admin/run-reminders',{},admin=True); ok('Ablauf-Erinnerung läuft',st==200 and j.get('sent',0)>=1,j)
-m=wait_mail(addr('b'),r'(?i)ends on|endet am'); ok('Erinnerungsmail „endet am“',m,'keine Mail')
+m=wait_mail(addr('b'),r'(?i)ends on|endet am')
+if not m:
+    _st,_d=call('GET','/admin/accounts/'+accB,admin=True); print('   Mail-Protokoll B:',[(x['kind'],x['ok'],x['err']) for x in (_d.get('mails') or [])][:6])
+ok('Erinnerungsmail „endet am“',m,'keine Mail')
 st,j=call('POST','/admin/run-reminders',{},admin=True); ok('Erinnerung nicht doppelt',j.get('sent')==0,j)
 past=time.strftime('%Y-%m-%d',time.gmtime(time.time()-86400))
 st,j=call('POST','/admin/accounts/'+accB,{'action':'grant','until':past},admin=True)
