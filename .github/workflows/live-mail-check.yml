@@ -28,6 +28,26 @@ jobs:
       - name: Werte bereinigen
         run: for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID MC_ADMIN_KEY; do t=$(printf '%s' "${!v}" | tr -d "[:space:]\"'"); echo "::add-mask::$t"; echo "$v=$t" >> $GITHUB_ENV; done
       - uses: actions/checkout@v4
+      - name: Live-App prüfen (ausgelieferter Stand + kostenloser Modus im Browser)
+        run: |
+          pip install -q playwright >/dev/null 2>&1
+          curl -s "${APP}sw.js?nocache=$RANDOM" | head -1
+          curl -s "${APP}index.html?nocache=$RANDOM" -o live.html
+          for m in "const ACCT=(function()" "FREE_SINCE" "custWeak" "#testerCampaign{display:none"; do grep -qF "$m" live.html && echo "live enthält: $m" || { echo "::error::Live-App ohne: $m"; exit 1; }; done
+          grep -o "const APP_VERSION='[^']*'" live.html
+          cat > live_app.py <<'PY'
+          import json,time
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(channel='chrome'); c=b.new_context(viewport={'width':390,'height':844},is_mobile=True)
+              pg=c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+              pg.goto('https://cimi80-hub.github.io/Muskel-coach/'); pg.wait_for_timeout(6000); pg.reload(); pg.wait_for_timeout(5000)
+              r=pg.evaluate("({pro:MC.pro,free:MC.free,mode:MC.mode,lic:localStorage.getItem('mc_lic'),buy:!!document.querySelector('#chatFab'),acctHome:(document.getElementById('acctHome')||{}).innerText||''})")
+              print(json.dumps(r)); print('JS-Fehler:',errs[:3])
+              assert r['pro'] and r['free'] and not r['buy'], r
+              b.close()
+          PY
+          python3 live_app.py
       - name: Wrangler
         run: npm i -g wrangler@4 >/dev/null 2>&1
       - name: Ohne Postfach-Passwort – Registrierung bleibt geschlossen
