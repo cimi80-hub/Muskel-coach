@@ -34,7 +34,7 @@ jobs:
         if: env.MAILBOX == 'imap'
         run: |
           python3 -c "import sys,json;sys.path.insert(0,'tests');import mailtm;b=mailtm.create();print(json.dumps(b))" > /tmp/extbox.json || { echo "::warning::mail.tm nicht erreichbar"; echo '{}' > /tmp/extbox.json; }
-          d=$(jq -r '.domain // empty' /tmp/extbox.json); echo "EXT_DOMAIN=$d" >> $GITHUB_ENV; [ -n "$d" ] && echo "Externe Test-Domain: $d"
+          d=$(jq -r '.domain // empty' /tmp/extbox.json); echo "EXT_DOMAIN=$d" >> $GITHUB_ENV; if [ -n "$d" ]; then echo "Externe Test-Domain: $d"; else echo "::error::Externes Testpostfach fehlt"; exit 1; fi
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Wrangler

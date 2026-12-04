@@ -13,8 +13,10 @@ def _r(method,path,body=None,token=None):
             if e.code==429: time.sleep(3+i*2); continue
             raise RuntimeError(f'mail.tm {method} {path}: HTTP {e.code} {e.read()[:200]!r}')
     raise RuntimeError('mail.tm: zu viele Anfragen')
+def _items(x):
+    return x if isinstance(x,list) else (x.get('hydra:member') or x.get('member') or [])
 def create():
-    doms=_r('GET','/domains'); d=(doms.get('hydra:member') or doms.get('member') or [])[0]['domain']
+    d=[x for x in _items(_r('GET','/domains')) if x.get('isActive',True)][0]['domain']
     user='mc-ext-'+''.join(random.choice(string.ascii_lowercase+string.digits) for _ in range(10))
     pw=''.join(random.choice(string.ascii_letters+string.digits) for _ in range(20))
     addr=f'{user}@{d}'; acc=_r('POST','/accounts',{'address':addr,'password':pw})
@@ -23,7 +25,7 @@ def create():
 def wait(box,pattern,timeout=240,seen=None):
     seen=seen if seen is not None else set(); t0=time.time()
     while time.time()-t0<timeout:
-        lst=_r('GET','/messages',token=box['token']); items=lst.get('hydra:member') or lst.get('member') or []
+        items=_items(_r('GET','/messages',token=box['token']))
         for m in items:
             if m['id'] in seen: continue
             full=_r('GET','/messages/'+m['id'],token=box['token'])
