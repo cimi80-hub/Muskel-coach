@@ -6528,7 +6528,7 @@ const ACCT=(function(){
     sheet(`<div style="font-size:52px;line-height:1">📬</div><h2>${LX('Fast geschafft!','Almost done!')}</h2>
       <p>${sent?LX(`Wir haben dir einen Bestätigungslink an <b>${esc(a.e)}</b> geschickt. Tippe in der Mail auf „E-Mail bestätigen“.`,`We sent a confirmation link to <b>${esc(a.e)}</b>. Tap “Confirm e-mail” in that message.`):esc(ERR[mail]||ERR.mail_failed)}</p>
       ${lic().mode==='sale'?'':`<p>${promoTxt()}</p>`}
-      <p class="muted" style="font-size:13px">${LX('Keine Mail? Schau im Spam-Ordner nach oder sende sie im Profil erneut. Der Link gilt 24 Stunden.','No e-mail? Check your spam folder or resend it from your profile. The link is valid for 24 hours.')}</p>
+      <p class="muted" style="font-size:13px">${LX('Die Mail kann 1–2 Minuten brauchen. Keine Mail? Schau im Spam-Ordner nach oder sende sie im Profil erneut. Der Link gilt 24 Stunden.','The e-mail can take 1–2 minutes. No e-mail? Check your spam folder or resend it from your profile. The link is valid for 24 hours.')}</p>
       <button class="savebtn" type="button" id="acOk">${LX('Verstanden','Got it')}</button>`);
     ov.querySelector('#acOk').onclick=()=>{ close(); rerender(); };
   }

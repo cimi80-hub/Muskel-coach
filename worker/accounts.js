@@ -60,6 +60,9 @@ export async function acctSchema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS mail_log (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT, kind TEXT NOT NULL, ts INTEGER NOT NULL, ok INTEGER NOT NULL, err TEXT)'),
     db.prepare('CREATE INDEX IF NOT EXISTS ix_mail_ts ON mail_log(ts)'),
     db.prepare('CREATE INDEX IF NOT EXISTS ix_mail_acc ON mail_log(account_id, kind)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS mail_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, log_id INTEGER, account_id TEXT, to_addr TEXT NOT NULL, mime TEXT NOT NULL,
+      created INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL, lock_until INTEGER, status TEXT NOT NULL, err TEXT)`),
+    db.prepare('CREATE INDEX IF NOT EXISTS ix_outbox ON mail_outbox(status, next_try)'),
     db.prepare(`CREATE TABLE IF NOT EXISTS lic_events (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL,
       until_before INTEGER, until_after INTEGER, actor TEXT, ref TEXT)`),
     db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS ux_lic_promo ON lic_events(account_id) WHERE kind = 'promo'"),
@@ -314,18 +317,22 @@ export function mailContent(kind, lang, d) {
 }
 
 /* Versand mit Missbrauchsschutz. Testserver: MAIL_REDIRECT schickt alles an das Testpostfach. */
+/* Mailversand über Warteschlange: netcup braucht je Mail 10–30 s. Die App bekommt sofort eine Antwort,
+   die Mail geht im Hintergrund raus (waitUntil); ein Minuten-Job stellt Liegengebliebenes erneut zu (bis 6 Versuche).
+   mail_log.ok: 2 = in Warteschlange, 1 = zugestellt an den Mailserver, 0 = fehlgeschlagen */
+const RETRY_MIN = [1, 2, 5, 15, 60, 180];
 export async function sendMail(env, acc, kind, data, opt = {}) {
-  const db = env.DB, now = Date.now(), lang = langOf(acc.lang);
-  const log = (ok, err) => db.prepare('INSERT INTO mail_log (account_id, kind, ts, ok, err) VALUES (?, ?, ?, ?, ?)').bind(acc.id, kind, now, ok ? 1 : 0, err || null).run();
+  const db = env.DB, now = Date.now(), lang = langOf(acc.lang); const lkind = opt.logKind || kind;
+  const log = (ok, err) => db.prepare('INSERT INTO mail_log (account_id, kind, ts, ok, err) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(acc.id, lkind, now, ok, err || null).first();
   if (!opt.skipLimits) {
-    const g = await db.prepare('SELECT SUM(ts > ?) AS h, COUNT(*) AS d FROM mail_log WHERE ts > ? AND ok = 1').bind(now - 3600e3, now - D).first();
-    if ((g.h || 0) >= MAIL_HOUR_MAX || (g.d || 0) >= MAIL_DAY_MAX) { await log(false, 'global_limit'); return { ok: false, error: 'mail_limit' }; }
-    const a = await db.prepare('SELECT COUNT(*) AS n, MAX(CASE WHEN kind = ? THEN ts END) AS last FROM mail_log WHERE account_id = ? AND ts > ? AND ok = 1').bind(kind, acc.id, now - D).first();
+    const g = await db.prepare('SELECT SUM(ts > ?) AS h, COUNT(*) AS d FROM mail_log WHERE ts > ? AND ok >= 1').bind(now - 3600e3, now - D).first();
+    if ((g.h || 0) >= MAIL_HOUR_MAX || (g.d || 0) >= MAIL_DAY_MAX) { await log(0, 'global_limit'); return { ok: false, error: 'mail_limit' }; }
+    const a = await db.prepare('SELECT COUNT(*) AS n, MAX(CASE WHEN kind = ? THEN ts END) AS last FROM mail_log WHERE account_id = ? AND ts > ? AND ok >= 1').bind(kind, acc.id, now - D).first();
     if ((a.n || 0) >= MAIL_ACC_DAY) return { ok: false, error: 'mail_limit' };
     if (a.last && now - a.last < MAIL_GAP_MS) return { ok: false, error: 'mail_wait', wait: Math.ceil((MAIL_GAP_MS - (now - a.last)) / 1000) };
   }
-  if (!env.SMTP_PASS && env.MAIL_DRYRUN === '1' && env.STAGING) { await log(true, 'dryrun'); return { ok: true, dryrun: true }; } // nur Testserver ohne Postfach
-  if (!env.SMTP_PASS) { await log(false, 'not_configured'); return { ok: false, error: 'mail_not_configured' }; }
+  if (!env.SMTP_PASS && env.MAIL_DRYRUN === '1' && env.STAGING) { await log(1, 'dryrun'); return { ok: true, dryrun: true }; } // nur Testserver ohne Postfach
+  if (!env.SMTP_PASS) { await log(0, 'not_configured'); return { ok: false, error: 'mail_not_configured' }; }
   if (typeof data.link === 'function') data = { ...data, link: await data.link() }; // Link erst nach bestandener Prüfung erzeugen (alte Links bleiben sonst gültig)
   const c = mailContent(kind, lang, { ...data, app: appUrl(env) });
   let to = acc.email, subject = c.s;
@@ -333,10 +340,39 @@ export async function sendMail(env, acc, kind, data, opt = {}) {
   if (env.MAIL_REDIRECT && !allowTest) { subject = `[TEST → ${acc.email}] ` + subject; to = env.MAIL_REDIRECT; }
   else if (env.MAIL_REDIRECT) subject = '[TEST] ' + subject;
   const from = env.SMTP_USER || 'muskel.coach@cimi3.de';
+  const L = await log(2, null);
+  const row = await db.prepare('INSERT INTO mail_outbox (log_id, account_id, to_addr, mime, created, next_try, status) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(L.id, acc.id, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), now, now, 'pending').first();
+  const job = deliver(env, row.id, opt.connect);
+  if (opt.ctx && opt.ctx.waitUntil) opt.ctx.waitUntil(job.catch(() => {})); else await job.catch(() => {});
+  return { ok: true, queued: true };
+}
+export async function deliver(env, id, connectFn) {
+  const db = env.DB, now = Date.now();
+  const lock = await db.prepare("UPDATE mail_outbox SET status = 'sending', lock_until = ? WHERE id = ? AND (status = 'pending' OR (status = 'sending' AND lock_until < ?)) RETURNING *").bind(now + 120e3, id, now).first();
+  if (!lock) return { skipped: true };
   try {
-    await Promise.race([smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect || connect), new Promise((_, rej) => setTimeout(() => rej(new Error('smtp_total_timeout')), 25000))]);
-    await log(true, null); return { ok: true };
-  } catch (e) { await log(false, String(e && e.message || e).slice(0, 80)); return { ok: false, error: 'mail_failed' }; }
+    await Promise.race([smtpSend(env, lock.to_addr, lock.mime, connectFn || connect), new Promise((_, rej) => setTimeout(() => rej(new Error('smtp_total_timeout')), 90000))]);
+    await db.batch([
+      db.prepare("UPDATE mail_outbox SET status = 'sent', attempts = attempts + 1, mime = '', err = NULL WHERE id = ?").bind(id), // Inhalt nach Versand löschen
+      db.prepare('UPDATE mail_log SET ok = 1, err = NULL WHERE id = ?').bind(lock.log_id),
+    ]);
+    return { ok: true };
+  } catch (e) {
+    const err = String(e && e.message || e).slice(0, 80); const n = (lock.attempts || 0) + 1; const final = n >= RETRY_MIN.length;
+    await db.batch([
+      db.prepare('UPDATE mail_outbox SET status = ?, attempts = ?, next_try = ?, err = ?, mime = CASE WHEN ? THEN \'\' ELSE mime END WHERE id = ?').bind(final ? 'failed' : 'pending', n, Date.now() + RETRY_MIN[Math.min(n - 1, RETRY_MIN.length - 1)] * 60e3, err, final ? 1 : 0, id),
+      db.prepare('UPDATE mail_log SET ok = ?, err = ? WHERE id = ?').bind(final ? 0 : 2, err, lock.log_id),
+    ]);
+    return { ok: false, error: err };
+  }
+}
+export async function processOutbox(env) {
+  const db = env.DB; await acctSchema(db); const now = Date.now(); let sent = 0, failed = 0;
+  const rows = (await db.prepare("SELECT id FROM mail_outbox WHERE (status = 'pending' AND next_try <= ?) OR (status = 'sending' AND lock_until < ?) ORDER BY id LIMIT 8").bind(now, now).all()).results || [];
+  for (const r of rows) { const x = await deliver(env, r.id); if (x.ok) sent++; else if (!x.skipped) failed++; }
+  await db.prepare("DELETE FROM mail_outbox WHERE status IN ('sent','failed') AND created < ?").bind(now - 7 * D).run();
+  return { sent, failed, checked: rows.length };
 }
 
 /* ---------------- öffentliche Konto-Endpunkte ---------------- */
@@ -372,7 +408,7 @@ export async function handleAuth(req, env, url, h) {
         .bind(acc.id, acc.email, acc.pw_hash, acc.pw_salt, acc.pw_iter, acc.lang, acc.created, acc.promo_eligible, acc.trial_start).run();
     } catch (e) { return J({ ok: false, error: 'exists' }, 409); }
     const token = await newSession(db, acc.id, req);
-    const m = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible }, { skipLimits: false });
+    const m = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible }, { skipLimits: false, ctx: h.ctx });
     return J({ ok: true, token, account: pub(acc), mail: m.ok ? 'sent' : m.error, mode });
   }
 
@@ -398,7 +434,7 @@ export async function handleAuth(req, env, url, h) {
     if (!L.over && emailOk(email)) {
       await L.hit();
       const acc = await byEmail(db, email);
-      if (acc && !acc.blocked) await sendMail(env, acc, 'reset', { link: async () => appUrl(env) + '?reset=' + await newAuthToken(db, acc.id, 'reset', RESET_MIN * 60e3) });
+      if (acc && !acc.blocked) await sendMail(env, acc, 'reset', { link: async () => appUrl(env) + '?reset=' + await newAuthToken(db, acc.id, 'reset', RESET_MIN * 60e3) }, { ctx: h.ctx });
     }
     return J({ ok: true });
   }
@@ -434,7 +470,7 @@ export async function handleAuth(req, env, url, h) {
     if (!acc.verified) await db.prepare('UPDATE accounts SET verified = ? WHERE id = ? AND verified IS NULL').bind(now, acc.id).run();
     const granted = await grantPromo(db, { ...acc, verified: now });
     const after = await byId(db, acc.id);
-    if (granted) await sendMail(env, after, 'activated', { date: fmtDate(granted, after.lang) }, { skipLimits: true });
+    if (granted) await sendMail(env, after, 'activated', { date: fmtDate(granted, after.lang) }, { skipLimits: true, ctx: h.ctx });
     return J({ ok: true, granted: granted || null, account: pub(after) });
   }
 
@@ -447,7 +483,7 @@ export async function handleAuth(req, env, url, h) {
   if (p === '/auth/resend' && req.method === 'POST') {
     if (acc.blocked) return J({ ok: false, error: 'blocked' }, 403);
     if (acc.verified) return J({ ok: true, already: true, account: pub(acc) });
-    const m = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible });
+    const m = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible }, { ctx: h.ctx });
     return J({ ok: m.ok, error: m.error, wait: m.wait }, m.ok ? 200 : 429);
   }
   if (p === '/auth/trial' && req.method === 'POST') { // erster Teststart eines bestehenden Kontos im Verkaufsmodus – einmalig
@@ -494,7 +530,7 @@ export async function stripeWebhook(req, env, h) {
   if (r.err === 'duplicate') { await setStatus('duplicate', acc.id); return J({ ok: true, duplicate: true }); }
   await setStatus('granted', acc.id);
   const after = await byId(db, acc.id);
-  await sendMail(env, after, 'paid', { date: fmtDate(r.until, after.lang) }, { skipLimits: true });
+  await sendMail(env, after, 'paid', { date: fmtDate(r.until, after.lang) }, { skipLimits: true, ctx: h.ctx });
   return J({ ok: true, status: 'granted', until: r.until });
 }
 
@@ -550,7 +586,7 @@ export async function handleAdminAccounts(req, env, url, h) {
       db.prepare(`SELECT ${COLS} FROM accounts ${sql} ORDER BY created DESC LIMIT ? OFFSET ?`).bind(...b, limit, offset).all(),
       db.prepare(`SELECT COUNT(*) AS n FROM accounts ${sql}`).bind(...b).first(),
       db.prepare(`SELECT COUNT(*) AS all_n, SUM(verified IS NOT NULL) AS verified, SUM(license_until > ? AND blocked IS NULL) AS licensed, SUM(license_kind='promo') AS promo, SUM(license_kind='paid') AS paid, SUM(blocked IS NOT NULL) AS blocked FROM accounts`).bind(now).first(),
-      db.prepare('SELECT SUM(ok) AS ok, SUM(1-ok) AS fail FROM mail_log WHERE ts > ?').bind(now - D).first(),
+      db.prepare('SELECT SUM(ok = 1) AS ok, SUM(ok = 0) AS fail, SUM(ok = 2) AS queued FROM mail_log WHERE ts > ?').bind(now - D).first(),
       db.prepare("SELECT COUNT(*) AS n FROM stripe_events WHERE status = 'unmatched'").first(),
     ]);
     return J({ ok: true, items: list.results || [], total: total.n || 0, summary: sum, mail24h: mails, stripeUnmatched: stripe.n || 0, ...(await getMode(db, env)), mailConfigured: !!env.SMTP_PASS, adminStrong: true, promoUntil: PROMO_UNTIL });
@@ -564,7 +600,7 @@ export async function handleAdminAccounts(req, env, url, h) {
     const csv = '﻿' + [head.join(';')].concat(rows.map((r) => [r.id, r.email, r.lang, iso(r.created), iso(r.verified), iso(r.blocked), r.promo_eligible ? 'ja' : 'nein', iso(r.trial_start), iso(r.license_until), r.license_kind || '', r.note || '', iso(r.last_login)].map(cell).join(';'))).join('\r\n');
     return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="kunden-' + new Date().toISOString().slice(0, 10) + '.csv"', 'Cache-Control': 'no-store', ...h.cors(req, env) } });
   }
-  if (p === '/admin/run-reminders' && req.method === 'POST') return J({ ok: true, ...(await reminders(env)) });
+  if (p === '/admin/run-reminders' && req.method === 'POST') return J({ ok: true, ...(await reminders(env, h.ctx)) });
   const m = p.match(/^\/admin\/accounts\/(A[A-Z0-9]{10})$/);
   if (m && req.method === 'GET') {
     const acc = await db.prepare(`SELECT ${COLS} FROM accounts WHERE id = ?`).bind(m[1]).first(); if (!acc) return J({ ok: false, error: 'not_found' }, 404);
@@ -598,7 +634,7 @@ export async function handleAdminAccounts(req, env, url, h) {
       }
       case 'resend': {
         if (acc.verified) return J({ ok: false, error: 'already' }, 400);
-        const r = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible });
+        const r = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible }, { ctx: h.ctx });
         return J({ ok: r.ok, error: r.error }, r.ok ? 200 : 429);
       }
       case 'note': await db.prepare('UPDATE accounts SET note = ? WHERE id = ?').bind(note || null, id).run(); return J({ ok: true });
@@ -620,24 +656,24 @@ export async function handleAdminAccounts(req, env, url, h) {
 }
 
 /* ---------------- tägliche Hinweise zum Lizenzablauf (Cron) ---------------- */
-export async function reminders(env) {
+export async function reminders(env, ctx) {
   const db = env.DB; await acctSchema(db);
   const now = Date.now(); const { mode } = await getMode(db, env); let sent = 0, skipped = 0;
   const steps = [['exp30', 30], ['exp7', 7]];
   for (const [kind, days] of steps) {
     const rows = (await db.prepare(`SELECT * FROM accounts WHERE verified IS NOT NULL AND blocked IS NULL AND license_until > ? AND license_until <= ?
-      AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.account_id = accounts.id AND m.kind = ? || ':' || accounts.license_until AND m.ok = 1) LIMIT 40`).bind(now, now + days * D, kind).all()).results || [];
+      AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.account_id = accounts.id AND m.kind = ? || ':' || accounts.license_until AND m.ok >= 1) LIMIT 40`).bind(now, now + days * D, kind).all()).results || [];
     for (const a of rows) {
       if (kind === 'exp30' && a.license_until - now <= 7 * D) { skipped++; continue; } // 7-Tage-Hinweis genügt
-      const r = await sendMail(env, { ...a }, 'expiring', { date: fmtDate(a.license_until, a.lang), days: Math.ceil((a.license_until - now) / D), sale: mode === 'sale' }, { skipLimits: true });
-      if (r.ok) { await db.prepare('UPDATE mail_log SET kind = ? WHERE id = (SELECT MAX(id) FROM mail_log WHERE account_id = ?)').bind(kind + ':' + a.license_until, a.id).run(); sent++; }
+      const r = await sendMail(env, { ...a }, 'expiring', { date: fmtDate(a.license_until, a.lang), days: Math.ceil((a.license_until - now) / D), sale: mode === 'sale' }, { skipLimits: true, logKind: kind + ':' + a.license_until, ctx });
+      if (r.ok) sent++;
     }
   }
   const ex = (await db.prepare(`SELECT * FROM accounts WHERE verified IS NOT NULL AND blocked IS NULL AND license_until <= ? AND license_until > ?
-      AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.account_id = accounts.id AND m.kind = 'expired:' || accounts.license_until AND m.ok = 1) LIMIT 40`).bind(now, now - 3 * D).all()).results || [];
+      AND NOT EXISTS (SELECT 1 FROM mail_log m WHERE m.account_id = accounts.id AND m.kind = 'expired:' || accounts.license_until AND m.ok >= 1) LIMIT 40`).bind(now, now - 3 * D).all()).results || [];
   for (const a of ex) {
-    const r = await sendMail(env, { ...a }, 'expired', {}, { skipLimits: true });
-    if (r.ok) { await db.prepare('UPDATE mail_log SET kind = ? WHERE id = (SELECT MAX(id) FROM mail_log WHERE account_id = ?)').bind('expired:' + a.license_until, a.id).run(); sent++; }
+    const r = await sendMail(env, { ...a }, 'expired', {}, { skipLimits: true, logKind: 'expired:' + a.license_until, ctx });
+    if (r.ok) sent++;
   }
   await db.prepare('DELETE FROM auth_tokens WHERE expires < ?').bind(now - 30 * D).run();
   await db.prepare('DELETE FROM sessions WHERE expires < ?').bind(now).run();

@@ -71,6 +71,8 @@ jobs:
           ALLOWED_ORIGINS = "http://localhost:8811,https://cimi80-hub.github.io"
           MAIL_ALLOW_DOMAINS = "$EXT_DOMAIN"
           MAIL_DRYRUN = "$([ "$MAILBOX" = none ] && echo 1 || echo 0)"
+          [triggers]
+          crons = ["* * * * *"]
           TOML
           wrangler deploy
           printf '%s' "$STG_ADMIN" | wrangler secret put ADMIN_KEY --name "$NAME"

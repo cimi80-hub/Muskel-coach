@@ -12,7 +12,7 @@
  * Statistik: nur anonyme Zähler (Schlüssel → Zahl), z. B. „heute aktiv“, Länder-Zähler. Keine Geräte-IDs.
  * Keine IP-Adressen. Für den Spamschutz wird ein Einweg-Hash (IP + SALT + Tag) max. 48 h gehalten.
  */
-import { handleAuth, handleAdminAccounts, stripeWebhook, getMode, setMode, reminders } from './accounts.js';
+import { handleAuth, handleAdminAccounts, stripeWebhook, getMode, setMode, reminders, processOutbox } from './accounts.js';
 const LIMIT_HOUR = 3;        // Einsendungen je Gerät/Netz pro Stunde
 const LIMIT_DAY = 10;        // … pro Tag
 const ADMIN_FAIL_LIMIT = 10; // falsche Admin-Versuche pro Stunde je Netz
@@ -705,15 +705,17 @@ async function nutritionCameraStatus(req, env) {
   return json(req, env, { enabled: setting?.value === 1, separate: true });
 }
 
-const H = { json, clientKey, countSince, cors };
+const HB = { json, clientKey, countSince, cors };
 export default {
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     await ensureSchema(env.DB);
-    ctx.waitUntil(reminders(env).catch(() => {}));
+    // jede Minute: Mail-Warteschlange; täglich 06:23 UTC: Hinweise zum Lizenzablauf
+    if (event && event.cron === '23 6 * * *') ctx.waitUntil(reminders(env).then(() => processOutbox(env)).catch(() => {}));
+    else ctx.waitUntil(processOutbox(env).catch(() => {}));
   },
   async fetch(req, env, ctx) {
-    const url = new URL(req.url);
+    const url = new URL(req.url); const H = { ...HB, ctx };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
     if (!env.DB) return json(req, env, { ok: false, error: 'no_db' }, 500);
     await ensureSchema(env.DB);
