@@ -97,7 +97,7 @@ jobs:
           IMAP_PASS: ${{ secrets.MC_SMTP_PASS }}
         run: |
           sleep 5
-          echo "SMTP-Diagnose vom Cloudflare-Server:"; curl -s "$URL/admin/test/smtp" -H "Authorization: Bearer $STG_ADMIN" -H 'User-Agent: Mozilla/5.0 (E2E)' | tee -a $GITHUB_STEP_SUMMARY; echo
+          echo "SMTP-Diagnose vom Cloudflare-Server:"; curl -s --max-time 120 "$URL/admin/test/smtp?send=1" -H "Authorization: Bearer $STG_ADMIN" -H 'User-Agent: Mozilla/5.0 (E2E)' | tee -a $GITHUB_STEP_SUMMARY; echo
           set +e; BASE="$URL" ADMIN_KEY="$STG_ADMIN" STRIPE_WHSEC="$STG_WHSEC" python3 -u tests/e2e_accounts.py > e2e.log 2>&1; rc=$?; set -e; cat e2e.log
           { echo "### 🧪 Testserver – Ende-zu-Ende ($MAILBOX)"; echo '```'; grep -E "^(✅|❌|⏭)|Tests bestanden|aufgeräumt" e2e.log; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $rc

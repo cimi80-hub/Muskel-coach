@@ -201,22 +201,23 @@ function smtpSession(sock) {
   }
   return {
     reply, send: (x) => w.write(enc.encode(x + '\r\n')), raw: (x) => w.write(enc.encode(x)),
-    async expect(ok, step, ms) { const x = await reply(step, ms); if (!ok.includes(x.code)) throw new Error(`smtp_${step}_${x.code}`); return x; },
-    swap(nsock) { try { w.releaseLock(); r.releaseLock(); } catch (e) {} w = nsock.writable.getWriter(); r = nsock.readable.getReader(); buf = ''; pending = null; },
+    async expect(ok, step, ms) { const x = await reply(step, ms); if (this.trace) this.trace(step + ' ' + x.code); if (!ok.includes(x.code)) throw new Error(`smtp_${step}_${x.code}`); return x; },
+    attach(nsock) { w = nsock.writable.getWriter(); r = nsock.readable.getReader(); buf = ''; pending = null; },
     release() { try { w.releaseLock(); r.releaseLock(); } catch (e) {} },
   };
 }
-async function smtpOnce(env, to, mime, connectFn, port) {
+async function smtpOnce(env, to, mime, connectFn, port, trace) {
+  const t0 = Date.now(); const T = (x) => { if (trace) trace.push(x + '@' + (Date.now() - t0)); };
   const host = env.SMTP_HOST || 'mxf929.netcup.net';
   const user = env.SMTP_USER || 'muskel.coach@cimi3.de', helo = user.split('@')[1] || 'localhost';
   let sock = connectFn({ hostname: host, port }, { secureTransport: port === 465 ? 'on' : 'starttls', allowHalfOpen: false });
-  const S = smtpSession(sock);
+  const S = smtpSession(sock); S.trace = T;
   try {
     await S.expect([220], 'greet', 25000);
     await S.send('EHLO ' + helo); await S.expect([250], 'ehlo');
     if (port !== 465) {
       await S.send('STARTTLS'); await S.expect([220], 'starttls');
-      const tls = sock.startTls(); S.swap(tls); sock = tls;
+      S.release(); const tls = sock.startTls(); S.attach(tls); sock = tls;
       await S.send('EHLO ' + helo); await S.expect([250], 'ehlo2');
     }
     await S.send('AUTH LOGIN'); await S.expect([334], 'auth');
@@ -231,13 +232,13 @@ async function smtpOnce(env, to, mime, connectFn, port) {
     return { ok: true, port };
   } finally { S.release(); try { await sock.close(); } catch (e) {} }
 }
-export async function smtpSend(env, to, mime, connectFn = connect) {
+export async function smtpSend(env, to, mime, connectFn = connect, trace) {
   const want = String(env.SMTP_PORT || '465');
   if (want === 'auto') {
-    try { return await smtpOnce(env, to, mime, connectFn, 465); }
-    catch (e) { if (!/timeout_greet|closed_greet|connect|refused|network/i.test(String(e && e.message))) throw e; return await smtpOnce(env, to, mime, connectFn, 587); }
+    try { return await smtpOnce(env, to, mime, connectFn, 465, trace); }
+    catch (e) { if (trace) trace.push('465 fehlgeschlagen: ' + String(e && e.message)); if (!/timeout_greet|closed_greet|connect|refused|network/i.test(String(e && e.message))) throw e; return await smtpOnce(env, to, mime, connectFn, 587, trace); }
   }
-  return smtpOnce(env, to, mime, connectFn, Number(want) || 465);
+  return smtpOnce(env, to, mime, connectFn, Number(want) || 465, trace);
 }
 /* Nur Testserver: Verbindungsdiagnose (keine Mail, kein Passwort im Ergebnis) */
 export async function smtpDiag(env, port) {
@@ -249,7 +250,7 @@ export async function smtpDiag(env, port) {
       const o = await Promise.race([sock.opened.then(() => 'opened'), new Promise((r) => setTimeout(() => r('opened_timeout'), 15000))]); out.steps.push(o + '@' + (Date.now() - t0));
       const g = await S.reply('greet', 25000); out.steps.push('greet ' + g.code + '@' + (Date.now() - t0));
       await S.send('EHLO cimi3.de'); const e = await S.reply('ehlo'); out.steps.push('ehlo ' + e.code);
-      if (port !== 465) { await S.send('STARTTLS'); const st = await S.reply('starttls'); out.steps.push('starttls ' + st.code); const tls = sock.startTls(); S.swap(tls); await S.send('EHLO cimi3.de'); const e2 = await S.reply('ehlo2'); out.steps.push('ehlo2 ' + e2.code); }
+      if (port !== 465) { await S.send('STARTTLS'); const st = await S.reply('starttls'); out.steps.push('starttls ' + st.code); S.release(); const tls = sock.startTls(); S.attach(tls); await S.send('EHLO cimi3.de'); const e2 = await S.reply('ehlo2'); out.steps.push('ehlo2 ' + e2.code); }
       await S.send('QUIT'); out.ok = true;
     } finally { S.release(); try { await sock.close(); } catch (e) {} }
   } catch (e) { out.error = String(e && e.message || e).slice(0, 120); }
@@ -333,7 +334,7 @@ export async function sendMail(env, acc, kind, data, opt = {}) {
   else if (env.MAIL_REDIRECT) subject = '[TEST] ' + subject;
   const from = env.SMTP_USER || 'muskel.coach@cimi3.de';
   try {
-    await smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect || connect);
+    await Promise.race([smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect || connect), new Promise((_, rej) => setTimeout(() => rej(new Error('smtp_total_timeout')), 25000))]);
     await log(true, null); return { ok: true };
   } catch (e) { await log(false, String(e && e.message || e).slice(0, 80)); return { ok: false, error: 'mail_failed' }; }
 }
@@ -524,7 +525,15 @@ export async function handleAdminAccounts(req, env, url, h) {
   }
   if (p === '/admin/test/smtp' && req.method === 'GET') { // NUR Testserver: Verbindungsdiagnose 465/587
     if (!env.STAGING) return J({ ok: false, error: 'not_found' }, 404);
-    return J({ ok: true, r465: await smtpDiag(env, 465), r587: await smtpDiag(env, 587) });
+    const out = { ok: true, r465: await smtpDiag(env, 465), r587: await smtpDiag(env, 587) };
+    if (url.searchParams.get('send') === '1' && env.MAIL_REDIRECT) { // Testmail NUR ans Testpostfach
+      for (const port of [465, 587]) {
+        const tr = []; const t0 = Date.now();
+        try { await smtpOnce(env, env.MAIL_REDIRECT, buildMime({ from: env.SMTP_USER || 'muskel.coach@cimi3.de', fromName: BRAND, to: env.MAIL_REDIRECT, subject: '[TEST] SMTP-Diagnose Port ' + port, text: 'Diagnose', html: '<p>Diagnose</p>' }), connect, port, tr); out['send' + port] = { ok: true, ms: Date.now() - t0, trace: tr }; }
+        catch (e) { out['send' + port] = { ok: false, ms: Date.now() - t0, error: String(e && e.message), trace: tr }; }
+      }
+    }
+    return J(out);
   }
   if (p === '/admin/test/clock' && req.method === 'POST') { // NUR Testserver: Zeitpunkte setzen, um Wochen-Szenarien zu prüfen
     if (!env.STAGING) return J({ ok: false, error: 'not_found' }, 404);
