@@ -38,6 +38,6 @@ jobs:
           id=$(wrangler d1 list --json | jq -r '.[]|select(.name=="muskel-coach-db")|.uuid' | head -1)
           [ -n "$id" ] || { echo "::error::Datenbank nicht gefunden"; exit 1; }
           cron='[]'; grep -q "scheduled" worker/muskel-worker.js && cron='["23 6 * * *"]'
-          printf 'name = "muskel-coach-server"\nmain = "worker/muskel-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "muskel-coach-db"\ndatabase_id = "%s"\n[vars]\nSMTP_USER = "muskel.coach@cimi3.de"\nSMTP_HOST = "mxf929.netcup.net"\nSMTP_PORT = "465"\nAPP_URL = "https://cimi80-hub.github.io/Muskel-coach/"\n[triggers]\ncrons = %s\n' "$id" "$cron" > wrangler.toml
+          printf 'name = "muskel-coach-server"\nmain = "worker/muskel-worker.js"\ncompatibility_date = "2025-09-01"\nworkers_dev = true\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "muskel-coach-db"\ndatabase_id = "%s"\n[vars]\nSMTP_USER = "muskel.coach@cimi3.de"\nSMTP_HOST = "mxf929.netcup.net"\nSMTP_PORT = "auto"\nAPP_URL = "https://cimi80-hub.github.io/Muskel-coach/"\n[triggers]\ncrons = %s\n' "$id" "$cron" > wrangler.toml
           wrangler deploy
           echo "### ↩️ Server auf ${{ github.event.inputs.ref }} zurückgesetzt (Secrets bleiben erhalten)" >> $GITHUB_STEP_SUMMARY

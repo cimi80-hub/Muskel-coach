@@ -181,40 +181,79 @@ export function buildMime({ from, fromName, to, subject, text, html, replyTo }) 
   const part = (type, body) => `--${bnd}\r\nContent-Type: ${type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${wrap76(b64(body))}`;
   return head.join('\r\n') + '\r\n\r\n' + part('text/plain', text) + '\r\n' + part('text/html', html) + '\r\n--' + bnd + '--\r\n';
 }
-export async function smtpSend(env, to, mime, connectFn = connect) {
-  const host = env.SMTP_HOST || 'mxf929.netcup.net', port = Number(env.SMTP_PORT || 465);
-  const user = env.SMTP_USER || 'muskel.coach@cimi3.de';
-  const sock = connectFn({ hostname: host, port }, { secureTransport: 'on', allowHalfOpen: false });
-  const w = sock.writable.getWriter(), r = sock.readable.getReader(); const dec = new TextDecoder();
-  let buf = '';
-  const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error('smtp_timeout')), ms));
-  async function reply() {
+/* SMTP-Versand. Standard: Port 465 (SSL/TLS). Alternative: Port 587 mit STARTTLS (SMTP_PORT=587).
+   Bei SMTP_PORT=auto wird 465 versucht und bei Verbindungsproblemen 587 genommen. */
+function smtpSession(sock) {
+  let w = sock.writable.getWriter(), r = sock.readable.getReader(); const dec = new TextDecoder(); let buf = '';
+  const timeout = (ms, what) => new Promise((_, rej) => setTimeout(() => rej(new Error('smtp_timeout_' + what)), ms));
+  let pending = null;
+  async function reply(what, ms = 20000) {
     for (;;) {
       const lines = buf.split('\r\n');
       for (let i = 0; i < lines.length - 1; i++) {
-        if (/^\d{3} /.test(lines[i])) { const code = +lines[i].slice(0, 3); const msg = lines.slice(0, i + 1).join('\n'); buf = lines.slice(i + 1).join('\r\n'); return { code, msg }; }
+        if (/^\d{3} /.test(lines[i])) { const code = +lines[i].slice(0, 3); buf = lines.slice(i + 1).join('\r\n'); return { code, msg: lines.slice(0, i + 1).join('\n') }; }
       }
-      const { value, done } = await Promise.race([r.read(), timeout(15000)]);
-      if (done) throw new Error('smtp_closed');
+      pending = pending || r.read();
+      const { value, done } = await Promise.race([pending, timeout(ms, what)]); pending = null;
+      if (done) throw new Error('smtp_closed_' + what);
       buf += dec.decode(value, { stream: true });
     }
   }
-  const send = (s) => w.write(enc.encode(s + '\r\n'));
-  const expect = async (ok, step) => { const x = await reply(); if (!ok.includes(x.code)) throw new Error(`smtp_${step}_${x.code}`); return x; };
+  return {
+    reply, send: (x) => w.write(enc.encode(x + '\r\n')), raw: (x) => w.write(enc.encode(x)),
+    async expect(ok, step, ms) { const x = await reply(step, ms); if (!ok.includes(x.code)) throw new Error(`smtp_${step}_${x.code}`); return x; },
+    swap(nsock) { try { w.releaseLock(); r.releaseLock(); } catch (e) {} w = nsock.writable.getWriter(); r = nsock.readable.getReader(); buf = ''; pending = null; },
+    release() { try { w.releaseLock(); r.releaseLock(); } catch (e) {} },
+  };
+}
+async function smtpOnce(env, to, mime, connectFn, port) {
+  const host = env.SMTP_HOST || 'mxf929.netcup.net';
+  const user = env.SMTP_USER || 'muskel.coach@cimi3.de', helo = user.split('@')[1] || 'localhost';
+  let sock = connectFn({ hostname: host, port }, { secureTransport: port === 465 ? 'on' : 'starttls', allowHalfOpen: false });
+  const S = smtpSession(sock);
   try {
-    await expect([220], 'greet');
-    await send('EHLO ' + (user.split('@')[1] || 'localhost')); await expect([250], 'ehlo');
-    await send('AUTH LOGIN'); await expect([334], 'auth');
-    await send(b64(user)); await expect([334], 'user');
-    await send(b64(env.SMTP_PASS)); await expect([235], 'pass');
-    await send(`MAIL FROM:<${user}>`); await expect([250], 'from');
-    await send(`RCPT TO:<${to}>`); await expect([250, 251], 'rcpt');
-    await send('DATA'); await expect([354], 'data');
+    await S.expect([220], 'greet', 25000);
+    await S.send('EHLO ' + helo); await S.expect([250], 'ehlo');
+    if (port !== 465) {
+      await S.send('STARTTLS'); await S.expect([220], 'starttls');
+      const tls = sock.startTls(); S.swap(tls); sock = tls;
+      await S.send('EHLO ' + helo); await S.expect([250], 'ehlo2');
+    }
+    await S.send('AUTH LOGIN'); await S.expect([334], 'auth');
+    await S.send(b64(user)); await S.expect([334], 'user');
+    await S.send(b64(env.SMTP_PASS)); await S.expect([235], 'pass');
+    await S.send(`MAIL FROM:<${user}>`); await S.expect([250], 'from');
+    await S.send(`RCPT TO:<${to}>`); await S.expect([250, 251], 'rcpt');
+    await S.send('DATA'); await S.expect([354], 'data');
     const body = mime.replace(/\r?\n/g, '\r\n').split('\r\n').map((l) => (l.startsWith('.') ? '.' + l : l)).join('\r\n');
-    await w.write(enc.encode(body + '\r\n.\r\n')); await expect([250], 'body');
-    await send('QUIT'); try { await Promise.race([reply(), timeout(3000)]); } catch (e) {}
-    return { ok: true };
-  } finally { try { w.releaseLock(); r.releaseLock(); await sock.close(); } catch (e) {} }
+    await S.raw(body + '\r\n.\r\n'); await S.expect([250], 'body', 30000);
+    await S.send('QUIT'); try { await S.reply('quit', 3000); } catch (e) {}
+    return { ok: true, port };
+  } finally { S.release(); try { await sock.close(); } catch (e) {} }
+}
+export async function smtpSend(env, to, mime, connectFn = connect) {
+  const want = String(env.SMTP_PORT || '465');
+  if (want === 'auto') {
+    try { return await smtpOnce(env, to, mime, connectFn, 465); }
+    catch (e) { if (!/timeout_greet|closed_greet|connect|refused|network/i.test(String(e && e.message))) throw e; return await smtpOnce(env, to, mime, connectFn, 587); }
+  }
+  return smtpOnce(env, to, mime, connectFn, Number(want) || 465);
+}
+/* Nur Testserver: Verbindungsdiagnose (keine Mail, kein Passwort im Ergebnis) */
+export async function smtpDiag(env, port) {
+  const t0 = Date.now(); const out = { port, steps: [] };
+  try {
+    const sock = connect({ hostname: env.SMTP_HOST || 'mxf929.netcup.net', port }, { secureTransport: port === 465 ? 'on' : 'starttls', allowHalfOpen: false });
+    const S = smtpSession(sock);
+    try {
+      const o = await Promise.race([sock.opened.then(() => 'opened'), new Promise((r) => setTimeout(() => r('opened_timeout'), 15000))]); out.steps.push(o + '@' + (Date.now() - t0));
+      const g = await S.reply('greet', 25000); out.steps.push('greet ' + g.code + '@' + (Date.now() - t0));
+      await S.send('EHLO cimi3.de'); const e = await S.reply('ehlo'); out.steps.push('ehlo ' + e.code);
+      if (port !== 465) { await S.send('STARTTLS'); const st = await S.reply('starttls'); out.steps.push('starttls ' + st.code); const tls = sock.startTls(); S.swap(tls); await S.send('EHLO cimi3.de'); const e2 = await S.reply('ehlo2'); out.steps.push('ehlo2 ' + e2.code); }
+      await S.send('QUIT'); out.ok = true;
+    } finally { S.release(); try { await sock.close(); } catch (e) {} }
+  } catch (e) { out.error = String(e && e.message || e).slice(0, 120); }
+  out.ms = Date.now() - t0; return out;
 }
 
 /* Mail-Texte (DE/EN) */
@@ -294,7 +333,7 @@ export async function sendMail(env, acc, kind, data, opt = {}) {
   else if (env.MAIL_REDIRECT) subject = '[TEST] ' + subject;
   const from = env.SMTP_USER || 'muskel.coach@cimi3.de';
   try {
-    await smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect);
+    await smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect || connect);
     await log(true, null); return { ok: true };
   } catch (e) { await log(false, String(e && e.message || e).slice(0, 80)); return { ok: false, error: 'mail_failed' }; }
 }
@@ -482,6 +521,10 @@ export async function handleAdminAccounts(req, env, url, h) {
     const b = await body(req); if (typeof b.open !== 'boolean') return J({ ok: false, error: 'invalid' }, 400);
     if (b.open && !env.SMTP_PASS && env.MAIL_DRYRUN !== '1') return J({ ok: false, error: 'mail_not_configured' }, 409);
     await setAccountsOpen(db, b.open); return J({ ok: true, ...(await getMode(db, env)) });
+  }
+  if (p === '/admin/test/smtp' && req.method === 'GET') { // NUR Testserver: Verbindungsdiagnose 465/587
+    if (!env.STAGING) return J({ ok: false, error: 'not_found' }, 404);
+    return J({ ok: true, r465: await smtpDiag(env, 465), r587: await smtpDiag(env, 587) });
   }
   if (p === '/admin/test/clock' && req.method === 'POST') { // NUR Testserver: Zeitpunkte setzen, um Wochen-Szenarien zu prüfen
     if (!env.STAGING) return J({ ok: false, error: 'not_found' }, 404);
