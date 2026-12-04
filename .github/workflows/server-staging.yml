@@ -30,6 +30,11 @@ jobs:
           echo "STG_ADMIN=$ak" >> $GITHUB_ENV; echo "STG_WHSEC=$wh" >> $GITHUB_ENV
           if [ -n "$MC_SMTP_PASS" ]; then echo "MAILBOX=imap" >> $GITHUB_ENV; else echo "MAILBOX=none" >> $GITHUB_ENV; echo "::warning::MC_SMTP_PASS fehlt – Mailtests werden übersprungen"; fi
       - uses: actions/checkout@v4
+      - name: Externes Testpostfach (mail.tm, außerhalb von netcup) anlegen
+        if: env.MAILBOX == 'imap'
+        run: |
+          python3 -c "import sys,json;sys.path.insert(0,'tests');import mailtm;b=mailtm.create();print(json.dumps(b))" > /tmp/extbox.json || { echo "::warning::mail.tm nicht erreichbar"; echo '{}' > /tmp/extbox.json; }
+          d=$(jq -r '.domain // empty' /tmp/extbox.json); echo "EXT_DOMAIN=$d" >> $GITHUB_ENV; [ -n "$d" ] && echo "Externe Test-Domain: $d"
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Wrangler
@@ -62,7 +67,10 @@ jobs:
           SMTP_HOST = "mxf929.netcup.net"
           SMTP_PORT = "465"
           REG_PER_HOUR = "40"
-          APP_URL = "https://cimi80-hub.github.io/Muskel-coach/"
+          APP_URL = "http://localhost:8811/index.html"
+          ALLOWED_ORIGINS = "http://localhost:8811,https://cimi80-hub.github.io"
+          MAIL_ALLOW_DOMAINS = "$EXT_DOMAIN"
+          MAIL_DRYRUN = "$([ "$MAILBOX" = none ] && echo 1 || echo 0)"
           TOML
           wrangler deploy
           printf '%s' "$STG_ADMIN" | wrangler secret put ADMIN_KEY --name "$NAME"
@@ -79,6 +87,33 @@ jobs:
           set +e; BASE="$URL" ADMIN_KEY="$STG_ADMIN" STRIPE_WHSEC="$STG_WHSEC" python3 -u tests/e2e_accounts.py > e2e.log 2>&1; rc=$?; set -e; cat e2e.log
           { echo "### 🧪 Testserver – Ende-zu-Ende ($MAILBOX)"; echo '```'; grep -E "^(✅|❌|⏭)|Tests bestanden|aufgeräumt" e2e.log; echo '```'; } >> $GITHUB_STEP_SUMMARY
           exit $rc
+      - name: Echter Mailempfang außerhalb von netcup + Links in der App (Testserver)
+        if: env.MAILBOX == 'imap'
+        env:
+          API: ${{ env.URL }}
+        run: |
+          pip install -q playwright >/dev/null 2>&1
+          (python3 -m http.server 8811 >/dev/null 2>&1 &); sleep 2
+          curl -s -X POST "$URL/admin/accounts-open" -H "Authorization: Bearer $STG_ADMIN" -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (E2E)' -d '{"open":true}' | jq -c '{ok,accounts}'
+          set +e; APP="http://localhost:8811/index.html" API_OVERRIDE=1 ADMIN_KEY="$STG_ADMIN" EXPECT_LINK="http://localhost:8811/index.html?" PW_CHANNEL=chrome python3 -u tests/ui_links.py > ui.log 2>&1; rc=$?; set -e; cat ui.log
+          { echo "### 📬 Externes Testpostfach + Links in der App"; echo '```'; grep -E "^(✅|❌)|Tests bestanden|gelöscht" ui.log; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          exit $rc
+      - name: Admin-Schlüssel – schwacher Schlüssel sperrt Kundendaten, alter Schlüssel wird nach Wechsel abgewiesen
+        run: |
+          H='User-Agent: Mozilla/5.0 (E2E)'
+          weak=$(openssl rand -hex 3); echo "::add-mask::$weak"; printf '%s' "$weak" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null; sleep 8
+          a=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts" -H "Authorization: Bearer $weak" -H "$H")
+          c=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts.csv" -H "Authorization: Bearer $weak" -H "$H")
+          st=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/admin/stats" -H "Authorization: Bearer $weak" -H 'Content-Type: application/json' -H "$H" -d '{"k":["users"]}')
+          new=$(openssl rand -base64 30 | tr -d '/+=\n' | cut -c1-32); echo "::add-mask::$new"; printf '%s' "$new" | wrangler secret put ADMIN_KEY --name "$NAME" >/dev/null; sleep 8
+          old=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts" -H "Authorization: Bearer $weak" -H "$H")
+          nw=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts" -H "Authorization: Bearer $new" -H "$H")
+          echo "Schwacher Schlüssel: Kundenliste $a, CSV $c (erwartet 403), Statistik $st (erwartet 200) · nach Wechsel: alter Schlüssel $old (erwartet 401), neuer $nw (erwartet 200)"
+          { echo "### 🔑 Admin-Schlüssel"; echo "schwach: Kundenliste $a · CSV $c · Statistik $st — nach Wechsel: alt $old · neu $nw"; } >> $GITHUB_STEP_SUMMARY
+          [ "$a" = 403 ] && [ "$c" = 403 ] && [ "$st" = 200 ] && [ "$old" = 401 ] && [ "$nw" = 200 ]
+      - name: Externes Testpostfach löschen
+        if: always() && env.MAILBOX == 'imap'
+        run: python3 -c "import sys,json;sys.path.insert(0,'tests');import mailtm;b=json.load(open('/tmp/extbox.json'));b and mailtm.delete(b)" || true
       - name: Test-Worker wieder entfernen (Datenbank bleibt bis zum nächsten Lauf)
         if: always()
         run: wrangler delete --name "$NAME" --force >/dev/null 2>&1 || wrangler delete "$NAME" --force >/dev/null 2>&1 || true

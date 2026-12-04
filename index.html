@@ -1079,11 +1079,22 @@ const MC=(function(){ const H='1o8nfmawtnm', TRIAL=14, D=864e5;
   const acU=ac&&ac.t&&!ac.b&&+ac.lu>now?+ac.lu:0;                       // gültige Konto-Lizenz
   const uE=unlocked||acU>0, untilE=kind==='master'&&unlocked?until:Math.max(unlocked?until:0,acU), kindE=unlocked&&(kind==='master'||until>=acU)?kind:(acU?'account':kind);
   const expE=!uE&&(expired||!!(ac&&ac.t&&+ac.lu&&+ac.lu<=now));
-  /* Testphase: frühester bekannter Start (Gerät, Konto) – frühestens ab erster Aktivierung des Verkaufsmodus */
-  let stE=st; if(ac&&+ac.ts&&+ac.ts<stE) stE=+ac.ts; if(+lic.sale_since>stE) stE=+lic.sale_since;
-  const left=Math.max(0,TRIAL-Math.floor((now-stE)/D));
+  /* Testphase (nur Verkaufsmodus) beginnt beim EIGENEN ersten Teststart, nicht beim Umschaltdatum:
+     – Konto (bestätigt): Start wird serverseitig pro Konto gespeichert → Neuinstallation/Gerätewechsel/Umschalten starten keine neue Phase
+     – bestehende Testfrist eines Geräts aus der Zeit vor der Gratisaktion (vor 03.12.2026) läuft unverändert weiter
+     – ist die Konto-Registrierung geschlossen: Start beim ersten Öffnen im Verkaufsmodus auf diesem Gerät */
+  const FREE_SINCE=Date.UTC(2026,11,3,16,0,0); const legacy=st<FREE_SINCE?st:0;
+  let stE=0, needAcct=false;
+  if(saleMode){
+    if(ac&&ac.t&&ac.v&&+ac.ts) stE=legacy?Math.min(+ac.ts,legacy):+ac.ts;
+    else if(legacy) stE=legacy;
+    else if(lic.accounts) needAcct=true;
+    else { let s2=0; try{ s2=+localStorage.getItem('mc_trial_s')||0; }catch(e){} const c2=(document.cookie.match(/(?:^|; )mc_trial_s=(\d+)/)||[])[1]; if(c2&&(!s2||+c2<s2)) s2=+c2;
+      if(!s2){ s2=now; } try{ localStorage.setItem('mc_trial_s',String(s2)); document.cookie='mc_trial_s='+s2+';max-age=315360000;path=/;SameSite=Lax'; }catch(e){} stE=s2; }
+  }
+  const left=stE?Math.max(0,TRIAL-Math.floor((now-stE)/D)):0;
   const dlE=kindE==='master'?Infinity:Math.max(0,Math.ceil((untilE-now)/D));
-  const o={H,TRIAL,YEAR,free:!saleMode,mode:lic.mode,acct:ac,unlocked:saleMode?uE:true,expired:saleMode?expE:false,until:saleMode?untilE:0,kind:saleMode?kindE:'master',daysLeft:saleMode?dlE:Infinity,start:st,left:saleMode?left:0,trial:saleMode?!uE&&!expE&&left>0:false,pro:saleMode?(uE||(!expE&&left>0)):true};
+  const o={H,TRIAL,YEAR,free:!saleMode,mode:lic.mode,acct:ac,needAcct:saleMode&&!uE&&needAcct,trialStart:stE,unlocked:saleMode?uE:true,expired:saleMode?expE:false,until:saleMode?untilE:0,kind:saleMode?kindE:'master',daysLeft:saleMode?dlE:Infinity,start:st,left:saleMode?left:0,trial:saleMode?!uE&&!expE&&left>0:false,pro:saleMode?(uE||(!expE&&left>0)):true};
   /* Entwickler-Vorschau: nur auf freigeschalteten Geräten, nur zum Ansehen (kann nichts freischalten) */
   let pv=''; try{ pv=localStorage.getItem('mc_dev_view')||''; }catch(e){}
   o.real={unlocked:uE,kind:kindE,until:untilE,daysLeft:dlE}; o.preview='';
@@ -1194,7 +1205,7 @@ const PRO_FEATURES=[['🤖','All-in-One mit KI','Training, Ernährung, Coach und
   ['🏆','Rekord-Speicher','merkt sich dein schwerstes Gewicht & feiert jeden neuen Rekord'],['📈','Fortschritt','Statistik, Körper & Maße, Fortschrittsfotos, 21 Abzeichen'],
   ['🔥','Grenztest & Profi-Helfer','Maximalkraft testen, Scheiben-Rechner, Aufwärmsätze im Training']];
 const isLocked=e=>!MC.pro&&!!e&&!FREE_EX.includes(e.id);
-function upsell(why){ if(window.MC_GATE) window.MC_GATE.show(MC.trial?'trial':'basic',why); }
+function upsell(why){ if(window.MC_GATE) window.MC_GATE.show(MC.trial?'trial':MC.needAcct?'start':'basic',why); }
 /* Glückwunsch-Fenster mit Konfetti nach dem Freischalten */
 function celebrateUnlock(until,reload){
   const ov=document.createElement('div'); ov.className='confpop';
@@ -5476,6 +5487,19 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
     g.style.display='flex'; document.body.style.overflow='hidden';
     const fmtD2=t=>new Date(t).toLocaleDateString(LANG==='en'?'en-GB':'de-DE');
     if(mode==='renew') mode='code';
+    if(mode==='start'){ g.innerHTML=`<form class="box" id="gateForm" autocomplete="off" onsubmit="return false">
+      <img src="icon-512.png" alt="Muskel-Coach" style="width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(255,40,40,.35)">
+      <h2>${LX(`${MC.TRIAL} Tage kostenlos testen`,`Try free for ${MC.TRIAL} days`)}</h2>
+      <p>${why?`🔒 <b>${String(why).replace(/[<>]/g,'')}</b> ${LX('gehört zur Vollversion.','is part of the full version.')}<br>`:''}${LX(`Erstelle ein kostenloses Konto und bestätige deine E-Mail – dann startet deine ${MC.TRIAL}-Tage-Testphase. Sie gilt auf allen deinen Geräten.`,`Create a free account and confirm your e-mail – your ${MC.TRIAL}-day trial then starts. It works on all your devices.`)}</p>
+      <button type="button" id="gateReg">👤 ${LX('Konto erstellen & Test starten','Create account & start trial')}</button>
+      <button type="button" class="buy chat alt2" id="gateAcct">${LX('Ich habe schon ein Konto','I already have an account')}</button>
+      <div class="codelbl">${LX('Schon gekauft? Code eingeben:','Already bought? Enter your code:')}</div>
+      <button type="button" class="buy chat alt2" id="gateCodeBtn">🔑 ${LX('Freischalt-Code eingeben','Enter activation code')}</button>
+      <button type="button" class="later" id="gateLater">${LX('Mit Basis-Version weiter ›','Continue with basic version ›')}</button></form>`;
+      document.getElementById('gateReg').onclick=()=>{ try{ ACCT.open('reg'); }catch(e){} };
+      document.getElementById('gateAcct').onclick=()=>{ try{ ACCT.open('login'); }catch(e){} };
+      document.getElementById('gateCodeBtn').onclick=()=>show('code');
+      document.getElementById('gateLater').onclick=hide; return; }
     const head = mode==='expired'
       ? `<div class="cd hot"><b>0</b><span>Tage<br>Vollversion</span></div><p><b style="color:#ff9a6e">Deine Vollversion ist abgelaufen.</b> Sie gilt jeweils 1 Jahr. Du nutzt jetzt die kostenlose Basis-Version – mit einem neuen Code hast du wieder ein Jahr alles für ${priceTag()}.</p>`
       : mode==='trial'
@@ -5548,7 +5572,7 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
     b.classList.toggle('hot',MC.trial&&left<=2);
     const off=BUY.old?' <span style="color:#ffb347">· −'+BUY.pct+' %</span>':'';
     b.innerHTML=`<button type="button" class="dpmain">${MC.trial?`🎁 Demo · noch <b>${left} ${left===1?'Tag':'Tage'}</b>`:`🔓 Basis · <b>Vollversion ${BUY.price}</b>${off}`}</button><button type="button" class="dpcode">🔑 Code eingeben</button>`;
-    b.querySelector('.dpmain').onclick=()=>show(MC.trial?'trial':'basic');
+    b.querySelector('.dpmain').onclick=()=>show(MC.trial?'trial':MC.needAcct?'start':'basic');
     b.querySelector('.dpcode').onclick=()=>show('code'); }
   window.MC_GATE={show,code:()=>show('code')};
   let popped=''; try{ popped=localStorage.getItem('mc_trial_pop')||''; }catch(e){}
@@ -5558,6 +5582,7 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
       if(last!==step){ try{ localStorage.setItem('mc_renew_pop',String(step)); }catch(e){} show('renew'); } else pill(); } }
   else if(MC.expired){ let es=''; try{ es=localStorage.getItem('mc_exp_seen')||''; }catch(e){} if(es!==String(MC.until)){ try{ localStorage.setItem('mc_exp_seen',String(MC.until)); }catch(e){} show('expired'); } else pill(); }
   else if(MC.trial){ if(popped===new Date().toDateString()) pill(); else show('trial'); }
+  else if(MC.needAcct){ if(popped===new Date().toDateString()) pill(); else show('start'); }
   else { if(!basicSeen){ try{ localStorage.setItem('mc_basic_seen','1'); }catch(e){} show('basic'); } else pill(); }
 })();
 </script>
@@ -5841,20 +5866,20 @@ async function licenseModeAdmin(){
  async function refresh(){button.disabled=true;try{const j=await get();current=j.mode;
    status.innerHTML='Weltweit aktiv: <b>'+(current==='free'?'🎁 Kostenlose Vollversion':'💳 Verkaufsmodus')+'</b>'+(j.sale_since?'<br><small>Verkaufsmodus erstmals aktiviert: '+fmtT(j.sale_since)+' (Start der 14-Tage-Testphase für Geräte ohne Lizenz)</small>':'');
    button.textContent=current==='free'?'💳 Verkaufsmodus aktivieren …':'🎁 Kostenlose Vollversion aktivieren …';button.disabled=false;
-   try{ const L=JSON.parse(localStorage.getItem('mc_lic')||'{}'); if(L.mode!==j.mode){ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,at:Date.now()})); } }catch(e){} }
+   try{ const L=JSON.parse(localStorage.getItem('mc_lic')||'{}'); if(L.mode!==j.mode){ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()})); } }catch(e){} }
   catch(e){status.textContent=e.message;button.textContent='Nicht verfügbar';}}
  button.onclick=async()=>{if(!current)return;const next=current==='free'?'sale':'free';
   if(next==='sale'){ const w=prompt('Verkaufsmodus weltweit aktivieren?\n\n• Neue Nutzer bekommen 14 Tage Testzugang, danach nur Basis-Version ohne Lizenz.\n• Gratis- und Kauflizenzen, Konten bis 03.12.2027 und Codes bleiben gültig.\n• Kaufknöpfe (Stripe) werden wieder angezeigt.\n\nZum Bestätigen VERKAUF eintippen:'); if((w||'').trim().toUpperCase()!=='VERKAUF'){ toast2('Nicht geändert'); return; } }
   else if(!confirm('Kostenlose Vollversion weltweit aktivieren? Alle Nutzer haben dann wieder vollen Zugriff, Kaufknöpfe verschwinden.')) return;
   button.disabled=true;status.textContent='Änderung wird gespeichert …';
   try{const r=await fetch(API_URL+'/admin/license-mode',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},body:JSON.stringify({mode:next})});if(!r.ok)throw Error('Server hat die Änderung abgelehnt ('+r.status+')');const j=await r.json();if(j.ok!==true||j.mode!==next)throw Error('Änderung nicht bestätigt');
-   try{ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,at:Date.now()})); }catch(e){}
+   try{ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()})); }catch(e){}
    await refresh();toast2('Weltweiter Modus gespeichert – gilt beim nächsten Öffnen der App');}catch(e){status.textContent=e.message;button.disabled=false;}};
  await refresh();
 }
 /* ===== Kundenverwaltung (nur mit Server-Schlüssel) ===== */
 const CUST={q:'',f:'',off:0,sel:null};
-async function custApi(path,opt){ const r=await fetch(API_URL.replace(/\/$/,'')+path,Object.assign({cache:'no-store'},opt||{},{headers:Object.assign({'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},(opt||{}).headers||{})})); if(r.status===401||r.status===429) throw Error('Server-Schlüssel abgelehnt'); return r; }
+async function custApi(path,opt){ const r=await fetch(API_URL.replace(/\/$/,'')+path,Object.assign({cache:'no-store'},opt||{},{headers:Object.assign({'Content-Type':'application/json',Authorization:'Bearer '+apiKey()},(opt||{}).headers||{})})); if(r.status===401||r.status===429) throw Error('Server-Schlüssel abgelehnt'); if(r.status===403){ const x=await r.clone().json().catch(()=>({})); if(x.error==='admin_key_weak'){ custWeak(); throw Error('Server-Schlüssel zu schwach – Kundendaten gesperrt'); } } return r; }
 const cdt=t=>t?new Date(t).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):'–';
 const cdtEnd=t=>t?new Date(t-1).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):'–';
 function custBadges(a){ const now=Date.now(); const b=[];
@@ -5874,14 +5899,29 @@ async function custAdmin(){ const box=$('custBox'); if(!box) return;
   custLoad(); }
 async function custLoad(append){ const L=$('cmList'); if(!L) return;
   let j; try{ const r=await custApi('/admin/accounts?limit=50&offset='+CUST.off+'&q='+encodeURIComponent(CUST.q)+'&f='+CUST.f); j=await r.json(); }catch(e){ L.innerHTML='<p class="muted">'+esc(e.message||'Server nicht erreichbar')+'</p>'; return; }
+  if(!j.ok&&j.error==='admin_key_weak'){ custWeak(); return; }
   if(!j.ok){ L.innerHTML='<p class="muted">Diese Serverversion kennt noch keine Konten.</p>'; return; }
   const s=j.summary||{}; $('cmSum').innerHTML=`<div><b>${s.all_n||0}</b><small>Konten</small></div><div><b>${s.verified||0}</b><small>bestätigt</small></div><div><b>${s.licensed||0}</b><small>mit Lizenz</small></div><div><b>${s.promo||0}</b><small>Aktion 2027</small></div><div><b>${s.paid||0}</b><small>bezahlt</small></div><div><b>${s.blocked||0}</b><small>gesperrt</small></div>`;
+  custOpenRow(j);
   const m=j.mail24h||{}; $('cmInfo').innerHTML=(j.mailConfigured?`✉️ Mailversand aktiv · letzte 24 h: ${m.ok||0} gesendet${m.fail?', <b style="color:#ff8a8a">'+m.fail+' fehlgeschlagen</b>':''}`:'⚠️ <b>Mailversand nicht eingerichtet</b> (Secret MC_SMTP_PASS fehlt) – Registrierungen sind möglich, Bestätigungsmails kommen erst danach.')+(j.stripeUnmatched?` · 💳 ${j.stripeUnmatched} Zahlung(en) ohne Konto-Zuordnung`:'');
   const rows=(j.items||[]).map(a=>`<button data-id="${a.id}"><b>${esc(a.email)}</b><div>${custBadges(a)}</div><small>registriert ${cdt(a.created)}${a.last_login?' · zuletzt angemeldet '+cdt(a.last_login):''}${a.note?' · 📝 '+esc(a.note):''}</small></button>`).join('');
   if(append) L.insertAdjacentHTML('beforeend',rows); else L.innerHTML=rows||'<p class="muted">Keine Konten gefunden.</p>';
   L.onclick=e=>{ const b=e.target.closest('[data-id]'); if(b) custDetail(b.dataset.id); };
   const more=$('cmMore'); more.innerHTML=(CUST.off+50<j.total)?`<button class="savebtn sec2" id="cmNext">Weitere laden (${j.total-CUST.off-50})</button>`:`<p class="muted" style="font-size:12px">${j.total} Treffer</p>`;
   const nx=$('cmNext'); if(nx) nx.onclick=()=>{ CUST.off+=50; custLoad(true); }; }
+/* Schwacher Admin-Schlüssel: Kundendaten bleiben serverseitig gesperrt. Neuen Schlüssel NUR hier auf dem Gerät erzeugen. */
+function custWeak(){ const box=$('custBox'); if(!box) return;
+  box.innerHTML=`<b>👥 Kunden &amp; Konten</b><p style="font-size:14px;margin:8px 0">🔒 <b>Gesperrt:</b> Der aktuelle Server-Schlüssel ist zu kurz. Kundenliste und CSV-Export werden vom Server erst mit einem zufälligen Schlüssel ab 16 Zeichen freigegeben.</p>
+   <ol style="font-size:13.5px;line-height:1.5;padding-left:18px;margin:6px 0"><li>Unten „Sicheren Schlüssel erzeugen“ antippen und kopieren (er wird nur hier auf dem Handy erzeugt und nirgends gesendet).</li><li>github.com/cimi80-hub/Muskel-coach → Settings → Secrets and variables → Actions → <b>MC_ADMIN_KEY</b> → Update → einfügen → speichern.</li><li>Actions → „Server bereitstellen (Cloudflare)“ → Run workflow. Danach gilt nur noch der neue Schlüssel – der alte wird abgewiesen.</li></ol>
+   <button class="savebtn sec2" id="cmGen">🎲 Sicheren Schlüssel erzeugen</button><div id="cmGenOut"></div>`;
+  $('cmGen').onclick=()=>{ const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const b=crypto.getRandomValues(new Uint8Array(32)); const k=[...b].map(x=>A[x%A.length]).join('');
+    $('cmGenOut').innerHTML=`<p style="margin:10px 0 6px;font-size:13px">Dein neuer Schlüssel (32 Zeichen):</p><code id="cmKey" style="display:block;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);word-break:break-all;font-size:15px;user-select:all">${k}</code><button class="savebtn" id="cmCopy">📋 Kopieren</button><p class="muted" style="font-size:12px">Nicht weitergeben und nicht in Chats einfügen. Nach dem Speichern bei GitHub hier mit dem neuen Schlüssel anmelden.</p>`;
+    $('cmCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(k); toast2('Kopiert ✅'); }catch(e){ toast2('Bitte Schlüssel markieren und kopieren'); } }; }; }
+function custOpenRow(j){ const i=$('cmInfo'); if(!i||$('cmOpen')) return;
+  const row=document.createElement('div'); row.className='cmrow'; row.innerHTML=`<button class="savebtn sec2" style="margin:0" id="cmOpen">${j.accounts?'🔒 Registrierung schließen':'🔓 Registrierung öffnen'}</button>`;
+  i.parentNode.insertBefore(row,i); $('cmOpen').onclick=async()=>{ const want=!j.accounts;
+    if(!confirm(want?'Neue Registrierungen öffnen? Nur sinnvoll, wenn der Mailtest bestanden ist.':'Neue Registrierungen schließen? Bestehende Konten und Lizenzen bleiben gültig.')) return;
+    try{ const r=await custApi('/admin/accounts-open',{method:'POST',body:JSON.stringify({open:want})}); const x=await r.json(); if(!x.ok) throw Error(x.error==='mail_not_configured'?'Mailversand nicht eingerichtet – Registrierung bleibt geschlossen':'Nicht möglich'); toast2(x.accounts?'Registrierung offen':'Registrierung geschlossen'); row.remove(); custLoad(); }catch(e){ toast2(e.message); } }; }
 async function custDetail(id){ const D=$('cmDet'); if(!D) return; D.innerHTML='<div class="cmdet">Lade …</div>'; D.scrollIntoView({behavior:'smooth',block:'nearest'});
   let j; try{ j=await (await custApi('/admin/accounts/'+id)).json(); }catch(e){ D.innerHTML='<div class="cmdet">'+esc(e.message)+'</div>'; return; }
   if(!j.ok){ D.innerHTML='<div class="cmdet">Nicht gefunden.</div>'; return; }
@@ -6401,6 +6441,7 @@ const ACCT=(function(){
     mail_not_configured:LX('Der Mailversand ist gerade nicht verfügbar – bitte später „Mail erneut senden“ antippen.','Sending e-mails is unavailable right now – please tap “Resend e-mail” later.'),
     mail_failed:LX('Die Mail konnte gerade nicht gesendet werden – bitte später erneut versuchen.','The e-mail could not be sent right now – please try again later.'),
     server:LX('Serverfehler – bitte später erneut versuchen.','Server error – please try again later.'),
+    closed:LX('Die Registrierung ist gerade noch nicht geöffnet – bitte versuch es später noch einmal. Die App kannst du weiter normal nutzen.','Sign-up isn’t open yet – please try again later. You can keep using the app as usual.'),
   };
   const errText=j=>ERR[j&&j.error]||ERR.server;
 
@@ -6411,9 +6452,10 @@ const ACCT=(function(){
   async function refreshMode(){
     let j; try{ const c=new AbortController(), t=setTimeout(()=>c.abort(),6500); const r=await fetch(API()+'/license-mode',{cache:'no-store',signal:c.signal}); clearTimeout(t); if(!r.ok) return; j=await r.json(); }catch(e){ return; }
     if(!j||j.ok!==true||!['free','sale'].includes(j.mode)) return;
-    const old=lic(); const nv={mode:j.mode,sale_since:+j.sale_since||0,at:Date.now()};
+    const old=lic(); const nv={mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()};
     try{ localStorage.setItem('mc_lic',JSON.stringify(nv)); }catch(e){}
-    if((old.mode||'free')!==nv.mode||(nv.mode==='sale'&&(+old.sale_since||0)!==nv.sale_since)) safeReload();
+    if((old.mode||'free')!==nv.mode||(nv.mode==='sale'&&!!old.accounts!==nv.accounts)) safeReload();
+    else if(!!old.accounts!==nv.accounts) rerender();
   }
   /* ---- Konto-Status ---- */
   function proNow(a){ const L=lic(); if(L.mode!=='sale') return true; return !!(a&&a.t&&!a.b&&a.lu>Date.now()); }
@@ -6423,8 +6465,10 @@ const ACCT=(function(){
     if(j._st===401){ put(null); if(MC.acct) safeReload(); return; }
     if(!j.ok||!j.account) return;
     const n=fromPub(a.t,j.account); const before=proNow(a); put(n);
-    if(j.mode){ try{ const L=lic(); if(L.mode!==j.mode){ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,at:Date.now()})); safeReload(); return; } }catch(e){} }
+    if(j.mode){ try{ const L=lic(); if(L.mode!==j.mode){ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()})); safeReload(); return; } }catch(e){} }
     congratsIfNew(n);
+    if(lic().mode==='sale'&&n.v&&!n.b&&!(n.lu>Date.now())&&!n.ts){ const k=await req('POST','/auth/trial',null,a.t); if(k.ok&&k.account&&k.account.trial_start){ put(fromPub(a.t,k.account)); safeReload(); return; } }
+    if(lic().mode==='sale'&&(!!a.v)!==(!!n.v)) { safeReload(); return; }
     if(proNow(n)!==before||(!!a.v)!==(!!n.v)) { if(proNow(n)!==before) safeReload(); else rerender(); }
   }
   function congratsIfNew(a){
@@ -6443,7 +6487,7 @@ const ACCT=(function(){
   const promoTxt=()=>LX(`Während der Gratisaktion bekommt dein bestätigtes Konto automatisch die <b>Vollversion bis ${fmt(PROMO_DATE)}</b> – auf allen Geräten, auf denen du dich anmeldest.`,`During the free promotion, your confirmed account automatically gets the <b>full version until ${fmt(PROMO_DATE)}</b> – on every device you sign in on.`);
   const dataTxt=()=>LX('Dein Konto sichert nur deine Lizenz. Trainings- und Ernährungsdaten bleiben auf diesem Gerät gespeichert und werden nicht übertragen.','Your account only stores your license. Training and nutrition data stay on this device and are not transferred.');
   function open(tab){
-    tab=tab||'reg'; const L=lic();
+    tab=tab||'reg'; const L=lic(); if(tab==='reg'&&!L.accounts){ toast2(ERR.closed); tab='login'; }
     const intro=tab==='reg'?(L.mode==='sale'?LX('Mit einem Konto gilt deine Vollversion auf allen deinen Geräten.','With an account, your full version works on all your devices.'):promoTxt()):tab==='login'?LX('Melde dich mit deinem Konto an – deine Lizenz gilt dann auch auf diesem Gerät.','Sign in with your account – your license then also works on this device.'):LX('Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.','We’ll send you a link to set a new password.');
     sheet(`<h2>${tab==='forgot'?LX('Passwort vergessen','Forgot password'):LX('Dein Konto','Your account')}</h2>
       ${tab==='forgot'?'':`<div class="actabs"><button type="button" data-t="reg" class="${tab==='reg'?'on':''}">${LX('Registrieren','Sign up')}</button><button type="button" data-t="login" class="${tab==='login'?'on':''}">${LX('Anmelden','Sign in')}</button></div>`}
@@ -6469,16 +6513,16 @@ const ACCT=(function(){
       if(tab!=='forgot'&&pw.length<8){ err.textContent=ERR.password; return; }
       go.disabled=true; const lbl=go.textContent; go.textContent='⏳ …';
       let j;
-      if(tab==='reg') j=await req('POST','/auth/register',{email,password:pw,lang:LANG,trial_start:MC.start,website:ov.querySelector('#acHp').value});
+      if(tab==='reg') j=await req('POST','/auth/register',{email,password:pw,lang:LANG,trial_start:(MC.start<Date.UTC(2026,11,3,16)?MC.start:0),website:ov.querySelector('#acHp').value});
       else if(tab==='login') j=await req('POST','/auth/login',{email,password:pw});
       else j=await req('POST','/auth/forgot',{email});
       go.disabled=false; go.textContent=lbl;
       if(!j.ok){ err.textContent=errText(j); if(j.error==='exists'){ setTimeout(()=>{ open('login'); const m=ov&&ov.querySelector('#acMail'); if(m) m.value=email; },1400); } return; }
       if(tab==='forgot'){ err.className='acok'; err.textContent=LX('Falls ein Konto mit dieser E-Mail existiert, ist der Link unterwegs. Schau auch im Spam-Ordner nach.','If an account with this e-mail exists, the link is on its way. Please also check your spam folder.'); return; }
       const a=fromPub(j.token,j.account); const before=MC.pro; put(a);
-      if(j.mode){ try{ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,at:Date.now()})); }catch(x){} }
+      if(j.mode){ try{ localStorage.setItem('mc_lic',JSON.stringify({mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()})); }catch(x){} }
       if(tab==='reg'){ showVerifyInfo(a,j.mail); }
-      else { close(); toast2(LX('Angemeldet ✅','Signed in ✅')); if(!congratsIfNew(a)){ if(proNow(a)!==before) safeReload(); else rerender(); } else rerender(); }
+      else { close(); toast2(LX('Angemeldet ✅','Signed in ✅')); if(!congratsIfNew(a)){ if(proNow(a)!==before||lic().mode==='sale') setTimeout(safeReload,600); else rerender(); } else rerender(); }
     };
   }
   function showVerifyInfo(a,mail){
@@ -6504,6 +6548,7 @@ const ACCT=(function(){
   /* ---- Karte im Profil ---- */
   function card(){
     const a=get(), L=lic(), sale=L.mode==='sale';
+    if(!a&&!L.accounts) return '';
     if(!a) return `<h3 class="vh">👤 ${LX('Konto','Account')}</h3><div class="pcard" id="acctCard">
       <p style="font-size:14px;margin:0 0 8px">${sale?LX('Melde dich an, damit deine Vollversion auf allen deinen Geräten gilt.','Sign in so your full version works on all your devices.'):'🎁 '+promoTxt()}</p>
       <p class="muted" style="font-size:12.5px;margin:0 0 4px">${dataTxt()}</p>
@@ -6524,7 +6569,7 @@ const ACCT=(function(){
   }
   /* ---- Hinweis auf der Startseite (nur Gratisaktion, ohne Konto, wegklickbar) ---- */
   function renderHome(){ const b=$('acctHome'); if(!b) return; const a=get(), L=lic(); let hide=''; try{ hide=localStorage.getItem('mc_acct_home')||''; }catch(e){}
-    if(L.mode==='sale'||a||hide){ b.innerHTML=''; return; }
+    if(L.mode==='sale'||a||hide||!L.accounts){ b.innerHTML=''; return; }
     b.innerHTML=`<div class="achome"><button class="x" type="button" aria-label="${LX('Schließen','Close')}" id="acHomeX">×</button><b>🎁 ${LX(`Vollversion bis ${fmt(PROMO_DATE)} sichern`,`Secure the full version until ${fmt(PROMO_DATE)}`)}</b>
       <p>${LX('Erstelle ein kostenloses Konto und bestätige deine E-Mail – dann gilt die Vollversion auch, wenn die Gratisaktion endet.','Create a free account and confirm your e-mail – your full version then stays active after the free promotion ends.')}</p>
       <button class="savebtn" type="button" id="acHomeGo">${LX('Kostenloses Konto erstellen','Create free account')}</button></div>`;

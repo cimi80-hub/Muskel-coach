@@ -119,7 +119,9 @@ jobs:
           ok=$(curl -s -X POST "$URL/admin/stats" -H "Authorization: Bearer $MC_ADMIN_KEY" -H 'Content-Type: application/json' -d '{"k":["users"]}' | jq -r '.ok')
           echo "Ohne Schlüssel: HTTP $code (erwartet 401) · mit Schlüssel: ok=$ok"
           lm=$(curl -s "$URL/license-mode"); acc=$(curl -s -o /dev/null -w '%{http_code}' "$URL/admin/accounts"); me=$(curl -s -o /dev/null -w '%{http_code}' "$URL/auth/me")
-          acc2=$(curl -s "$URL/admin/accounts?limit=1" -H "Authorization: Bearer $MC_ADMIN_KEY" | jq -c '{ok,total,mode,mailConfigured}')
+          acc2=$(curl -s "$URL/admin/accounts?limit=1" -H "Authorization: Bearer $MC_ADMIN_KEY" | jq -c '{ok,error,total,mode,accounts}')
+          # Kundendaten nur mit starkem Schlüssel (≥16 Zeichen): bei kurzem Schlüssel MUSS der Server sperren
+          if [ ${#MC_ADMIN_KEY} -lt 16 ]; then echo "$acc2" | jq -e '.error=="admin_key_weak"' >/dev/null || { echo "::error::Kundendaten nicht gesperrt"; exit 1; }; echo "::warning::MC_ADMIN_KEY ist kürzer als 16 Zeichen – Kundenliste und CSV bleiben gesperrt"; fi
           echo "Lizenzmodus: $lm · Kundenliste ohne Schlüssel HTTP $acc · /auth/me ohne Anmeldung HTTP $me · mit Schlüssel $acc2"
           { echo "### ✅ Server läuft"; echo "Adresse: **$URL**"; echo "Antwort: $t · ohne Schlüssel HTTP $code · mit Schlüssel ok=$ok"; echo "Lizenzmodus: \`$lm\` · Kunden ohne Schlüssel HTTP $acc · Konto ohne Anmeldung HTTP $me · Kunden mit Schlüssel \`$acc2\`"; } >> $GITHUB_STEP_SUMMARY
           [ "$t" = "Dr. Muskel Coach Server läuft" ] && [ "$code" = "401" ] && [ "$ok" = "true" ] && [ "$acc" = "401" ] && [ "$me" = "401" ] && echo "$lm" | jq -e '.ok==true' >/dev/null

@@ -7,7 +7,7 @@ from email.header import decode_header
 BASE=os.environ.get('BASE','http://localhost:8787').rstrip('/')
 ADMIN=os.environ['ADMIN_KEY']; WHSEC=os.environ.get('STRIPE_WHSEC','')
 MAILBOX=os.environ.get('MAILBOX','mock'); ORIGIN=os.environ.get('ORIGIN','https://cimi80-hub.github.io')
-MAILDEP=lambda n: n in {'Bestätigungsmail verschickt','Erneuter Versand sofort danach gedrosselt','Bestätigungsmail im Postfach angekommen','Einmal-Link in der Mail','Link nur einmal nutzbar (zweimal → bereits bestätigt, keine 2. Vergabe)','Aktivierungsmail mit Datum angekommen','Reset-Mail angekommen','Neues Passwort gesetzt','Reset meldet alte Sitzungen ab','Reset-Link nur einmal','Anmeldung mit neuem Passwort','Lizenz nach Reset erhalten','Englische Bestätigungsmail','Zahlungsbestätigung per Mail','Ablauf-Erinnerung läuft','Erinnerungsmail „endet am“','Erinnerung nicht doppelt'}
+MAILDEP=lambda n: n in {'Bestätigungsmail verschickt','Erneuter Versand sofort danach gedrosselt','Bestätigungsmail im Postfach angekommen','Einmal-Link in der Mail','Link nur einmal nutzbar (zweimal → bereits bestätigt, keine 2. Vergabe)','Aktivierungsmail mit Datum angekommen','Reset-Mail angekommen','Neues Passwort gesetzt','Reset meldet alte Sitzungen ab','Reset-Link nur einmal','Anmeldung mit neuem Passwort','Lizenz nach Reset erhalten','Englische Bestätigungsmail','Zahlungsbestätigung per Mail','Ablauf-Erinnerung läuft','Erinnerungsmail „endet am“','Erinnerung nicht doppelt','Registrierung öffnen (Admin, nur mit Mailversand)'}
 RUN=''.join(random.choice(string.ascii_lowercase+string.digits) for _ in range(6))
 results=[]
 SKIPPED=[]
@@ -96,10 +96,15 @@ st,_=call('GET','/admin/accounts'); ok('Admin ohne Schlüssel → 401',st==401,s
 st,_=call('GET','/admin/accounts',headers={'Authorization':'Bearer falsch-falsch-falsch'}); ok('Admin mit falschem Schlüssel → 401',st==401,st)
 st,_=call('POST','/admin/license-mode',{'mode':'sale'}); ok('Modus-Schalter ohne Schlüssel gesperrt',st==401,st)
 ok('Modus auf kostenlos (Vorbereitung)',mode('free'))
+st,j=call('POST','/admin/accounts-open',{'open':False},admin=True); ok('Registrierung schließen (Admin)',st==200 and j.get('accounts') is False,j)
+st,j=call('POST','/auth/register',{'email':addr('zu'),'password':PW}); ok('Geschlossen: keine Registrierung möglich',st==503 and j.get('error')=='closed',j)
+st,j=call('GET','/license-mode'); ok('Geschlossen: App sieht accounts=false',j.get('accounts') is False,j)
+st,j=call('POST','/admin/accounts-open',{'open':True},admin=True); ok('Registrierung öffnen (Admin, nur mit Mailversand)',st==200 and j.get('accounts') is True,j)
 
 # --- 1. Registrierung in der Gratisaktion
 st,j=call('POST','/auth/register',{'email':addr('a').upper(),'password':PW,'lang':'de'})
 ok('Registrierung (kostenlos-Modus)',st==200 and j.get('ok') and j['account']['promo'] and not j['account']['verified'],j)
+ok('Kostenlos-Modus: keine Testphase gestartet (kommt über die Aktion)',j.get('account',{}).get('trial_start') is None,j)
 tokA=j.get('token'); accA=j.get('account',{}).get('id')
 ok('Bestätigungsmail verschickt',j.get('mail')=='sent',j.get('mail'))
 st,j=call('POST','/auth/register',{'email':addr('a'),'password':PW}); ok('Doppelte Registrierung abgelehnt',st==409,j)
@@ -146,14 +151,27 @@ st,j=call('GET','/auth/me',token=tokA3); ok('Lizenz nach Reset erhalten',j.get('
 ok('Umschalten auf Verkaufsmodus',mode('sale'))
 st,j=call('GET','/license-mode'); ok('Verkaufsmodus weltweit sichtbar + Startzeitpunkt',j.get('mode')=='sale' and j.get('sale_since'),j)
 st,j=call('GET','/auth/me',token=tokA3); ok('Aktionslizenz bleibt im Verkaufsmodus gültig',j['account']['license_until']==promo_until,j)
+# Umschalten liegt (simuliert) 5 Wochen zurück – die Testphase muss trotzdem mit der eigenen Registrierung beginnen
+if os.environ.get('STAGING_CLOCK','1')=='1':
+    st,j=call('POST','/admin/test/clock',{'sale_since':int((time.time()-35*86400)*1000)},admin=True); ok('Testuhr: Verkaufsmodus seit 5 Wochen',st==200 and j.get('sale_since'),j)
+t_reg=time.time()*1000
 st,j=call('POST','/auth/register',{'email':addr('b'),'password':PW,'lang':'en'}); tokB=j.get('token'); accB=j.get('account',{}).get('id')
 ok('Registrierung im Verkaufsmodus: keine Aktion',st==200 and not j['account']['promo'],j)
+tu=j.get('account',{}).get('trial_until') or 0
+ok('Anmeldung 5 Wochen nach Umschalten: volle 14 Tage ab eigener Registrierung',abs(tu-(t_reg+14*86400e3))<120e3,j)
+trialB=j.get('account',{}).get('trial_start')
 m=wait_mail(addr('b'),r'(?i)confirm'); vb=link_token(m[1],'verify') if m else None; ok('Englische Bestätigungsmail',m and 'Confirm' in m[0],m and m[0])
 if MAILBOX=='none': call('POST','/admin/accounts/'+accB,{'action':'verify'},admin=True); st,j=call('GET','/auth/me',token=tokB); j={'granted':None,'account':j['account']}
 else: st,j=call('POST','/auth/verify',{'token':vb}); ok('Bestätigt ohne Gratislizenz (Testphase 14 Tage in der App)',st==200 and not j.get('granted') and not j['account']['license_until'],j)
 st,j=call('GET','/license-mode'); since=j.get('sale_since')
 ok('Zurück auf kostenlos',mode('free')); ok('Erneut Verkaufsmodus',mode('sale'))
-st,j=call('GET','/license-mode'); ok('Startzeitpunkt Verkaufsmodus bleibt erhalten (Testphasen werden nicht zurückgesetzt)',j.get('sale_since')==since,j)
+st,j=call('GET','/license-mode'); ok('Startzeitpunkt Verkaufsmodus bleibt erhalten',j.get('sale_since')==since,j)
+st,j=call('GET','/auth/me',token=tokB); ok('Erneutes Umschalten startet keine neue Testphase',j['account']['trial_start']==trialB,j)
+st,j=call('POST','/auth/login',{'email':addr('b'),'password':PW}); ok('Gerätewechsel/Neuinstallation: gleiche Testphase',st==200 and j['account']['trial_start']==trialB,j)
+st,j=call('POST','/auth/register',{'email':addr('b2'),'password':PW,'trial_start':int((time.time()-10*86400)*1000)})
+ok('Bestehende frühere Gerätetestphase wird übernommen (nicht verlängert)',st==200 and abs(j['account']['trial_until']-(time.time()*1000+4*86400e3))<120e3,j)
+st,j=call('POST','/auth/trial',token=tokA3); ok('Aktionskonto im Verkaufsmodus: Lizenz bleibt, Testphase erst nach Bestätigung einmalig',st==200 and j['account']['license_until']==promo_until,j)
+ts1=j['account']['trial_start']; st,j=call('POST','/auth/trial',token=tokA3); ok('Testphase eines Kontos wird nie neu gesetzt',j['account']['trial_start']==ts1,j)
 
 # --- 5. Stripe (nur Testmodus, signierte Ereignisse)
 sess={'id':'cs_test_'+RUN,'payment_status':'paid','client_reference_id':accB,'customer_details':{'email':addr('b')}}
@@ -200,6 +218,11 @@ ok('8 Anmeldungen hintereinander ohne CPU-Abbruch',okc==8,okc)
 # --- 9. Missbrauchsschutz Login
 for i in range(5): call('POST','/auth/login',{'email':addr('a'),'password':'falsch'+str(i)})
 st,j=call('POST','/auth/login',{'email':addr('a'),'password':PW2}); ok('Nach 5 Fehlversuchen 15 Min. gesperrt',st==429 and j.get('error')=='locked',j)
+
+# --- 10. Löschen (Datenschutz)
+st,j=call('POST','/admin/accounts/'+accB,{'action':'delete'},admin=True); ok('Admin: Konto löschen',st==200 and j.get('deleted')==accB,j)
+st,j=call('GET','/auth/me',token=tokB); ok('Gelöschtes Konto: Sitzung ungültig',st==401,j)
+st,j=call('GET','/admin/accounts/'+accB,admin=True); ok('Gelöschtes Konto nicht mehr auffindbar',st==404,j)
 
 # Aufräumen: Modus zurück auf Ausgangslage (Testserver) – Live bleibt immer kostenlos
 mode(os.environ.get('END_MODE', start_mode or 'free'))

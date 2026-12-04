@@ -720,7 +720,7 @@ export default {
     try {
       if (url.pathname === '/' && req.method === 'GET') return new Response('Dr. Muskel Coach Server läuft', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...cors(req, env) } });
       if (url.pathname === '/nutrition-camera' && req.method === 'GET') return await nutritionCameraStatus(req, env);
-      if (url.pathname === '/license-mode' && req.method === 'GET') return json(req, env, { ok: true, ...(await getMode(env.DB)) });
+      if (url.pathname === '/license-mode' && req.method === 'GET') return json(req, env, { ok: true, ...(await getMode(env.DB, env)) });
       if (url.pathname.startsWith('/auth/')) {
         const o = req.headers.get('Origin');
         if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
@@ -770,9 +770,9 @@ export default {
         if (url.pathname === '/admin/license-mode' && req.method === 'POST') {
           const body = await req.json().catch(() => null);
           if (!body || !['free', 'sale'].includes(body.mode)) return json(req, env, { ok: false, error: 'invalid_mode' }, 400);
-          return json(req, env, { ok: true, ...(await setMode(env.DB, body.mode)) });
+          await setMode(env.DB, body.mode); return json(req, env, { ok: true, ...(await getMode(env.DB, env)) });
         }
-        if (url.pathname.startsWith('/admin/accounts') || url.pathname === '/admin/payments' || url.pathname === '/admin/run-reminders') {
+        if (url.pathname.startsWith('/admin/accounts') || url.pathname.startsWith('/admin/test/') || url.pathname === '/admin/payments' || url.pathname === '/admin/run-reminders') {
           const r = await handleAdminAccounts(req, env, url, H); if (r) return r;
         }
         if (url.pathname === '/admin/nutrition-camera' && req.method === 'POST') {

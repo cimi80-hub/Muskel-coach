@@ -70,10 +70,20 @@ export async function acctSchema(db) {
 }
 
 /* ---------------- Lizenzmodus (weltweit) ---------------- */
-export async function getMode(db) {
-  const r = await db.prepare("SELECT key, value FROM app_settings WHERE key IN ('license_sale','license_sale_since')").all();
+export async function getMode(db, env) {
+  const r = await db.prepare("SELECT key, value FROM app_settings WHERE key IN ('license_sale','license_sale_since','accounts_open')").all();
   const m = {}; (r.results || []).forEach((x) => { m[x.key] = x.value; });
-  return { mode: m.license_sale === 1 ? 'sale' : 'free', sale_since: m.license_sale_since || null };
+  // Registrierung nur offen, wenn freigegeben UND Mailversand eingerichtet (sonst keine Bestätigung möglich)
+  const open = m.accounts_open === 1 && !!(env && (env.SMTP_PASS || env.MAIL_DRYRUN === '1'));
+  return { mode: m.license_sale === 1 ? 'sale' : 'free', sale_since: m.license_sale_since || null, accounts: open, trial_days: TRIAL_DAYS };
+}
+export async function setAccountsOpen(db, open) {
+  await db.prepare("INSERT INTO app_settings (key,value) VALUES ('accounts_open',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(open ? 1 : 0).run();
+}
+/* Kundendaten nur mit starkem Admin-Schlüssel (mind. 16 Zeichen, nicht trivial) */
+export function strongAdmin(env) {
+  const k = String(env.ADMIN_KEY || '');
+  return k.length >= 16 && new Set(k).size >= 8;
 }
 export async function setMode(db, mode) {
   const now = Date.now();
@@ -83,13 +93,13 @@ export async function setMode(db, mode) {
     ...(mode === 'sale' ? [db.prepare("INSERT INTO app_settings (key,value) VALUES ('license_sale_since',?) ON CONFLICT(key) DO NOTHING").bind(now)] : []),
     db.prepare("INSERT INTO counters (k, v) VALUES (?, 1) ON CONFLICT(k) DO UPDATE SET v = v + 1").bind('mode-' + mode + '-' + new Date(now).toISOString().slice(0, 10)),
   ]);
-  return getMode(db);
+  return getMode(db, null);
 }
 
 /* ---------------- Konto-Darstellung ---------------- */
 function pub(a) {
   return { id: a.id, email: a.email, lang: a.lang || 'de', verified: !!a.verified, blocked: !!a.blocked, created: a.created,
-    trial_start: a.trial_start || a.created, license_until: a.blocked ? null : (a.license_until || null), license_kind: a.license_kind || null,
+    trial_start: a.trial_start || null, trial_until: a.trial_start ? a.trial_start + TRIAL_DAYS * D : null, license_until: a.blocked ? null : (a.license_until || null), license_kind: a.license_kind || null,
     promo: !!a.promo_eligible, promo_until: PROMO_UNTIL };
 }
 async function byEmail(db, email) { return db.prepare('SELECT * FROM accounts WHERE email = ?').bind(email).first(); }
@@ -274,11 +284,14 @@ export async function sendMail(env, acc, kind, data, opt = {}) {
     if ((a.n || 0) >= MAIL_ACC_DAY) return { ok: false, error: 'mail_limit' };
     if (a.last && now - a.last < MAIL_GAP_MS) return { ok: false, error: 'mail_wait', wait: Math.ceil((MAIL_GAP_MS - (now - a.last)) / 1000) };
   }
+  if (!env.SMTP_PASS && env.MAIL_DRYRUN === '1' && env.STAGING) { await log(true, 'dryrun'); return { ok: true, dryrun: true }; } // nur Testserver ohne Postfach
   if (!env.SMTP_PASS) { await log(false, 'not_configured'); return { ok: false, error: 'mail_not_configured' }; }
   if (typeof data.link === 'function') data = { ...data, link: await data.link() }; // Link erst nach bestandener Prüfung erzeugen (alte Links bleiben sonst gültig)
   const c = mailContent(kind, lang, { ...data, app: appUrl(env) });
   let to = acc.email, subject = c.s;
-  if (env.MAIL_REDIRECT) { subject = `[TEST → ${acc.email}] ` + subject; to = env.MAIL_REDIRECT; }
+  const allowTest = env.MAIL_ALLOW_DOMAINS && env.MAIL_ALLOW_DOMAINS.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean).includes(acc.email.split('@')[1]);
+  if (env.MAIL_REDIRECT && !allowTest) { subject = `[TEST → ${acc.email}] ` + subject; to = env.MAIL_REDIRECT; }
+  else if (env.MAIL_REDIRECT) subject = '[TEST] ' + subject;
   const from = env.SMTP_USER || 'muskel.coach@cimi3.de';
   try {
     await smtpSend(env, to, buildMime({ from, fromName: BRAND, to, subject, text: c.t, html: c.h }), opt.connect);
@@ -304,12 +317,15 @@ export async function handleAuth(req, env, url, h) {
     if (b.website) return J({ ok: false, error: 'invalid' }, 400);
     if (!emailOk(email)) return J({ ok: false, error: 'email' }, 400);
     if (!pwOk(b.password)) return J({ ok: false, error: 'password' }, 400);
+    const M0 = await getMode(db, env); if (!M0.accounts) return J({ ok: false, error: 'closed' }, 503);
     const L = await limited(h, req, env, 'reg', Number(env.REG_PER_HOUR || 5), 3600e3); if (L.over) return J({ ok: false, error: 'rate' }, 429);
     await L.hit();
     if (await byEmail(db, email)) return J({ ok: false, error: 'exists' }, 409);
-    const { mode } = await getMode(db);
+    const { mode } = M0;
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-    const ts = Number(b.trial_start); const trialStart = ts > Date.UTC(2025, 0, 1) && ts <= now ? Math.round(ts) : now; // früherer Gerätestart verkürzt nur, verlängert nie
+    // Testphase gibt es nur im Verkaufsmodus und beginnt mit dem eigenen ersten Teststart (= Registrierung bzw. ein schon laufender früherer Gerätetest).
+    // Sie wird serverseitig gespeichert und nie zurückgesetzt (Neuinstallation, Gerätewechsel, erneutes Umschalten).
+    const ts = Number(b.trial_start); const trialStart = mode !== 'sale' ? null : (ts > Date.UTC(2025, 0, 1) && ts <= now ? Math.round(ts) : now);
     const acc = { id: randId(), email, pw_hash: await pbkdf2(b.password, salt, PBKDF2_ITER), pw_salt: salt, pw_iter: PBKDF2_ITER, lang: langOf(b.lang), created: now, promo_eligible: mode === 'free' ? 1 : 0, trial_start: trialStart };
     try {
       await db.prepare('INSERT INTO accounts (id, email, pw_hash, pw_salt, pw_iter, lang, created, promo_eligible, trial_start) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -333,7 +349,7 @@ export async function handleAuth(req, env, url, h) {
     }
     if (acc.blocked) return J({ ok: false, error: 'blocked' }, 403);
     await db.prepare('UPDATE accounts SET fails = 0, lock_until = NULL, last_login = ? WHERE id = ?').bind(now, acc.id).run();
-    return J({ ok: true, token: await newSession(db, acc.id, req), account: pub(acc), ...(await getMode(db)) });
+    return J({ ok: true, token: await newSession(db, acc.id, req), account: pub(acc), ...(await getMode(db, env)) });
   }
 
   if (p === '/auth/forgot' && req.method === 'POST') { // antwortet immer gleich (keine Konto-Ausspähung)
@@ -386,13 +402,18 @@ export async function handleAuth(req, env, url, h) {
   const s = await sessionAccount(req, env);
   if (!s) return J({ ok: false, error: 'auth' }, 401);
   const acc = s.acc;
-  if (p === '/auth/me' && req.method === 'GET') return J({ ok: true, account: pub(acc), ...(await getMode(db)) });
+  if (p === '/auth/me' && req.method === 'GET') return J({ ok: true, account: pub(acc), ...(await getMode(db, env)) });
   if (p === '/auth/logout' && req.method === 'POST') { await db.prepare('DELETE FROM sessions WHERE th = ?').bind(s.th).run(); return J({ ok: true }); }
   if (p === '/auth/resend' && req.method === 'POST') {
     if (acc.blocked) return J({ ok: false, error: 'blocked' }, 403);
     if (acc.verified) return J({ ok: true, already: true, account: pub(acc) });
     const m = await sendMail(env, acc, 'verify', { link: () => verifyLink(env, acc), promo: !!acc.promo_eligible });
     return J({ ok: m.ok, error: m.error, wait: m.wait }, m.ok ? 200 : 429);
+  }
+  if (p === '/auth/trial' && req.method === 'POST') { // erster Teststart eines bestehenden Kontos im Verkaufsmodus – einmalig
+    const M = await getMode(db, env);
+    if (M.mode === 'sale' && acc.verified && !acc.blocked && !acc.trial_start) await db.prepare('UPDATE accounts SET trial_start = ? WHERE id = ? AND trial_start IS NULL').bind(now, acc.id).run();
+    return J({ ok: true, account: pub(await byId(db, acc.id)) });
   }
   if (p === '/auth/lang' && req.method === 'POST') { const b = await body(req); await db.prepare('UPDATE accounts SET lang = ? WHERE id = ?').bind(langOf(b.lang), acc.id).run(); return J({ ok: true }); }
   return J({ ok: false, error: 'not_found' }, 404);
@@ -456,6 +477,20 @@ export async function handleAdminAccounts(req, env, url, h) {
   const db = env.DB; await acctSchema(db);
   const J = (d, s) => h.json(req, env, d, s);
   const p = url.pathname, now = Date.now();
+  if (!strongAdmin(env)) return J({ ok: false, error: 'admin_key_weak', min: 16 }, 403);
+  if (p === '/admin/accounts-open' && req.method === 'POST') {
+    const b = await body(req); if (typeof b.open !== 'boolean') return J({ ok: false, error: 'invalid' }, 400);
+    if (b.open && !env.SMTP_PASS && env.MAIL_DRYRUN !== '1') return J({ ok: false, error: 'mail_not_configured' }, 409);
+    await setAccountsOpen(db, b.open); return J({ ok: true, ...(await getMode(db, env)) });
+  }
+  if (p === '/admin/test/clock' && req.method === 'POST') { // NUR Testserver: Zeitpunkte setzen, um Wochen-Szenarien zu prüfen
+    if (!env.STAGING) return J({ ok: false, error: 'not_found' }, 404);
+    const b = await body(req);
+    if (b.sale_since) await db.prepare("INSERT INTO app_settings (key,value) VALUES ('license_sale_since',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(Number(b.sale_since)).run();
+    if (b.account_id && 'trial_start' in b) await db.prepare('UPDATE accounts SET trial_start = ? WHERE id = ?').bind(b.trial_start == null ? null : Number(b.trial_start), String(b.account_id)).run();
+    if ('accounts_open' in b) await setAccountsOpen(db, !!b.accounts_open);
+    return J({ ok: true, ...(await getMode(db, env)) });
+  }
   if (p === '/admin/accounts' && req.method === 'GET') {
     const { sql, b } = where(url);
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50)), offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
@@ -466,7 +501,7 @@ export async function handleAdminAccounts(req, env, url, h) {
       db.prepare('SELECT SUM(ok) AS ok, SUM(1-ok) AS fail FROM mail_log WHERE ts > ?').bind(now - D).first(),
       db.prepare("SELECT COUNT(*) AS n FROM stripe_events WHERE status = 'unmatched'").first(),
     ]);
-    return J({ ok: true, items: list.results || [], total: total.n || 0, summary: sum, mail24h: mails, stripeUnmatched: stripe.n || 0, ...(await getMode(db)), mailConfigured: !!env.SMTP_PASS, promoUntil: PROMO_UNTIL });
+    return J({ ok: true, items: list.results || [], total: total.n || 0, summary: sum, mail24h: mails, stripeUnmatched: stripe.n || 0, ...(await getMode(db, env)), mailConfigured: !!env.SMTP_PASS, adminStrong: true, promoUntil: PROMO_UNTIL });
   }
   if (p === '/admin/accounts.csv' && req.method === 'GET') {
     const { sql, b } = where(url);
@@ -515,6 +550,13 @@ export async function handleAdminAccounts(req, env, url, h) {
         return J({ ok: r.ok, error: r.error }, r.ok ? 200 : 429);
       }
       case 'note': await db.prepare('UPDATE accounts SET note = ? WHERE id = ?').bind(note || null, id).run(); return J({ ok: true });
+      case 'delete': // Kontolöschung (Datenschutz-Anfrage, Testkonten): Konto, Sitzungen, Links und Lizenzverlauf; Mailprotokoll anonymisiert
+        await db.batch([
+          db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(id), db.prepare('DELETE FROM auth_tokens WHERE account_id = ?').bind(id),
+          db.prepare('DELETE FROM lic_events WHERE account_id = ?').bind(id), db.prepare('UPDATE mail_log SET account_id = NULL WHERE account_id = ?').bind(id),
+          db.prepare('UPDATE stripe_events SET account_id = NULL WHERE account_id = ?').bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
+        ]);
+        return J({ ok: true, deleted: id });
     }
     return J({ ok: false, error: 'action' }, 400);
   }
@@ -528,7 +570,7 @@ export async function handleAdminAccounts(req, env, url, h) {
 /* ---------------- tägliche Hinweise zum Lizenzablauf (Cron) ---------------- */
 export async function reminders(env) {
   const db = env.DB; await acctSchema(db);
-  const now = Date.now(); const { mode } = await getMode(db); let sent = 0, skipped = 0;
+  const now = Date.now(); const { mode } = await getMode(db, env); let sent = 0, skipped = 0;
   const steps = [['exp30', 30], ['exp7', 7]];
   for (const [kind, days] of steps) {
     const rows = (await db.prepare(`SELECT * FROM accounts WHERE verified IS NOT NULL AND blocked IS NULL AND license_until > ? AND license_until <= ?
