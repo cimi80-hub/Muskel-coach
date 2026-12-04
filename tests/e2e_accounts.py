@@ -16,7 +16,7 @@ def ok(name,cond,info=''):
     if MAILBOX=='none' and MAILDEP(name): return skip(name)
     results.append((name,bool(cond))); print(('✅' if cond else '❌'),name,('' if cond else info)); sys.stdout.flush()
 def call(method,path,body=None,token=None,admin=False,headers=None,raw=None):
-    h={'Content-Type':'application/json','Origin':ORIGIN}
+    h={'Content-Type':'application/json','Origin':ORIGIN,'User-Agent':'Mozilla/5.0 (DrMuskelCoach-E2E)'}
     if token: h['Authorization']='Bearer '+token
     if admin: h['Authorization']='Bearer '+ADMIN
     h.update(headers or {})
