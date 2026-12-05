@@ -6671,9 +6671,11 @@ const ACCT=(function(){
     const sale=lic().mode==='sale';
     w.innerHTML=`<div class="box">
       <img class="tb-logo" src="icon-512.png" alt="Muskel-Coach" style="width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(255,40,40,.35)">
-      <h2>${LX('Willkommen bei','Welcome to')} <span>Muskel·Coach</span></h2>
-      <p>${LX('Um die App zu nutzen, erstelle bitte ein kostenloses Konto. Das dauert nur einen Moment.','To use the app, please create a free account. It only takes a moment.')}${sale?'':'<br><br>🎁 '+promoTxt()}</p>
-      <button type="button" class="rwgo" id="rwReg">👤 ${LX('Kostenloses Konto erstellen','Create free account')}</button>
+      <h2>${sale?LX('Kurz registrieren','Quick sign-up'):LX('Jetzt <span>kostenlos</span> registrieren','Sign up <span>free</span> now')}</h2>
+      ${sale?`<p>${LX(`Registriere dich kurz kostenlos – dann startet deine ${MC.TRIAL}-Tage-Testphase der Vollversion.`,`Sign up quickly for free – your ${MC.TRIAL}-day full-version trial then starts.`)}</p>`
+        :`<p style="color:var(--txt);font-size:16px">${LX('Registriere dich kurz und erhalte die <b>Vollversion</b> – <b style="color:var(--acc)">100 % kostenlos</b>.','Sign up quickly and get the <b>full version</b> – <b style="color:var(--acc)">100% free</b>.')}</p>
+        <p>${LX(`Kein Abo, keine Zahlungsdaten – nur E-Mail und Passwort. Nach der Bestätigung deiner E-Mail gilt die Vollversion bis ${fmt(PROMO_DATE)}.`,`No subscription, no payment details – just e-mail and password. After confirming your e-mail, the full version is valid until ${fmt(PROMO_DATE)}.`)}</p>`}
+      <button type="button" class="rwgo" id="rwReg">👤 ${LX('Jetzt kostenlos registrieren','Sign up free now')}</button>
       <button type="button" class="rwgo rwsec" id="rwLogin">${LX('Ich habe schon ein Konto','I already have an account')}</button>
       <small>${dataTxt()}</small>
       <div class="rwlang"><button type="button" data-l="de" class="${LANG==='de'?'on':''}">🇩🇪 Deutsch</button><button type="button" data-l="en" class="${LANG==='en'?'on':''}">🇬🇧 English</button></div>
