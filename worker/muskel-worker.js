@@ -39,6 +39,10 @@ async function ensureSchema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS food_ean (ean TEXT PRIMARY KEY, ts INTEGER NOT NULL, data TEXT) WITHOUT ROWID'),
   ]);
+  // Bewertungen: Einverständnis zur Anzeige (consent) + Freigabe durch den Entwickler (public)
+  for (const col of ['consent', 'public']) {
+    try { await db.prepare(`ALTER TABLE feedback ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`).run(); } catch (e) { /* Spalte existiert schon */ }
+  }
   schemaReady = true;
 }
 
@@ -94,8 +98,8 @@ async function postFeedback(req, env) {
   const [h, d] = await Promise.all([countSince(db, k, 'fb', now - 3600e3), countSince(db, k, 'fb', now - 86400e3)]);
   if (h >= LIMIT_HOUR || d >= LIMIT_DAY) return json(req, env, { ok: false, error: 'rate' }, 429);
   await db.batch([
-    db.prepare('INSERT INTO feedback (rating, name, comment, created_at, app_version, lang) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(rating, name, comment, new Date().toISOString(), clean(body.v, 20) || null, clean(body.lang, 5) || null),
+    db.prepare('INSERT INTO feedback (rating, name, comment, created_at, app_version, lang, consent) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(rating, name, comment, new Date().toISOString(), clean(body.v, 20) || null, clean(body.lang, 5) || null, body.consent === true && comment ? 1 : 0),
     db.prepare('INSERT INTO rate (k, kind, ts) VALUES (?, ?, ?)').bind(k, 'fb', now),
     db.prepare('DELETE FROM rate WHERE ts < ?').bind(now - 2 * 86400e3),
   ]);
@@ -120,7 +124,7 @@ async function adminList(req, env, url) {
   const order = sort === 'rating' ? `rating ${dir}, created_at DESC` : `created_at ${dir}`;
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 200));
   const [items, stats, dist] = await Promise.all([
-    env.DB.prepare(`SELECT id, rating, name, comment, created_at, app_version, lang FROM feedback ORDER BY ${order} LIMIT ?`).bind(limit).all(),
+    env.DB.prepare(`SELECT id, rating, name, comment, created_at, app_version, lang, consent, public FROM feedback ORDER BY ${order} LIMIT ?`).bind(limit).all(),
     env.DB.prepare('SELECT COUNT(*) AS count, AVG(rating) AS avg FROM feedback').first(),
     env.DB.prepare('SELECT rating, COUNT(*) AS n FROM feedback GROUP BY rating').all(),
   ]);
@@ -128,6 +132,18 @@ async function adminList(req, env, url) {
   return json(req, env, { ok: true, count: stats.count || 0, avg: stats.avg == null ? null : Math.round(stats.avg * 100) / 100, dist: d, items: items.results || [] });
 }
 
+
+/* Öffentliche Bewertungen: echter Durchschnitt aller Bewertungen + nur vom Entwickler freigegebene Kommentare (mit Einverständnis) */
+async function publicReviews(req, env) {
+  const [stats, items] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS count, AVG(rating) AS avg FROM feedback').first(),
+    env.DB.prepare("SELECT id, rating, name, comment, created_at, lang FROM feedback WHERE public = 1 AND consent = 1 AND comment != '' ORDER BY created_at DESC LIMIT 20").all(),
+  ]);
+  const r = json(req, env, { ok: true, count: stats.count || 0, avg: stats.avg == null ? null : Math.round(stats.avg * 10) / 10,
+    items: (items.results || []).map((x) => ({ ...x, comment: String(x.comment).slice(0, 400) })) });
+  r.headers.set('Cache-Control', 'public, max-age=300');
+  return r;
+}
 
 /* ===================== Statistik (Zähler) ===================== */
 const ON_W = 120000;                 // Online-Fenster der App (2 Min.)
@@ -733,6 +749,7 @@ export default {
         return json(req, env, { ok: true, ...await testerSpots(env.DB) });
       }
       if (url.pathname === '/tester-signup' && req.method === 'POST') return await reserveTesterSpot(req, env);
+      if (url.pathname === '/reviews' && req.method === 'GET') return await publicReviews(req, env);
       if (url.pathname === '/feedback' && req.method === 'POST') {
         const o = req.headers.get('Origin');
         if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
@@ -795,6 +812,16 @@ export default {
         if (url.pathname === '/admin/import' && req.method === 'POST') return await adminImport(req, env);
         if (url.pathname === '/admin/code' && req.method === 'POST') return await adminCode(req, env);
         const m = url.pathname.match(/^\/admin\/feedback\/(\d+)$/);
+        const mp = url.pathname.match(/^\/admin\/feedback\/(\d+)\/public$/);
+        if (mp && req.method === 'POST') {
+          const body = await req.json().catch(() => null);
+          if (typeof body?.public !== 'boolean') return json(req, env, { ok: false, error: 'invalid' }, 400);
+          const row = await env.DB.prepare('SELECT consent FROM feedback WHERE id = ?').bind(Number(mp[1])).first();
+          if (!row) return json(req, env, { ok: false, error: 'not_found' }, 404);
+          if (body.public && !row.consent) return json(req, env, { ok: false, error: 'no_consent' }, 400);
+          await env.DB.prepare('UPDATE feedback SET public = ? WHERE id = ?').bind(body.public ? 1 : 0, Number(mp[1])).run();
+          return json(req, env, { ok: true, public: body.public });
+        }
         if (m && req.method === 'DELETE') { await env.DB.prepare('DELETE FROM feedback WHERE id = ?').bind(Number(m[1])).run(); return json(req, env, { ok: true }); }
       }
       return json(req, env, { ok: false, error: 'not_found' }, 404);
