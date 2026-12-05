@@ -880,7 +880,7 @@
     <a class="todayfood" id="todayFood" href="ernaehrung.html" hidden></a>
     <section id="testerCampaign" class="pc" hidden></section>
     <div id="saleBox"></div>
-    <div id="nagBox"></div><div id="acctHome"></div>
+    <div id="nagBox"></div><div id="acctHome"></div><div id="revHome" translate="no"></div>
     <div id="fwHome"></div>
     <h3 class="vh">Mehr</h3>
     <div class="moregrid">
@@ -4915,7 +4915,7 @@ function backupNag(){ const bak=localStorage.getItem('mc_bak'); if(LOG.length<3)
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-05d';
+const APP_VERSION='2026-12-05e';
 const RELEASE='2026-12-05';
 const CHANGES=[
   ['👤','Kostenloses Konto','Zum Start der App ist jetzt ein kostenloses Konto nötig – deine Trainings- und Ernährungsdaten bleiben weiter nur auf deinem Gerät'],
@@ -5684,6 +5684,15 @@ function openChat(){ if(!BUY.tawk){ window.open('https://wa.me/'+(BUY.whatsapp||
 .fbcount{text-align:right;font-weight:400;font-size:12px}
 .fbhp{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0}
 .fberr{color:#ff9a6e;font-size:13px;min-height:18px;margin-top:6px;text-align:center}
+.fbcons{display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:13px;line-height:1.4;color:var(--txt)}.fbcons input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--acc)}
+#revHome .revavg{display:inline-block;margin:-2px 0 8px;font-size:13.5px;font-weight:700;color:#FFC83D}
+#revHome .revrow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+#revHome .revc{flex:0 0 78%;max-width:320px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+#revHome .revs{color:#FFC83D;letter-spacing:2px;font-size:15px}#revHome .revs i{font-style:normal;color:var(--line)}
+#revHome .revc p{margin:6px 0;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#revHome .revc small{color:var(--mut);font-size:12px}
+#revHome .revgo{width:100%;margin-top:8px;padding:11px;border-radius:12px;background:none;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:14px}
+.fbadm .fbpub{margin-top:8px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--txt);font-size:12.5px;font-weight:700}.fbadm .fbpub.on{background:var(--acc);color:#111;border-color:var(--acc)}
 .fbnote{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.4}
 .fbok{text-align:center;padding:10px 4px 4px}.fbok div{font-size:54px}.fbok p{margin:10px 0 14px;line-height:1.45}
 .fbask{text-align:center}.fbask .row2{display:flex;gap:8px;margin-top:14px}.fbask .row2 button{flex:1}
@@ -5723,6 +5732,7 @@ function fbOpen(){
     <div class="fbhint" id="fbHint">${FB_TXT()[0]}</div>
     <label class="fbf">${LX('Name (freiwillig)','Name (optional)')}<input id="fbName" maxlength="40" placeholder="${LX('leer = Anonym','empty = Anonymous')}" autocomplete="off" enterkeyhint="next"></label>
     <label class="fbf">${LX('Kommentar','Comment')}<textarea id="fbCom" maxlength="1500" placeholder="${LX('Lob, Kritik, Fehler oder Verbesserungsvorschläge …','Praise, criticism, bugs or suggestions …')}"></textarea><span class="fbcount" id="fbCnt">0 / 1500</span></label>
+    <label class="fbcons"><input type="checkbox" id="fbPub"> <span>${LX('Meine Bewertung darf mit Name und Kommentar in der App gezeigt werden.','My rating may be shown in the app with name and comment.')}</span></label>
     <input class="fbhp" id="fbHp" tabindex="-1" autocomplete="off" aria-hidden="true">
     <div class="fberr" id="fbErr"></div>
     <button class="savebtn" type="submit" id="fbSend">${LX('Feedback senden','Send feedback')}</button>
@@ -5738,7 +5748,7 @@ function fbOpen(){
     const btn=$('fbSend'); btn.disabled=true; btn.textContent='⏳';
     try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),12000);
       const r=await fetch(FEEDBACK_URL.replace(/\/$/,'')+'/feedback',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,
-        body:JSON.stringify({rating:FB.rating,name:$('fbName').value.trim(),comment:$('fbCom').value.trim(),hp:$('fbHp').value,t:Date.now()-FB.opened,v:typeof APP_VERSION!=='undefined'?APP_VERSION:'',lang:LANG})});
+        body:JSON.stringify({rating:FB.rating,name:$('fbName').value.trim(),comment:$('fbCom').value.trim(),consent:!!($('fbPub')&&$('fbPub').checked),hp:$('fbHp').value,t:Date.now()-FB.opened,v:typeof APP_VERSION!=='undefined'?APP_VERSION:'',lang:LANG})});
       clearTimeout(to); const j=await r.json().catch(()=>({}));
       if(r.ok&&j.ok){ try{ localStorage.setItem('mc_fb_last',String(Date.now())); localStorage.setItem('mc_fb_sent','1'); }catch(e){}
         $('fbForm').innerHTML=`<button type="button" class="wnx" id="fbX2">✕</button><div class="fbok"><div>🙏</div><p><b>${LX('Vielen Dank für dein Feedback!','Thank you for your feedback!')}</b><br>${LX('Deine Meinung hilft uns, Dr. Muskel Coach weiter zu verbessern.','Your opinion helps us make Dr. Muskel Coach even better.')}</p><button type="button" class="savebtn" id="fbOk">${LX('Schließen','Close')}</button></div>`;
@@ -5751,16 +5761,28 @@ function fbOpen(){
     btn.disabled=false; btn.textContent=LX('Feedback senden','Send feedback'); };
 }
 /* Einmalige Bewertungsanfrage nach 5 abgeschlossenen Trainings */
-function fbAskOnce(){
-  if(!fbOn()) return; try{ if(localStorage.getItem('mc_fb_asked')==='1'||localStorage.getItem('mc_fb_sent')==='1') return; localStorage.setItem('mc_fb_asked','1'); }catch(e){ return; }
+function fbAskOnce(n){
+  if(!fbOn()) return; try{ if(localStorage.getItem('mc_fb_asked')==='1'||localStorage.getItem('mc_fb_sent')==='1') return; const k=+(localStorage.getItem('mc_fb_askn')||0)+1; localStorage.setItem('mc_fb_askn',String(k)); if(k>=2) localStorage.setItem('mc_fb_asked','1'); }catch(e){ return; }
   const ov=fbPop('fbAsk');
-  ov.innerHTML=`<div class="wnbox fbask"><button type="button" class="wnx" id="fbAx">✕</button><div style="font-size:44px">💪⭐</div><p style="margin:8px 0 0;line-height:1.45"><b>${LX('5 Trainings geschafft – stark!','5 workouts done – awesome!')}</b><br>${LX('Wie gefällt dir Dr. Muskel Coach? Dein Feedback hilft uns sehr.','How do you like Dr. Muskel Coach? Your feedback helps a lot.')}</p>
+  ov.innerHTML=`<div class="wnbox fbask"><button type="button" class="wnx" id="fbAx">✕</button><div style="font-size:44px">💪⭐</div><p style="margin:8px 0 0;line-height:1.45"><b>${LX(`${n||3} Trainings geschafft – stark!`,`${n||3} workouts done – awesome!`)}</b><br>${LX('Wie gefällt dir Dr. Muskel Coach? Dein Feedback hilft uns sehr.','How do you like Dr. Muskel Coach? Your feedback helps a lot.')}</p>
     <div class="row2"><button class="savebtn sec2" id="fbLater" style="margin-top:0">${LX('Später','Later')}</button><button class="savebtn" id="fbNow" style="margin-top:0">${LX('Jetzt bewerten','Rate now')}</button></div></div>`;
   ov.classList.add('on'); const cl=()=>ov.classList.remove('on');
   $('fbAx').onclick=cl; $('fbLater').onclick=cl; $('fbNow').onclick=()=>{ cl(); fbOpen(); };
 }
-function fbCountWorkout(){ let n=0; try{ n=+(localStorage.getItem('mc_fb_wk')||0)+1; localStorage.setItem('mc_fb_wk',String(n)); }catch(e){ return; } if(n>=5) setTimeout(fbAskOnce,2500); }
+function fbCountWorkout(){ let n=0; try{ n=+(localStorage.getItem('mc_fb_wk')||0)+1; localStorage.setItem('mc_fb_wk',String(n)); }catch(e){ return; } if(n===3||n===7) setTimeout(()=>fbAskOnce(n),2500); }
 (function(){ const prev=finishLive; finishLive=function(){ const real=!!(LIVE&&!LIVE.test&&LIVE.items&&LIVE.items.some(it=>(it.sets||[]).some(s=>s.done))); const r=prev.apply(this,arguments); if(real) fbCountWorkout(); return r; }; })();
+/* Echte Bewertungen auf der Startseite: nur freigegebene (mit Einverständnis), echter Durchschnitt */
+function revRender(j){ const b=$('revHome'); if(!b) return; if(!j||!j.ok||!(j.items||[]).length){ b.innerHTML=''; return; }
+  const st=n=>'★'.repeat(n)+'<i>'+'★'.repeat(5-n)+'</i>';
+  const items=j.items.filter(x=>!x.lang||x.lang===LANG).concat(j.items.filter(x=>x.lang&&x.lang!==LANG)).slice(0,12);
+  const avg=j.count>=3&&j.avg!=null?`<span class="revavg">${String(j.avg.toFixed(1)).replace('.',LANG==='en'?'.':',')} ★ · ${j.count} ${LX(j.count===1?'Bewertung':'Bewertungen',j.count===1?'rating':'ratings')}</span>`:'';
+  b.innerHTML=`<h3 class="vh">⭐ ${LX('Das sagen unsere Nutzer','What our users say')}</h3>${avg}
+    <div class="revrow">${items.map(x=>`<div class="revc"><div class="revs">${st(x.rating)}</div><p>${esc(x.comment)}</p><small>– ${esc(x.name||LX('Anonym','Anonymous'))} · ${new Date(x.created_at).toLocaleDateString(LANG==='en'?'en-GB':'de-DE',{month:'short',year:'numeric'})}</small></div>`).join('')}</div>
+    <button type="button" class="revgo" onclick="fbOpen()">⭐ ${LX('Eigene Bewertung abgeben','Leave your own rating')}</button>`; }
+function revLoad(){ if(!fbOn()) return; let c=null; try{ c=JSON.parse(localStorage.getItem('mc_rev')||'null'); }catch(e){} if(c) revRender(c);
+  if(c&&Date.now()-(c.at||0)<10*60000) return;
+  fetch(FEEDBACK_URL.replace(/\/$/,'')+'/reviews',{cache:'no-store'}).then(r=>r.json()).then(j=>{ if(!j||!j.ok) return; j.at=Date.now(); try{ localStorage.setItem('mc_rev',JSON.stringify(j)); }catch(e){} revRender(j); }).catch(()=>{}); }
+setTimeout(revLoad,1200);
 /* Menüpunkte */
 (function(){ if(!fbOn()) return;
   const mk=(id,cls)=>{ const b=document.createElement('button'); b.type='button'; b.id=id; b.className=cls; b.innerHTML='⭐ '+LX('Feedback & Bewertung','Feedback & rating'); b.onclick=fbOpen; return b; };
@@ -5866,9 +5888,11 @@ async function fbAdminLoad(){ const box=$('fbAdmBody'); const key=sessionStorage
     box.innerHTML=`<div class="fbst"><div><b>${j.avg==null?'–':String(j.avg).replace('.',',')}</b><small>Ø Bewertung</small></div><div><b>${tot}</b><small>Bewertungen</small></div></div>
       <div class="fbdist">${[5,4,3,2,1].map(n=>`<span>${n} ★</span><span><i style="width:${tot?Math.round(j.dist[n]/tot*100):0}%"></i></span><span>${j.dist[n]}</span>`).join('')}</div>
       <div class="fbbar"><select id="fbSort"><option value="date:desc">Neueste zuerst</option><option value="date:asc">Älteste zuerst</option><option value="stars:desc">Beste zuerst</option><option value="stars:asc">Schlechteste zuerst</option></select><button class="iconbtn" id="fbReload">↻</button><button class="iconbtn" id="fbOut" aria-label="Abmelden">🔒</button></div>
-      ${(j.items||[]).map(it=>`<div class="fbit"><div class="h"><span>${stars(it.rating)}</span><b>${esc(it.name||'Anonym')}</b><button class="del" data-del="${it.id}">Löschen</button></div><small>${new Date(it.created_at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}${it.app_version?' · v'+esc(it.app_version):''}</small>${it.comment?`<p>${esc(it.comment)}</p>`:''}</div>`).join('')||'<p class="muted">Noch keine Bewertungen.</p>'}`;
+      ${(j.items||[]).map(it=>`<div class="fbit"><div class="h"><span>${stars(it.rating)}</span><b>${esc(it.name||'Anonym')}</b><button class="del" data-del="${it.id}">Löschen</button></div><small>${new Date(it.created_at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}${it.app_version?' · v'+esc(it.app_version):''}</small>${it.comment?`<p>${esc(it.comment)}</p>`:''}${it.consent&&it.comment?`<button class="fbpub${it.public?' on':''}" data-pub="${it.id}" data-on="${it.public?1:0}">${it.public?'✅ Wird auf der Startseite gezeigt – ausblenden':'📣 Auf der Startseite zeigen'}</button>`:`<small style="display:block;margin-top:6px">🔒 Nicht öffentlich (${it.comment?'kein Einverständnis':'ohne Kommentar'})</small>`}</div>`).join('')||'<p class="muted">Noch keine Bewertungen.</p>'}`;
     $('fbSort').value=FBA.sort+':'+FBA.dir; $('fbSort').onchange=e=>{ [FBA.sort,FBA.dir]=e.target.value.split(':'); fbAdminLoad(); };
     $('fbReload').onclick=fbAdminLoad; $('fbOut').onclick=apiLogout;
+    fbQ('#fbAdmBody [data-pub]').forEach(b=>b.onclick=async()=>{ b.disabled=true; const on=b.dataset.on!=='1';
+      try{ const r=await fetch(FEEDBACK_URL.replace(/\/$/,'')+'/admin/feedback/'+b.dataset.pub+'/public',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({public:on})}); const x=await r.json().catch(()=>({})); if(!x.ok) throw Error(x.error||r.status); toast2(on?'📣 Auf der Startseite sichtbar':'Ausgeblendet'); try{ localStorage.removeItem('mc_rev'); }catch(e){} revLoad(); }catch(e){ toast2('Nicht möglich: '+e.message); } fbAdminLoad(); });
     fbQ('#fbAdmBody [data-del]').forEach(b=>b.onclick=async()=>{ if(!confirm('Diese Bewertung endgültig löschen?')) return; await fetch(FEEDBACK_URL.replace(/\/$/,'')+'/admin/feedback/'+b.dataset.del,{method:'DELETE',headers:{Authorization:'Bearer '+key}}); fbAdminLoad(); });
   }catch(e){ box.innerHTML=`<p class="muted" style="margin:0">Laden fehlgeschlagen (${esc(String(e.message||e))}).</p><button class="savebtn sec2" id="fbRetry">Erneut versuchen</button>`; $('fbRetry').onclick=fbAdminLoad; } }
 /* ===== Statistik vom eigenen Server: EINE gebündelte Anfrage, letzter Stand sofort, Aktualisierung im Hintergrund ===== */
