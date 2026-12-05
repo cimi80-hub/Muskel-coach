@@ -6666,7 +6666,9 @@ const ACCT=(function(){
     try{ if(sessionStorage.getItem('mc_dev')==='1'||localStorage.getItem('mc_isdev')==='1') return false; }catch(e){}
     return lic().accounts===true;
   }
-  function wall(pv){
+  function wall(pv,pl){
+    const lg=(pv&&pl)||LANG, LX=(de,en)=>lg==='en'?en:de; /* Vorschau: Sprache ohne Neuladen umschaltbar */
+    const dt=d=>new Date(d).toLocaleDateString(lg==='en'?'en-GB':'de-DE',lg==='en'?{timeZone:'Europe/Berlin',day:'numeric',month:'short',year:'numeric'}:{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
     let w=document.getElementById('regWall');
     if(pv){ if(w) w.remove(); w=null; }
     else { if(w&&w.dataset.pv) return; if(!wallNeeded()){ if(w){ w.remove(); document.body.style.overflow=''; } return; } if(w) return; }
@@ -6678,18 +6680,18 @@ const ACCT=(function(){
       <h2>${sale?LX('Kurz registrieren','Quick sign-up'):LX('Jetzt <span>kostenlos</span> registrieren','Sign up <span>free</span> now')}</h2>
       ${sale?`<p>${LX(`Registriere dich kurz kostenlos – dann startet deine ${MC.TRIAL}-Tage-Testphase der Vollversion.`,`Sign up quickly for free – your ${MC.TRIAL}-day full-version trial then starts.`)}</p>`
         :`<p style="color:var(--txt);font-size:16px">${LX('Registriere dich kurz und erhalte die <b>Vollversion</b> – <b style="color:var(--acc)">100 % kostenlos</b>.','Sign up quickly and get the <b>full version</b> – <b style="color:var(--acc)">100% free</b>.')}</p>
-        <p>${LX(`Kein Abo, keine Zahlungsdaten – nur E-Mail und Passwort. Nach der Bestätigung deiner E-Mail gilt die Vollversion bis ${fmt(PROMO_DATE)}.`,`No subscription, no payment details – just e-mail and password. After confirming your e-mail, the full version is valid until ${fmt(PROMO_DATE)}.`)}</p>`}
+        <p>${LX(`Kein Abo, keine Zahlungsdaten – nur E-Mail und Passwort. Nach der Bestätigung deiner E-Mail gilt die Vollversion bis ${dt(PROMO_DATE)}.`,`No subscription, no payment details – just e-mail and password. After confirming your e-mail, the full version is valid until ${dt(PROMO_DATE)}.`)}</p>`}
       <button type="button" class="rwgo" id="rwReg">👤 ${LX('Jetzt kostenlos registrieren','Sign up free now')}</button>
       <button type="button" class="rwgo rwsec" id="rwLogin">${LX('Ich habe schon ein Konto','I already have an account')}</button>
-      <small>${dataTxt()}</small>
-      <div class="rwlang"><button type="button" data-l="de" class="${LANG==='de'?'on':''}">🇩🇪 Deutsch</button><button type="button" data-l="en" class="${LANG==='en'?'on':''}">🇬🇧 English</button></div>
+      <small>${LX('Dein Konto sichert nur deine Lizenz. Trainings- und Ernährungsdaten bleiben auf diesem Gerät gespeichert und werden nicht übertragen.','Your account only stores your license. Training and nutrition data stay on this device and are not transferred.')}</small>
+      <div class="rwlang"><button type="button" data-l="de" class="${lg==='de'?'on':''}">🇩🇪 Deutsch</button><button type="button" data-l="en" class="${lg==='en'?'on':''}">🇬🇧 English</button></div>
     </div>`;
     document.body.appendChild(w); document.body.style.overflow='hidden';
     if(pv){ const end=()=>{ w.remove(); document.body.style.overflow=''; wall(); };
       w.querySelector('#rwPvX').onclick=end;
       w.querySelector('#rwReg').onclick=()=>open('reg');
       w.querySelector('#rwLogin').onclick=()=>open('login');
-      w.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>toast2('Vorschau – Sprache im Profil umschalten'));
+      w.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>wall(pv,b.dataset.l));
       return; }
     w.querySelector('#rwReg').onclick=()=>open('reg');
     w.querySelector('#rwLogin').onclick=()=>open('login');
