@@ -5118,9 +5118,10 @@ function devRender(){ const ov=$('devSheet');
     <div class="pc"><p class="muted" style="margin:0 0 8px">So sieht die App für Kunden aus – nur zum Ansehen. Deine eigene Freischaltung bleibt erhalten.</p>
       <div class="devview">${[['','⭐ Vollversion'],['basic','🔓 Basis-Version'],['trial','🎁 Demo'],['renew','⏳ Noch 5 Tage'],['expired','⌛ Abgelaufen']].map(([k,l])=>`<button data-dv="${k}" class="${(MC.preview||'')===k?'on':''}">${l}</button>`).join('')}</div>
       ${MC.real.unlocked?'':'<p class="muted" style="margin:8px 0 0">⚠️ Erst auf diesem Handy freischalten (z. B. Master-Code), dann funktioniert die Vorschau.</p>'}</div>
-    <div class="pc devtools"><button id="devConf">🎉 Glückwunsch-Fenster ansehen</button><button id="devWN">„Was ist neu“ erneut zeigen</button></div>
+    <div class="pc devtools"><button id="devConf">🎉 Glückwunsch-Fenster ansehen</button><button id="devWN">„Was ist neu“ erneut zeigen</button><button id="devWall">🔒 Registrier-Popup ansehen (Gratis)</button><button id="devWallS">🔒 Registrier-Popup ansehen (Verkauf)</button></div>
   </div>`;
   document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-ml]').forEach(x=>x.classList.toggle('on',x===b)));
+  $('devWall').onclick=()=>ACCT.wall('free'); $('devWallS').onclick=()=>ACCT.wall('sale');
   $('devBack').onclick=devClose; $('devLock').onclick=()=>{ sessionStorage.removeItem('mc_dev'); devClose(); toast2('Entwickler-Modus gesperrt'); try{ ACCT.wall(); }catch(x){} };
   $('devGen').onclick=async()=>{ const months=+($('devMonths')||{}).value||12; window.DEVM=months; let code;
     /* Mit Server-Schlüssel: 8-stelliger Code, Laufzeit und Einmal-Nutzung prüft der Server. Ohne: bisheriger 6-stelliger Code (12 Monate). */
@@ -6447,6 +6448,8 @@ function ptReveal(el){ try{ const tab=el.closest&&el.closest('.ptab'); if(tab&&t
 #regWall .rwlang{display:flex;gap:8px;justify-content:center;margin-top:18px}
 #regWall .rwlang button{background:none;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:7px 12px;font-size:13px;opacity:.75}
 #regWall .rwlang button.on{border-color:var(--acc);opacity:1}
+#regWall .rwpv{position:fixed;top:0;left:0;right:0;z-index:2;background:#ffcc33;color:#111;font-size:12.5px;font-weight:700;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+#regWall .rwpv button{background:#111;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:700;flex:none}
 #regWall small{display:block;color:var(--mut);font-size:12px;margin-top:14px;line-height:1.4}
 #devPop{z-index:126}
 .acov{position:fixed;inset:0;z-index:125;background:rgba(5,8,10,.84);display:flex;align-items:flex-end;justify-content:center;animation:vin .2s}
@@ -6663,13 +6666,14 @@ const ACCT=(function(){
     try{ if(sessionStorage.getItem('mc_dev')==='1'||localStorage.getItem('mc_isdev')==='1') return false; }catch(e){}
     return lic().accounts===true;
   }
-  function wall(){
+  function wall(pv){
     let w=document.getElementById('regWall');
-    if(!wallNeeded()){ if(w){ w.remove(); document.body.style.overflow=''; } return; }
-    if(w) return;
+    if(pv){ if(w) w.remove(); w=null; }
+    else { if(w&&w.dataset.pv) return; if(!wallNeeded()){ if(w){ w.remove(); document.body.style.overflow=''; } return; } if(w) return; }
     w=document.createElement('div'); w.id='regWall'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
-    const sale=lic().mode==='sale';
-    w.innerHTML=`<div class="box">
+    const sale=pv?pv==='sale':lic().mode==='sale';
+    if(pv) w.dataset.pv=pv;
+    w.innerHTML=`${pv?`<div class="rwpv">👀 Vorschau ${pv==='sale'?'Verkaufsmodus':'Gratis-Modus'} – so sehen es nicht registrierte Nutzer<button type="button" id="rwPvX">✕ Schließen</button></div>`:''}<div class="box">
       <img class="tb-logo" src="icon-512.png" alt="Muskel-Coach" style="width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(255,40,40,.35)">
       <h2>${sale?LX('Kurz registrieren','Quick sign-up'):LX('Jetzt <span>kostenlos</span> registrieren','Sign up <span>free</span> now')}</h2>
       ${sale?`<p>${LX(`Registriere dich kurz kostenlos – dann startet deine ${MC.TRIAL}-Tage-Testphase der Vollversion.`,`Sign up quickly for free – your ${MC.TRIAL}-day full-version trial then starts.`)}</p>`
@@ -6681,6 +6685,12 @@ const ACCT=(function(){
       <div class="rwlang"><button type="button" data-l="de" class="${LANG==='de'?'on':''}">🇩🇪 Deutsch</button><button type="button" data-l="en" class="${LANG==='en'?'on':''}">🇬🇧 English</button></div>
     </div>`;
     document.body.appendChild(w); document.body.style.overflow='hidden';
+    if(pv){ const end=()=>{ w.remove(); document.body.style.overflow=''; wall(); };
+      w.querySelector('#rwPvX').onclick=end;
+      w.querySelector('#rwReg').onclick=()=>open('reg');
+      w.querySelector('#rwLogin').onclick=()=>open('login');
+      w.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>toast2('Vorschau – Sprache im Profil umschalten'));
+      return; }
     w.querySelector('#rwReg').onclick=()=>open('reg');
     w.querySelector('#rwLogin').onclick=()=>open('login');
     w.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ if(b.dataset.l!==LANG) setLang(b.dataset.l); });
