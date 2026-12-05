@@ -1051,7 +1051,7 @@ if(LANG==='en'){
   const ATTR=['placeholder','title','aria-label','alt'];
   const SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1};
   const done=new WeakMap();
-  const doText=n=>{ const p=n.parentNode; if(!p||SKIP[p.nodeName]||p.isContentEditable) return; const v=n.data; if(done.get(n)===v) return; const t=tr(v); if(t!==v) n.data=t; done.set(n,n.data); };
+  const doText=n=>{ const p=n.parentNode; if(!p||SKIP[p.nodeName]||p.isContentEditable||(p.closest&&p.closest('[translate="no"]'))) return; const v=n.data; if(done.get(n)===v) return; const t=tr(v); if(t!==v) n.data=t; done.set(n,n.data); };
   const doEl=el=>{ for(const a of ATTR){ const v=el.getAttribute&&el.getAttribute(a); if(v){ const t=tr(v); if(t!==v) el.setAttribute(a,t); } }
     if(el.nodeName==='INPUT'&&el.value){ if(/^(button|submit)$/i.test(el.type)){ const t=tr(el.value); if(t!==el.value) el.value=t; }
       else if(/^(text|search)$/i.test(el.type)&&document.activeElement!==el){ const k=el.value.replace(/\s+/g,' ').trim(); if(I18N_D[k]!==undefined) el.value=I18N_D[k]; } } };
@@ -6494,7 +6494,7 @@ function ptReveal(el){ try{ const tab=el.closest&&el.closest('.ptab'); if(tab&&t
 const ACCT=(function(){
   const API=()=>API_URL.replace(/\/$/,'');
   const PROMO_DATE=new Date(Date.UTC(2027,11,3,22,59,59));
-  const fmt=t=>new Date(t).toLocaleDateString(LANG==='en'?'en-GB':'de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
+  const fmt=t=>new Date(t).toLocaleDateString(LANG==='en'?'en-GB':'de-DE',LANG==='en'?{timeZone:'Europe/Berlin',day:'numeric',month:'short',year:'numeric'}:{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}); /* EN: „3 Dec 2027“ statt mehrdeutig 03/12/2027 */
   const fmtEnd=t=>fmt(t-1);
   const get=()=>{ try{ return JSON.parse(localStorage.getItem('mc_acct')||'null'); }catch(e){ return null; } };
   const put=a=>{ try{ if(a) localStorage.setItem('mc_acct',JSON.stringify(a)); else localStorage.removeItem('mc_acct'); }catch(e){} try{ wall(); }catch(e){} };
@@ -6565,7 +6565,7 @@ const ACCT=(function(){
   /* ---- Oberfläche: Konto-Fenster ---- */
   let ov=null;
   function close(){ if(ov){ ov.remove(); ov=null; document.body.style.overflow=''; } }
-  function sheet(html){ close(); ov=document.createElement('div'); ov.className='acov'; ov.innerHTML=`<div class="acbox" role="dialog" aria-modal="true">${html}</div>`; ov.onclick=e=>{ if(e.target===ov) close(); }; document.body.appendChild(ov); document.body.style.overflow='hidden'; return ov; }
+  function sheet(html){ close(); ov=document.createElement('div'); ov.className='acov'; ov.innerHTML=`<div class="acbox" translate="no" role="dialog" aria-modal="true">${html}</div>`; ov.onclick=e=>{ if(e.target===ov) close(); }; document.body.appendChild(ov); document.body.style.overflow='hidden'; return ov; }
   const promoTxt=()=>LX(`Während der Gratisaktion bekommt dein bestätigtes Konto automatisch die <b>Vollversion bis ${fmt(PROMO_DATE)}</b> – auf allen Geräten, auf denen du dich anmeldest.`,`During the free promotion, your confirmed account automatically gets the <b>full version until ${fmt(PROMO_DATE)}</b> – on every device you sign in on.`);
   const dataTxt=()=>LX('Dein Konto sichert nur deine Lizenz. Trainings- und Ernährungsdaten bleiben auf diesem Gerät gespeichert und werden nicht übertragen.','Your account only stores your license. Training and nutrition data stay on this device and are not transferred.');
   function open(tab){
@@ -6631,7 +6631,7 @@ const ACCT=(function(){
   function card(){
     const a=get(), L=lic(), sale=L.mode==='sale';
     if(!a&&!L.accounts) return '';
-    if(!a) return `<h3 class="vh">👤 ${LX('Konto','Account')}</h3><div class="pcard" id="acctCard">
+    if(!a) return `<h3 class="vh">👤 ${LX('Konto','Account')}</h3><div class="pcard" id="acctCard" translate="no">
       <p style="font-size:14px;margin:0 0 8px">${sale?LX('Melde dich an, damit deine Vollversion auf allen deinen Geräten gilt.','Sign in so your full version works on all your devices.'):'🎁 '+promoTxt()}</p>
       <p class="muted" style="font-size:12.5px;margin:0 0 4px">${dataTxt()}</p>
       <button class="savebtn" onclick="ACCT.open('reg')">${sale?LX('Konto erstellen','Create account'):LX('Kostenloses Konto erstellen','Create free account')}</button>
@@ -6639,7 +6639,7 @@ const ACCT=(function(){
     const lv=a.lu>Date.now();
     const st=a.b?`<span class="acbadge r">${LX('gesperrt','blocked')}</span>`:a.v?`<span class="acbadge g">✓ ${LX('bestätigt','confirmed')}</span>`:`<span class="acbadge w">${LX('nicht bestätigt','not confirmed')}</span>`;
     const lt=lv?`<span class="acbadge g">⭐ ${LX('Vollversion bis','Full version until')} ${fmtEnd(a.lu)}</span>`:(a.lu?`<span class="acbadge r">${LX('Lizenz abgelaufen','License expired')}</span>`:'');
-    return `<h3 class="vh">👤 ${LX('Konto','Account')}</h3><div class="pcard" id="acctCard">
+    return `<h3 class="vh">👤 ${LX('Konto','Account')}</h3><div class="pcard" id="acctCard" translate="no">
       <p style="font-size:14px;margin:0 0 6px;word-break:break-all"><b>${esc(a.e)}</b></p><div>${st}${lt}</div>
       ${a.v?(lv?`<p class="muted" style="font-size:12.5px;margin:8px 0 0">${LX('Gilt auf allen Geräten, auf denen du dich mit diesem Konto anmeldest.','Works on every device where you sign in with this account.')} ${dataTxt()}</p>`
         :`<p style="font-size:14px;margin:8px 0 0">${sale?LX('Dein Konto hat gerade keine Vollversion.','Your account has no full version right now.'):LX('Die Gratisaktion für dieses Konto ist nicht aktiv – schreib uns gern im Chat.','The free promotion isn’t active for this account – feel free to contact us via chat.')}</p>`)
@@ -6652,7 +6652,7 @@ const ACCT=(function(){
   /* ---- Hinweis auf der Startseite (nur Gratisaktion, ohne Konto, wegklickbar) ---- */
   function renderHome(){ const b=$('acctHome'); if(!b) return; const a=get(), L=lic(); let hide=''; try{ hide=localStorage.getItem('mc_acct_home')||''; }catch(e){}
     if(L.mode==='sale'||a||hide||!L.accounts){ b.innerHTML=''; return; }
-    b.innerHTML=`<div class="achome"><button class="x" type="button" aria-label="${LX('Schließen','Close')}" id="acHomeX">×</button><b>🎁 ${LX(`Vollversion bis ${fmt(PROMO_DATE)} sichern`,`Secure the full version until ${fmt(PROMO_DATE)}`)}</b>
+    b.innerHTML=`<div class="achome" translate="no"><button class="x" type="button" aria-label="${LX('Schließen','Close')}" id="acHomeX">×</button><b>🎁 ${LX(`Vollversion bis ${fmt(PROMO_DATE)} sichern`,`Secure the full version until ${fmt(PROMO_DATE)}`)}</b>
       <p>${LX('Erstelle ein kostenloses Konto und bestätige deine E-Mail – dann gilt die Vollversion auch, wenn die Gratisaktion endet.','Create a free account and confirm your e-mail – your full version then stays active after the free promotion ends.')}</p>
       <button class="savebtn" type="button" id="acHomeGo">${LX('Kostenloses Konto erstellen','Create free account')}</button></div>`;
     $('acHomeGo').onclick=()=>open('reg'); $('acHomeX').onclick=()=>{ try{ localStorage.setItem('mc_acct_home','1'); }catch(e){} b.innerHTML=''; };
@@ -6670,7 +6670,7 @@ const ACCT=(function(){
     let w=document.getElementById('regWall');
     if(pv){ if(w) w.remove(); w=null; }
     else { if(w&&w.dataset.pv) return; if(!wallNeeded()){ if(w){ w.remove(); document.body.style.overflow=''; } return; } if(w) return; }
-    w=document.createElement('div'); w.id='regWall'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
+    w=document.createElement('div'); w.id='regWall'; w.setAttribute('translate','no'); w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
     const sale=pv?pv==='sale':lic().mode==='sale';
     if(pv) w.dataset.pv=pv;
     w.innerHTML=`${pv?`<div class="rwpv">👀 Vorschau ${pv==='sale'?'Verkaufsmodus':'Gratis-Modus'} – so sehen es nicht registrierte Nutzer<button type="button" id="rwPvX">✕ Schließen</button></div>`:''}<div class="box">
