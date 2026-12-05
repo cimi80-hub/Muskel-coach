@@ -4908,9 +4908,10 @@ function backupNag(){ const bak=localStorage.getItem('mc_bak'); if(LOG.length<3)
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-05c';
+const APP_VERSION='2026-12-05d';
 const RELEASE='2026-12-05';
 const CHANGES=[
+  ['👤','Kostenloses Konto','Zum Start der App ist jetzt ein kostenloses Konto nötig – deine Trainings- und Ernährungsdaten bleiben weiter nur auf deinem Gerät'],
   ['📲','App installieren noch einfacher','Aus TikTok, WhatsApp oder Instagram mit einem Tipp in Chrome bzw. Safari springen – dort öffnet sich die Installation direkt'],
   ['✕','Satz löschen','Einen Satz zu viel? Im Training rechts neben dem Haken auf ✕ und dann auf 🗑 tippen'],
   ['🗑','Übung im Training entfernen','Aus Versehen eine Übung hinzugefügt? Im Training unten „Übung aus diesem Training entfernen“ tippen – der Plan bleibt gleich'],
@@ -5077,7 +5078,7 @@ function devLogin(){ if(sessionStorage.getItem('mc_dev')==='1') return devOpen()
   ov.innerHTML=`<form class="wnbox" id="devForm" autocomplete="off"><button type="button" class="wnx" id="devX">✕</button><div class="wnhd"><span>🛠️</span><div><b>Entwickler-Modus</b><small>Nur für den Entwickler</small></div></div>
     <input id="devPw" type="password" inputmode="numeric" placeholder="Passwort" class="devin"><div class="err" id="devErr" style="color:#ff9a6e;font-size:13px;min-height:18px"></div><button class="savebtn" type="submit">Öffnen</button></form>`;
   ov.classList.add('on'); $('devX').onclick=()=>ov.classList.remove('on'); setTimeout(()=>$('devPw').focus(),100);
-  $('devForm').onsubmit=e=>{ e.preventDefault(); $('devErr').textContent='⏳'; slowHash($('devPw').value.trim(),'mc-dev-v2').then(h=>{ if(h===DEV_HASH){ sessionStorage.setItem('mc_dev','1'); ov.classList.remove('on'); devOpen(); } else $('devErr').textContent='Falsches Passwort'; }); }; }
+  $('devForm').onsubmit=e=>{ e.preventDefault(); $('devErr').textContent='⏳'; slowHash($('devPw').value.trim(),'mc-dev-v2').then(h=>{ if(h===DEV_HASH){ sessionStorage.setItem('mc_dev','1'); ov.classList.remove('on'); try{ ACCT.wall(); }catch(x){} devOpen(); } else $('devErr').textContent='Falsches Passwort'; }); }; }
 let DEVC=[]; try{ DEVC=JSON.parse(localStorage.getItem('mc_dev_codes')||'[]'); }catch(e){}
 const saveDevC=()=>{ try{ localStorage.setItem('mc_dev_codes',JSON.stringify(DEVC)); }catch(e){} };
 function devOpen(){ try{ localStorage.setItem('mc_isdev','1'); }catch(e){} let ov=$('devSheet'); if(!ov){ ov=document.createElement('div'); ov.id='devSheet'; ov.className='devsheet'; document.body.appendChild(ov); }
@@ -5120,7 +5121,7 @@ function devRender(){ const ov=$('devSheet');
     <div class="pc devtools"><button id="devConf">🎉 Glückwunsch-Fenster ansehen</button><button id="devWN">„Was ist neu“ erneut zeigen</button></div>
   </div>`;
   document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-ml]').forEach(x=>x.classList.toggle('on',x===b)));
-  $('devBack').onclick=devClose; $('devLock').onclick=()=>{ sessionStorage.removeItem('mc_dev'); devClose(); toast2('Entwickler-Modus gesperrt'); };
+  $('devBack').onclick=devClose; $('devLock').onclick=()=>{ sessionStorage.removeItem('mc_dev'); devClose(); toast2('Entwickler-Modus gesperrt'); try{ ACCT.wall(); }catch(x){} };
   $('devGen').onclick=async()=>{ const months=+($('devMonths')||{}).value||12; window.DEVM=months; let code;
     /* Mit Server-Schlüssel: 8-stelliger Code, Laufzeit und Einmal-Nutzung prüft der Server. Ohne: bisheriger 6-stelliger Code (12 Monate). */
     const key=(typeof apiKey==='function')?apiKey():'';
@@ -6436,6 +6437,18 @@ function ptReveal(el){ try{ const tab=el.closest&&el.closest('.ptab'); if(tab&&t
 /* ===== Konto & Lizenz ===== */
 /* Testeraktion mit manuell verschickten Codes ist durch automatische Konto-Freischaltung ersetzt (Anmeldungen bleiben im Entwicklerbereich sichtbar) */
 #testerCampaign{display:none!important}
+#regWall{position:fixed;inset:0;z-index:110;background:radial-gradient(ellipse at 50% 30%,#22300f,#0d0f10 65%);display:flex;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
+#regWall .box{width:100%;max-width:360px;text-align:center;margin:auto}
+#regWall h2{font-family:Oswald,sans-serif;font-size:28px;text-transform:uppercase;margin:12px 0 6px}
+#regWall h2 span{color:var(--acc)}
+#regWall p{color:var(--mut);font-size:14.5px;line-height:1.45;margin:6px 0 16px}
+#regWall .rwgo{width:100%;margin-top:10px;padding:14px;border-radius:13px;background:var(--acc);color:#111;font-weight:800;font-size:16px;border:0}
+#regWall .rwsec{background:none;color:var(--txt);border:1px solid var(--line)}
+#regWall .rwlang{display:flex;gap:8px;justify-content:center;margin-top:18px}
+#regWall .rwlang button{background:none;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:7px 12px;font-size:13px;opacity:.75}
+#regWall .rwlang button.on{border-color:var(--acc);opacity:1}
+#regWall small{display:block;color:var(--mut);font-size:12px;margin-top:14px;line-height:1.4}
+#devPop{z-index:126}
 .acov{position:fixed;inset:0;z-index:125;background:rgba(5,8,10,.84);display:flex;align-items:flex-end;justify-content:center;animation:vin .2s}
 @media (min-width:560px){.acov{align-items:center}}
 .acbox{width:100%;max-width:440px;max-height:92vh;overflow:auto;background:var(--card,#16181c);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
@@ -6481,7 +6494,7 @@ const ACCT=(function(){
   const fmt=t=>new Date(t).toLocaleDateString(LANG==='en'?'en-GB':'de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
   const fmtEnd=t=>fmt(t-1);
   const get=()=>{ try{ return JSON.parse(localStorage.getItem('mc_acct')||'null'); }catch(e){ return null; } };
-  const put=a=>{ try{ if(a) localStorage.setItem('mc_acct',JSON.stringify(a)); else localStorage.removeItem('mc_acct'); }catch(e){} };
+  const put=a=>{ try{ if(a) localStorage.setItem('mc_acct',JSON.stringify(a)); else localStorage.removeItem('mc_acct'); }catch(e){} try{ wall(); }catch(e){} };
   const fromPub=(t,p)=>({t,id:p.id,e:p.email,v:p.verified?1:0,b:p.blocked?1:0,lu:p.license_until||0,lk:p.license_kind||'',ts:p.trial_start||0,pr:p.promo?1:0,at:Date.now()});
   async function req(method,path,body,token){
     const h={'Content-Type':'application/json'}; if(token) h.Authorization='Bearer '+token;
@@ -6519,6 +6532,7 @@ const ACCT=(function(){
     if(!j||j.ok!==true||!['free','sale'].includes(j.mode)) return;
     const old=lic(); const nv={mode:j.mode,sale_since:+j.sale_since||0,accounts:!!j.accounts,at:Date.now()};
     try{ localStorage.setItem('mc_lic',JSON.stringify(nv)); }catch(e){}
+    wall();
     if((old.mode||'free')!==nv.mode||(nv.mode==='sale'&&!!old.accounts!==nv.accounts)) safeReload();
     else if(!!old.accounts!==nv.accounts) rerender();
   }
@@ -6641,6 +6655,37 @@ const ACCT=(function(){
     $('acHomeGo').onclick=()=>open('reg'); $('acHomeX').onclick=()=>{ try{ localStorage.setItem('mc_acct_home','1'); }catch(e){} b.innerHTML=''; };
   }
 
+  /* ---- Pflicht-Registrierung: ohne Konto keine Nutzung (nur solange die Registrierung offen ist) ----
+   * Ausnahmen: Entwickler-Sitzung (5× aufs Logo tippen) und Entwickler-Gerät. Ist die Registrierung geschlossen
+   * oder der Serverstand noch unbekannt, bleibt die App offen – sonst käme niemand mehr hinein. */
+  function wallNeeded(){
+    if(get()) return false;
+    try{ if(sessionStorage.getItem('mc_dev')==='1'||localStorage.getItem('mc_isdev')==='1') return false; }catch(e){}
+    return lic().accounts===true;
+  }
+  function wall(){
+    let w=document.getElementById('regWall');
+    if(!wallNeeded()){ if(w){ w.remove(); document.body.style.overflow=''; } return; }
+    if(w) return;
+    w=document.createElement('div'); w.id='regWall'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true');
+    const sale=lic().mode==='sale';
+    w.innerHTML=`<div class="box">
+      <img class="tb-logo" src="icon-512.png" alt="Muskel-Coach" style="width:84px;height:84px;border-radius:20px;box-shadow:0 8px 30px rgba(255,40,40,.35)">
+      <h2>${LX('Willkommen bei','Welcome to')} <span>Muskel·Coach</span></h2>
+      <p>${LX('Um die App zu nutzen, erstelle bitte ein kostenloses Konto. Das dauert nur einen Moment.','To use the app, please create a free account. It only takes a moment.')}${sale?'':'<br><br>🎁 '+promoTxt()}</p>
+      <button type="button" class="rwgo" id="rwReg">👤 ${LX('Kostenloses Konto erstellen','Create free account')}</button>
+      <button type="button" class="rwgo rwsec" id="rwLogin">${LX('Ich habe schon ein Konto','I already have an account')}</button>
+      <small>${dataTxt()}</small>
+      <div class="rwlang"><button type="button" data-l="de" class="${LANG==='de'?'on':''}">🇩🇪 Deutsch</button><button type="button" data-l="en" class="${LANG==='en'?'on':''}">🇬🇧 English</button></div>
+    </div>`;
+    document.body.appendChild(w); document.body.style.overflow='hidden';
+    w.querySelector('#rwReg').onclick=()=>open('reg');
+    w.querySelector('#rwLogin').onclick=()=>open('login');
+    w.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ if(b.dataset.l!==LANG) setLang(b.dataset.l); });
+  }
+  /* Konto-Fenster schließen → Wand bleibt sichtbar (Scrollsperre erhalten) */
+  const _close=close; close=function(){ _close(); if(document.getElementById('regWall')) document.body.style.overflow='hidden'; };
+
   /* ---- Links aus Mails: ?verify=… / ?reset=… ---- */
   async function handleLinks(){
     const q=new URLSearchParams(location.search); const vt=q.get('verify'), rt=q.get('reset'); if(!vt&&!rt) return;
@@ -6677,6 +6722,7 @@ const ACCT=(function(){
 
   /* ---- Start ---- */
   function start(){
+    wall();
     handleLinks().catch(()=>{});
     refreshMode(); refreshMe();
     setInterval(()=>{ if(document.visibilityState==='visible'){ refreshMode(); } if(reloadPending&&!(typeof LIVE!=='undefined'&&LIVE)) location.reload(); },5*60000);
@@ -6684,7 +6730,7 @@ const ACCT=(function(){
     document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ refreshMode(); if(Date.now()-lastMe>10*60000){ lastMe=Date.now(); refreshMe(); } } });
     renderHome();
   }
-  return {open,close,card,resend,logout,check,renderHome,refreshMe,refreshMode,get,start,fmt,fmtEnd,PROMO_DATE,req};
+  return {open,close,card,resend,logout,check,renderHome,refreshMe,refreshMode,get,start,fmt,fmtEnd,PROMO_DATE,req,wall};
 })();
 function acctCard(){ try{ return ACCT.card(); }catch(e){ return ''; } }
 /* Zahlungen dem Konto zuordnen: Stripe-Link trägt die Konto-ID (sonst wie bisher die Bestellnummer) */
