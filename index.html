@@ -556,6 +556,8 @@
   .lvtop b{font-family:Oswald,sans-serif;font-size:26px;color:var(--acc);line-height:1}
   .lvprog{flex:1;height:8px;border-radius:4px;background:var(--card2);overflow:hidden}
   .lvprog i{display:block;height:100%;background:linear-gradient(90deg,#8fd400,var(--acc))}
+  .lvmute{margin-left:auto;background:var(--card2,#222);border:1px solid #444;color:#fff;border-radius:10px;font-size:18px;padding:4px 9px;line-height:1}
+  .lvmute.on{border-color:var(--acc);}
   .lvtop span{font-size:12px;color:var(--mut);white-space:nowrap}
   .lvchips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
   .lvchips button{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--mut)}
@@ -2979,7 +2981,11 @@ function avgStats(id,lastN){ if(id==='laufband') return null; let hs=history(id)
   return {n:hs.length,sets:hs.reduce((a,h)=>a+h.sets.length,0),kg:kgN?kgSum/kgN:0,reps:rN?rSum/rN:0,vol:vol/hs.length}; }
 function avgLine(id){ const a=avgStats(id); if(!a||(!a.kg&&!a.reps)) return ''; return `Ø ${a.kg?`<b>${fmtKg(a.kg)} kg</b> × `:''}<b>${String(Math.round(a.reps*10)/10).replace('.',',')} ${holdOf(id)?'Sek.':'Wdh.'}</b> <small>(aus ${a.sets} Sätzen · ${a.n} Training${a.n>1?'s':''})</small>`; }
 function optOn(k){ try{ const o=JSON.parse(localStorage.getItem('mc_opts')||'{}'); return o[k]!==false; }catch(e){ return true; } }
+/* Stumm-Modus: keine Töne, keine Sprache – Musik (z. B. AirPods) läuft ungestört weiter. Vibration bleibt. */
+function muted(){ try{ return JSON.parse(localStorage.getItem('mc_opts')||'{}').mute===true; }catch(e){ return false; } }
 function setOpt(k,v){ try{ const o=JSON.parse(localStorage.getItem('mc_opts')||'{}'); o[k]=v; localStorage.setItem('mc_opts',JSON.stringify(o)); }catch(e){} }
+function setMuted(on){ setOpt('mute',!!on); if(on){ try{ if(typeof vcStopSpeak==='function') vcStopSpeak(); }catch(e){} try{ if(audioCtx){ audioCtx.close(); audioCtx=null; } }catch(e){} try{ if(typeof vcAC!=='undefined'&&vcAC){ vcAC.close(); vcAC=null; } }catch(e){} }
+  toast2(on?LX('🔇 Stumm – deine Musik läuft weiter, Pausen-Ende nur per Vibration','🔇 Muted – your music keeps playing, rest end by vibration only'):LX('🔊 Ton an','🔊 Sound on')); }
 let TESTS={}; try{ TESTS=JSON.parse(localStorage.getItem('mc_tests')||'{}'); }catch(e){}
 const saveTests=()=>{ try{ localStorage.setItem('mc_tests',JSON.stringify(TESTS)); }catch(e){} };
 function grenzBlock(e){
@@ -3035,7 +3041,7 @@ function startLive(dIdx){
   saveLive(); openLive();
 }
 let liveTimer=0, liveRaf=0, restEnd=0, restTotal=0, audioCtx=null;
-function beep(){ try{ if(!audioCtx) return; const t=audioCtx.currentTime;
+function beep(){ try{ if(!audioCtx||muted()) return; const t=audioCtx.currentTime;
   [0,0.22,0.44].forEach((o,i)=>{ const os=audioCtx.createOscillator(), g=audioCtx.createGain(); os.frequency.value=i===2?1046:784; os.connect(g); g.connect(audioCtx.destination);
     g.gain.setValueAtTime(0.0001,t+o); g.gain.exponentialRampToValueAtTime(0.4,t+o+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+o+0.18); os.start(t+o); os.stop(t+o+0.2); }); }catch(e){}
   try{ navigator.vibrate&&navigator.vibrate([250,120,250]); }catch(e){} }
@@ -3069,7 +3075,7 @@ function renderLive(){
   const doneSets=LIVE.items.reduce((a,x)=>a+x.sets.filter(s=>s.done).length,0), allSets=LIVE.items.reduce((a,x)=>a+(x.skip?x.sets.filter(s=>s.done).length:x.sets.length),0);
   $('tbody').innerHTML=`
     <div class="lvtop"><div><small>${esc(LIVE.name)}</small><b id="lvClock">${mmss((Date.now()-LIVE.start)/1000)}</b></div>
-      <div class="lvprog"><i style="width:${allSets?100*doneSets/allSets:0}%"></i></div><span>${doneSets}/${allSets} Sätze</span></div>
+      <div class="lvprog"><i style="width:${allSets?100*doneSets/allSets:0}%"></i></div><span>${doneSets}/${allSets} Sätze</span><button class="lvmute ${muted()?'on':''}" id="lvMute" aria-label="${LX('Ton an/aus','Sound on/off')}">${muted()?'🔇':'🔊'}</button></div>
     ${LIVE.test?'<div class="lvtest">👀 <b>Testlauf</b> – schau dir alles in Ruhe an, es wird nichts gespeichert.</div>':''}
     <div class="lvchips" id="lvChips">${LIVE.items.map((x,i)=>{const f=x.sets.every(s=>s.done); return `<button data-i="${i}" class="${i===LIVE.idx?'on':''} ${f?'fin':''} ${x.skip&&!f?'skip':''}">${f?'✓':x.skip?'–':i+1}</button>`}).join('')}</div>
     <div class="lvcard">
@@ -3096,6 +3102,7 @@ function renderLive(){
     ${LIVE.items.length>1?'<div id="lvRmBox"><button class="lvend" id="lvRemove">🗑 Übung aus diesem Training entfernen</button></div>':''}
     ${LIVE.idx<LIVE.items.length-1&&!LIVE.test?'<button class="lvend" id="lvFinish2">Training jetzt beenden &amp; speichern</button>':''}
     <div id="lvCx"><button class="lvend" id="lvCancel">${LIVE.test?'✕ Testlauf beenden':'✕ Training abbrechen …'}</button></div>`;
+  $('lvMute').onclick=()=>{ setMuted(!muted()); renderLive(); };
   $('lvChips').onclick=e=>{const b=e.target.closest('button'); if(!b)return; LIVE.idx=+b.dataset.i; saveLive(); renderLive();};
   $('lvSets').oninput=e=>{const f=e.target.dataset.f; if(!f)return; const i=+e.target.closest('.lvrow').dataset.s; it.sets[i][f]=e.target.value; saveLive();};
   $('lvSets').onclick=e=>{ const rb=e.target.closest('[data-rm]');
@@ -3106,7 +3113,7 @@ function renderLive(){
       if(it.sets.length<2) return; it.sets.splice(i,1); saveLive(); renderLive();
       const m=$('lvMsg'); if(m) m.textContent=LX(`🗑 Satz ${i+1} gelöscht.`,`🗑 Set ${i+1} deleted.`); return; }
     const b=e.target.closest('[data-ck]'); if(!b) return; const i=+b.dataset.ck, s=it.sets[i];
-    try{ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }catch(err){}
+    try{ if(!muted()&&!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx&&!muted()) if(audioCtx.state==='suspended') audioCtx.resume(); }catch(err){}
     s.done=!s.done; saveLive();
     if(s.done&&!walk){ restTotal=it.rest||REST_CAT[CAT[it.id]||'iso']; restEnd=Date.now()+restTotal*1000; }
     const wasLast=it.sets.every(x=>x.done);
@@ -3314,7 +3321,7 @@ function vcRec(o){ const SR=vcSR(); if(!SR){ o.onError('unsupported'); return; }
 /* iPhone: Nach der Sprachausgabe bleibt die Audio-Sitzung auf „Wiedergabe“ – die nächste Spracherkennung hört dann nichts.
    Kurzer stiller Ton direkt im Tipp setzt die Audio-Sitzung zurück. */
 let vcAC=null, vcSil=null;
-function vcAudioKick(){ try{ const ss=window.speechSynthesis; if(ss){ ss.cancel(); if(!vcAudioKick.ss){ vcAudioKick.ss=1; const u=new SpeechSynthesisUtterance(' '); u.volume=0; ss.speak(u); } } }catch(e){}
+function vcAudioKick(){ if(muted()) return; try{ const ss=window.speechSynthesis; if(ss){ ss.cancel(); if(!vcAudioKick.ss){ vcAudioKick.ss=1; const u=new SpeechSynthesisUtterance(' '); u.volume=0; ss.speak(u); } } }catch(e){}
   try{ const AC=window.AudioContext||window.webkitAudioContext; if(AC){ vcAC=vcAC||new AC(); if(vcAC.state!=='running') vcAC.resume(); const b=vcAC.createBuffer(1,1,22050), src=vcAC.createBufferSource(); src.buffer=b; src.connect(vcAC.destination); src.start(0); } }catch(e){}
   VCV.seq++;
   try{ if(!vcSil){ vcSil=new Audio(); vcSil.setAttribute('playsinline',''); } vcSil.onended=vcSil.onerror=null; vcSil.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
@@ -3396,7 +3403,7 @@ async function vcAudioUrl(say,mood){ const P=vcPersona(), body={text:say.slice(0
     finally{ clearTimeout(to); }
     try{ const c=await caches.open('mc-tts-v1'); await c.put(ck,new Response(blob,{headers:{'Content-Type':'audio/mpeg'}})); const ks=await c.keys(); if(ks.length>250) for(const k of ks.slice(0,ks.length-250)) await c.delete(k); }catch(e){} }
   const url=URL.createObjectURL(blob); if(VCA.size>40){ const k=VCA.keys().next().value; try{ URL.revokeObjectURL(VCA.get(k)); }catch(e){} VCA.delete(k); } VCA.set(key,url); return url; }
-async function vcTTS(txt,lang,moodHint){ VC.ttsAt=Date.now(); const say=vcSpeakable(txt); if(!say) return; const my=++VCV.seq; const mood=vcMood(say,moodHint);
+async function vcTTS(txt,lang,moodHint){ if(muted()) return; VC.ttsAt=Date.now(); const say=vcSpeakable(txt); if(!say) return; const my=++VCV.seq; const mood=vcMood(say,moodHint);
   try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){} try{ if(vcSil&&!vcSil.paused) vcSil.pause(); }catch(e){}
   if(VCS.on===null) await vcSrvOk();
   if(my!==VCV.seq) return;
@@ -4850,6 +4857,7 @@ function renderSettings(){
   ${INST.standalone()?'':'<h3 class="vh">📲 App</h3><div class="pcard"><p style="font-size:14px">Leg Muskel-Coach als App auf deinen Startbildschirm – mit eigenem Icon, Vollbild und offline nutzbar.</p><button class="savebtn" onclick="installNow()">Als App installieren</button></div>'}
   <h3 class="vh">⚙️ Trainings-Optionen</h3>
   <div class="pcard"><label class="optrow"><span><b>📊 Durchschnitt im Training</b><small>Ø Gewicht und Ø Wiederholungen bei jeder Übung anzeigen</small></span><input type="checkbox" id="optAvg" ${optOn('avg')?'checked':''}></label>
+    <label class="optrow"><span><b>🔇 Stumm (Musik nicht unterbrechen)</b><small>Keine Töne und keine Coach-Sprache – deine Musik auf AirPods läuft weiter. Pausen-Ende nur per Vibration.</small></span><input type="checkbox" id="optMute" ${muted()?'checked':''}></label>
     <p class="muted">🔗 <b>Supersätze</b> stellst du im Plan ein: zwischen zwei Übungen auf „Als Supersatz verbinden“ tippen.</p></div>
   <h3 class="vh">⏰ Trainings-Erinnerung</h3>
   <div class="pcard">
@@ -4868,6 +4876,7 @@ function renderSettings(){
     <label class="savebtn sec2">📂 Backup laden<input type="file" id="bakIn" accept=".json,application/json" hidden></label>
   </div>`;
   $('remPre').value=rt.pre;
+  $('optMute').onchange=e=>setMuted(e.target.checked);
   $('optAvg').onchange=e=>{ setOpt('avg',e.target.checked); toast2(e.target.checked?'Durchschnitt wird angezeigt':'Durchschnitt ausgeblendet'); };
   document.querySelectorAll('.lookgrid').forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-look]'); if(!b) return; applyLook(+b.dataset.look,true); renderSettings(); toast2('Look übernommen ✓'); });
   const saveRt=()=>{ rt={time:$('remTime').value||'17:00',pre:$('remPre').value}; try{localStorage.setItem('mc_rem',JSON.stringify(rt))}catch(e){} $('remG').href=gcalUrl(rt); };
@@ -4930,9 +4939,10 @@ document.addEventListener('focusout',e=>{
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-06a';
+const APP_VERSION='2026-12-06b';
 const RELEASE='2026-12-06';
 const CHANGES=[
+  ['🔇','Stumm-Modus','Im Training oben auf 🔊 tippen (oder im Profil unter Trainings-Optionen): keine Töne, keine Coach-Sprache – deine Musik auf AirPods läuft ungestört weiter. Pausen-Ende per Vibration.'],
   ['⌨️','Schneller eintragen','Im Training ist die alte Zahl beim Antippen sofort weg – einfach die neue eintippen. Tippst du nichts, bleibt der alte Wert.'],
   ['👤','Kostenloses Konto','Zum Start der App ist jetzt ein kostenloses Konto nötig – deine Trainings- und Ernährungsdaten bleiben weiter nur auf deinem Gerät'],
   ['📲','App installieren noch einfacher','Aus TikTok, WhatsApp oder Instagram mit einem Tipp in Chrome bzw. Safari springen – dort öffnet sich die Installation direkt'],
