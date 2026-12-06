@@ -4911,13 +4911,29 @@ function backupNag(){ const bak=localStorage.getItem('mc_bak'); if(LOG.length<3)
   return `<button class="nag" id="nagBak">💾 <span><b>${bak?'Letzte Sicherung ist über 2 Wochen alt':'Deine Daten sind noch nicht gesichert'}</b><small>Jetzt Backup erstellen, damit nichts verloren geht ›</small></span></button>`; }
 
 
+/* Trainingsfelder: beim Antippen ist die alte Zahl weg (bleibt grau als Hinweis).
+   Wird nichts eingetippt, kommt der alte Wert beim Verlassen zurück. */
+const QUICK_FIELDS='.lvrow input[data-f], .item .ins input[data-f], [data-log-set] input';
+document.addEventListener('focusin',e=>{
+  const el=e.target; if(!el.matches||!el.matches(QUICK_FIELDS)||el.value==='') return;
+  el._qOld=el.value; el._qPh=el.placeholder; el._qTyped=false;
+  el.placeholder=el.value; el.value='';
+});
+document.addEventListener('input',e=>{ if(e.target._qOld!=null) e.target._qTyped=true; },true);
+document.addEventListener('focusout',e=>{
+  const el=e.target; if(el._qOld==null) return;
+  if(!el._qTyped&&el.value==='') el.value=el._qOld;
+  el.placeholder=el._qPh||''; el._qOld=null;
+});
+
 /* =====================================================================
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-05e';
-const RELEASE='2026-12-05';
+const APP_VERSION='2026-12-06a';
+const RELEASE='2026-12-06';
 const CHANGES=[
+  ['⌨️','Schneller eintragen','Im Training ist die alte Zahl beim Antippen sofort weg – einfach die neue eintippen. Tippst du nichts, bleibt der alte Wert.'],
   ['👤','Kostenloses Konto','Zum Start der App ist jetzt ein kostenloses Konto nötig – deine Trainings- und Ernährungsdaten bleiben weiter nur auf deinem Gerät'],
   ['📲','App installieren noch einfacher','Aus TikTok, WhatsApp oder Instagram mit einem Tipp in Chrome bzw. Safari springen – dort öffnet sich die Installation direkt'],
   ['✕','Satz löschen','Einen Satz zu viel? Im Training rechts neben dem Haken auf ✕ und dann auf 🗑 tippen'],
