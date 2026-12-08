@@ -1869,6 +1869,10 @@ const GVIEW={brust:'f',schultern:'f',nacken:'b',bauch:'f',bizeps:'f',trizeps:'b'
     hangB:Object.assign({},T.pullupB,{B:T.pullupB.A,hold:true})
   });
   T.preacher1=Object.assign({},T.preacher,{oneHand:true});
+  /* Bayesian Curl: Rücken zum Kabelturm, Ausfallschritt, Arbeitsarm startet hinter dem Körper (volle Dehnung), anderer Arm hängt locker */
+  T.bayesian={view:'s',segs:[['hd','sh'],['sh','hp'],['hp','kn2'],['kn2','ft2'],['ft2','to2'],['hp','kn'],['kn','ft'],['ft','to'],['sh','el'],['el','ha']],oneHand:true,handSide:'L',cableHand:'L',cable:[30,166],statics:tower(18),
+    A:P(S,{hd:[110,46],sh:[104,64],hp:[96,114],kn:[112,148],ft:[120,184],to:[132,184],kn2:[86,150],ft2:[74,182],to2:[84,184],el2:[88,85],ha2:[72,104],el:[104,90],ha:[106,115]}),
+    B:P(S,{hd:[110,46],sh:[104,64],hp:[96,114],kn:[112,148],ft:[120,184],to:[132,184],kn2:[86,150],ft2:[74,182],to2:[84,184],el2:[88,85],ha2:[104,68],el:[104,90],ha:[106,115]})};
   /* Bauch: Crunch-Maschine (sitzend), Kabel-Crunch (kniend), seitliche Crunches (45°-Bank), Beinheben an der Dip-Station */
   Object.assign(T,{
     crunchM:{view:'s',statics:'<rect x="62" y="66" width="8" height="62" rx="3" fill="#3b4249"/><rect x="62" y="128" width="50" height="7" rx="3" fill="#3b4249"/><path d="M86 135V184" stroke="#3b4249" stroke-width="5"/>'+'<rect x="88" y="62" width="22" height="7" rx="3" fill="#3b4249"/><path d="M70 66L96 62" stroke="#3b4249" stroke-width="4"/>',
@@ -1993,7 +1997,7 @@ EX.push(
  Object.assign(X('preacher-curl-kh-einarmig','Einarmige Preacher Curls (Kurzhantel)',['bizeps'],'preacher1','db','Bizeps (kurzer Kopf)','Brachialis, Unterarme','Scottbank (Preacher-Bank), Kurzhantel','Anfänger','3 × 7–10 pro Arm',
   ['An die Scottbank setzen oder stellen, Achsel oben auf das Polster legen.','Kurzhantel im Untergriff fassen, Oberarm liegt komplett auf dem Polster, die freie Hand hält das Polster fest.','Hantel Richtung Schulter beugen, das Handgelenk bleibt gerade.','Oben kurz halten und den Bizeps anspannen.','Langsam absenken, bis der Arm fast gestreckt ist – dann Seite wechseln.'],
   ['Einarmig siehst und spürst du jede Seite einzeln – gut gegen Ungleichgewichte.','Mit dem schwächeren Arm beginnen und mit dem stärkeren gleich viele Wiederholungen machen.'],['Oberarm hebt vom Polster ab.','Handgelenk knickt nach hinten ab.','Schulter rollt nach vorn mit.']),{neuDate:'2026-12-08'}),
- Object.assign(X('bayesian-curls','Bayesian Curls (Kabel)',['bizeps'],'cablecurl','handle','Bizeps (langer Kopf)','Unterarme','Kabelzug (Rolle unten), Einzelgriff','Fortgeschritten','3 × 10–12 pro Arm',
+ Object.assign(X('bayesian-curls','Bayesian Curls (Kabel)',['bizeps'],'bayesian','handle','Bizeps (langer Kopf)','Unterarme','Kabelzug (Rolle unten), Einzelgriff','Fortgeschritten','3 × 10–12 pro Arm',
   ['Rolle ganz unten einstellen, Griff mit einer Hand fassen.','Mit dem Rücken zum Kabelturm stellen und einen Schritt nach vorn gehen – der Arm wird leicht nach hinten gezogen.','Ein Fuß vor, Oberkörper aufrecht, Ellbogen bleibt hinter dem Körper.','Griff Richtung Schulter beugen, ohne den Ellbogen nach vorn zu schieben.','Langsam zurück in die volle Dehnung.'],
   ['Durch den Arm hinter dem Körper ist der lange Bizepskopf stark gedehnt – sehr effektiv für den Bizeps-Peak.','Lieber leichter und dafür die volle Dehnung mitnehmen.'],['Ellbogen wandert nach vorn.','Oberkörper dreht mit.','Halbe Bewegung ohne Dehnung.']),{neuDate:'2026-12-08'}),
  Object.assign(X('enge-lh-curls','Enge Langhantel-Curls',['bizeps'],'curl','bar','Bizeps (langer Kopf)','Unterarme','Langhantel oder SZ-Stange','Anfänger','3 × 8–12',
@@ -4584,7 +4588,7 @@ function handProps(tp,ex,J,p){
     const a=add(cen,[-0.85,0,0]),b=add(cen,[0.85,0,0]); it.push(rod(a,b,0.014,STEEL,0.9));
     for(const sx of [-1,1]){ const c=add(cen,[0.62*sx,0,0]); it.push(rod(add(c,[-0.035,0,0]),add(c,[0.035,0,0]),0.2,PLATE,0.5)); it.push(rod(add(c,[0.04*sx,0,0]),add(c,[0.07*sx,0,0]),0.03,STEEL,0.8)); }
   } else if(ex.prop==='db'){
-    for(const sd of (tp.oneHand?['R']:['L','R'])){ const h=J['ha'+sd], ax=J['th'+sd]||(side?[1,0,0]:[0,0,1]); const a=add(h,mul(ax,-0.1)),b=add(h,mul(ax,0.1)); it.push(rod(a,b,0.014,STEEL,0.9));
+    for(const sd of (tp.oneHand?[tp.handSide||'R']:['L','R'])){ const h=J['ha'+sd], ax=J['th'+sd]||(side?[1,0,0]:[0,0,1]); const a=add(h,mul(ax,-0.1)),b=add(h,mul(ax,0.1)); it.push(rod(a,b,0.014,STEEL,0.9));
       for(const e of [a,b]) it.push(rod(add(e,mul(ax,-0.03)),add(e,mul(ax,0.03)),0.058,PLATE,0.5)); }
   } else if(ex.prop==='wheel'){
     const c=mix(hL,hR,.5), ax=nrm(sub(hR,hL)), w=add(c,[0,-0.025,0]); it.push(rod(add(c,mul(ax,-0.14)),add(c,mul(ax,0.14)),0.016,PAD,0.3));
@@ -4598,13 +4602,13 @@ function handProps(tp,ex,J,p){
     for(const y of [-0.2,0.02]) it.push(rod(add(c,[0,y-0.03,0]),add(c,[0,y+0.03,0]),0.06,PLATE,0.5));
   } else if(ex.prop==='handle'){
     if(tp.cableMid){ it.push(rod(add(hL,[-0.12,0,0]),add(hR,[0.12,0,0]),0.016,STEEL,0.9)); }
-    else for(const sd of ['L','R']){ const h=J['ha'+sd], ax=J['th'+sd]||[1,0,0]; it.push(rod(add(h,mul(ax,-0.07)),add(h,mul(ax,0.07)),0.02,PAD,0.3)); }
+    else for(const sd of (tp.oneHand?[tp.handSide||'R']:['L','R'])){ const h=J['ha'+sd], ax=J['th'+sd]||[1,0,0]; it.push(rod(add(h,mul(ax,-0.07)),add(h,mul(ax,0.07)),0.02,PAD,0.3)); }
   }
   // Seilzüge
   if(tp.cable&&ex.prop==='rope'){ const A=AP(tp.cable), m=mix(hL,hR,.5), j=add(m,mul(nrm(sub(A,m)),0.1));
     it.push(rod(A,j,0.005,CABLE,0.6)); it.push(ball(A,0.05,{c:STEEL,sp:0.8,sh:60})); it.push(ball(j,0.02,{c:STEEL,sp:0.8}));
     for(const h of [hL,hR]){ const dir=nrm(sub(h,j)); it.push(rod(j,add(h,mul(dir,0.035)),0.012,[0.08,0.08,0.09],0.2)); it.push(ball(add(h,mul(dir,0.045)),0.026,{c:[0.08,0.08,0.09],sp:0.2})); } }
-  else if(tp.cable){ const A=AP(tp.cable),c=mix(hL,hR,.5); it.push(rod(A,c,0.005,CABLE,0.6)); it.push(ball(A,0.05,{c:STEEL,sp:0.8,sh:60})); }
+  else if(tp.cable){ const A=AP(tp.cable),c=tp.cableHand?J['ha'+tp.cableHand]:mix(hL,hR,.5); it.push(rod(A,c,0.005,CABLE,0.6)); it.push(ball(A,0.05,{c:STEEL,sp:0.8,sh:60})); }
   if(tp.cables){ const ps=tp.cables.map(AP).sort((a,b)=>a[0]-b[0]), hs=[hL,hR].sort((a,b)=>a[0]-b[0]); if(tp.cross) hs.reverse(); ps.forEach((A,i)=>{it.push(rod(A,hs[i],0.005,CABLE,0.6));it.push(ball(A,0.045,{c:STEEL,sp:0.8}));}); }
   if(tp.cableMid){ const A=AP(tp.cableMid); it.push(rod(A,mix(hL,hR,.5),0.005,CABLE,0.6)); }
   if(tp.cableFoot&&J.ftL){ const A=AP(tp.cableFoot); it.push(rod(A,J.ftL,0.005,CABLE,0.6)); it.push(ball(A,0.045,{c:STEEL,sp:0.8})); }
@@ -5039,7 +5043,7 @@ document.addEventListener('focusout',e=>{
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-08d';
+const APP_VERSION='2026-12-08e';
 const RELEASE='2026-12-08';
 const CHANGES=[
   ['🔥','Bauch-Übungen ergänzt','Neu: Crunches an der Maschine, Crunches am Kabelzug, seitliche Crunches auf der 45°-Bank und Beinheben an der Dip-Station – mit eigenen 3D-Bewegungen und markierten Bauchmuskeln.'],
