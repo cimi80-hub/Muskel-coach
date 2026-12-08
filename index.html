@@ -1948,6 +1948,12 @@ EX.push(
  X('schraegbank-curls','Schrägbank-Curls',['bizeps'],'inclCurl','db','Bizeps (langer Kopf)','Unterarme','Kurzhanteln, Schrägbank','Fortgeschritten','3 × 10–12',
   ['Bank auf ca. 45–60°, zurücklehnen, Arme hängen nach unten.','Handflächen zeigen nach vorn.','Hanteln nach oben beugen, Oberarme bleiben hinten.','Langsam ablassen bis zur vollen Dehnung.'],
   ['Durch die Dehnung sehr effektiv.','Leichter beginnen als bei normalen Curls.'],['Schultern nach vorn schieben.','Halbe Bewegung.']),
+ Object.assign(X('bayesian-curls','Bayesian Curls (Kabel)',['bizeps'],'cablecurl','handle','Bizeps (langer Kopf)','Unterarme','Kabelzug (Rolle unten), Einzelgriff','Fortgeschritten','3 × 10–12 pro Arm',
+  ['Rolle ganz unten einstellen, Griff mit einer Hand fassen.','Mit dem Rücken zum Kabelturm stellen und einen Schritt nach vorn gehen – der Arm wird leicht nach hinten gezogen.','Ein Fuß vor, Oberkörper aufrecht, Ellbogen bleibt hinter dem Körper.','Griff Richtung Schulter beugen, ohne den Ellbogen nach vorn zu schieben.','Langsam zurück in die volle Dehnung.'],
+  ['Durch den Arm hinter dem Körper ist der lange Bizepskopf stark gedehnt – sehr effektiv für den Bizeps-Peak.','Lieber leichter und dafür die volle Dehnung mitnehmen.'],['Ellbogen wandert nach vorn.','Oberkörper dreht mit.','Halbe Bewegung ohne Dehnung.']),{neuDate:'2026-12-08'}),
+ Object.assign(X('enge-lh-curls','Enge Langhantel-Curls',['bizeps'],'curl','bar','Bizeps (langer Kopf)','Unterarme','Langhantel oder SZ-Stange','Anfänger','3 × 8–12',
+  ['Aufrecht stehen, Stange im Untergriff enger als schulterbreit (Hände etwa hüftbreit).','Ellbogen eng am Körper fixieren.','Stange in einem Bogen Richtung Brust beugen.','Oben den Bizeps fest anspannen.','Langsam bis fast zur vollen Streckung absenken.'],
+  ['Der enge Griff verlagert die Arbeit mehr auf den langen (äußeren) Bizepskopf.','Mit der SZ-Stange (innere Griffe) schonst du die Handgelenke.'],['Oberkörper schwingt nach hinten.','Ellbogen wandern nach vorn.','Zu eng greifen – Handgelenke knicken ab.']),{neuDate:'2026-12-08'}),
  X('seil-hammercurls','Hammer-Curls am Seil',['bizeps','unterarme'],'ropecurl','rope','Bizeps, Oberarmmuskel','Unterarme','Kabelzug (Rolle unten), Seil','Anfänger','3 × 12',
   ['Rolle unten, Seil mit neutralem Griff (Daumen oben).','Ellbogen am Körper.','Seil nach oben beugen, Enden oben leicht auseinander.','Langsam ablassen.'],
   ['Konstante Spannung durch das Kabel.','Gut für dicke Oberarme.'],['Ellbogen nach vorn.','Oberkörper lehnt zurück.']),
@@ -2385,6 +2391,8 @@ Object.assign(HLX,{'glute-bridge':['glute','ham'],'single-leg-glute-bridge':['gl
   'cable-pull-through':['glute','ham'],'kettlebell-swing':['glute','ham'],'kabel-abduktion':['glute']});
 Object.assign(FW_TR,{'Mittel':'Intermediate'});
 Object.assign(I18N_D,FW_TR);
+
+Object.assign(I18N_D,{"Bayesian Curls (Kabel)": "Bayesian curls (cable)", "Kabelzug (Rolle unten), Einzelgriff": "Cable machine (pulley low), single handle", "3 × 10–12 pro Arm": "3 × 10–12 per arm", "Rolle ganz unten einstellen, Griff mit einer Hand fassen.": "Set the pulley all the way down and grab the handle with one hand.", "Mit dem Rücken zum Kabelturm stellen und einen Schritt nach vorn gehen – der Arm wird leicht nach hinten gezogen.": "Stand with your back to the cable tower and take a step forward – your arm gets pulled slightly back.", "Ein Fuß vor, Oberkörper aufrecht, Ellbogen bleibt hinter dem Körper.": "One foot forward, upper body upright, elbow stays behind your body.", "Griff Richtung Schulter beugen, ohne den Ellbogen nach vorn zu schieben.": "Curl the handle towards your shoulder without pushing your elbow forward.", "Langsam zurück in die volle Dehnung.": "Slowly return to the full stretch.", "Durch den Arm hinter dem Körper ist der lange Bizepskopf stark gedehnt – sehr effektiv für den Bizeps-Peak.": "With the arm behind your body the long biceps head is fully stretched – very effective for the biceps peak.", "Lieber leichter und dafür die volle Dehnung mitnehmen.": "Better go lighter and use the full stretch.", "Ellbogen wandert nach vorn.": "Elbow drifting forward.", "Oberkörper dreht mit.": "Upper body rotating along.", "Halbe Bewegung ohne Dehnung.": "Half range of motion without the stretch.", "Enge Langhantel-Curls": "Close-grip barbell curls", "Aufrecht stehen, Stange im Untergriff enger als schulterbreit (Hände etwa hüftbreit).": "Stand upright, bar with an underhand grip narrower than shoulder width (hands about hip width).", "Stange in einem Bogen Richtung Brust beugen.": "Curl the bar in an arc towards your chest.", "Langsam bis fast zur vollen Streckung absenken.": "Lower slowly until almost fully extended.", "Der enge Griff verlagert die Arbeit mehr auf den langen (äußeren) Bizepskopf.": "The narrow grip shifts more of the work to the long (outer) biceps head.", "Mit der SZ-Stange (innere Griffe) schonst du die Handgelenke.": "With an EZ bar (inner grips) you spare your wrists.", "Zu eng greifen – Handgelenke knicken ab.": "Gripping too narrow – wrists bend.", "Neue Bizeps-Übungen": "New biceps exercises", "Bayesian Curls am Kabel und enge Langhantel-Curls – beide gezielt für den langen Bizepskopf (Bizeps-Peak). Zu finden unter Bizeps.": "Bayesian cable curls and close-grip barbell curls – both target the long biceps head (biceps peak). Find them under Biceps."});
 
 const THUMB={};
 const thumb=k=>THUMB[k]||(THUMB[k]=figure({anim:GVIEW[k]==='b'?'standB':'standF',prop:'',hl:k==='alle'?['chest','abs','delt','bicep','quad']:HLG[k]},0).replace('viewBox="0 0 200 200"','viewBox="50 26 100 166"'));
@@ -4939,9 +4947,10 @@ document.addEventListener('focusout',e=>{
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-06b';
-const RELEASE='2026-12-06';
+const APP_VERSION='2026-12-08a';
+const RELEASE='2026-12-08';
 const CHANGES=[
+  ['💪','Neue Bizeps-Übungen','Bayesian Curls am Kabel und enge Langhantel-Curls – beide gezielt für den langen Bizepskopf (Bizeps-Peak). Zu finden unter Bizeps.'],
   ['🔇','Stumm-Modus','Im Training oben auf 🔊 tippen (oder im Profil unter Trainings-Optionen): keine Töne, keine Coach-Sprache – deine Musik auf AirPods läuft ungestört weiter. Pausen-Ende per Vibration.'],
   ['⌨️','Schneller eintragen','Im Training ist die alte Zahl beim Antippen sofort weg – einfach die neue eintippen. Tippst du nichts, bleibt der alte Wert.'],
   ['👤','Kostenloses Konto','Zum Start der App ist jetzt ein kostenloses Konto nötig – deine Trainings- und Ernährungsdaten bleiben weiter nur auf deinem Gerät'],
