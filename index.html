@@ -2024,6 +2024,8 @@ Object.assign(HLX,{'butterfly-maschine':['chest'],'schraeg-brustpresse-maschine'
   'rudermaschine':['back','lat','delt'],'klimmzug-maschine':['lat','bicep'],'rueckenstrecker-maschine':['erector','glute'],'hyperextension':['erector','glute','ham'],'seitheben-maschine':['delt'],
   'smith-schulterdruecken':['delt','tricep'],'abduktoren-maschine':['glute'],'adduktoren-maschine':['quad'],'glute-kickback-kabel':['glute','ham'],'beinbeuger-liegend':['ham','calf']});
 const EASY='Einsteiger: mit einer niedrigen Gewichtsstufe (1–3) beginnen und erst steigern, wenn 15 saubere Wiederholungen gehen.';
+Object.assign(CAT,{'smith-schraegbank':'mid','tbar-rudern-maschine':'big','rudern-breit-maschine':'mid','bayesian-curls':'iso','enge-lh-curls':'iso'});
+Object.assign(HLX,{'smith-schraegbank':['chest','delt','tricep'],'tbar-rudern-maschine':['back','trap','lat','bicep'],'rudern-breit-maschine':['back','trap','delt'],'bayesian-curls':['bicep'],'enge-lh-curls':['bicep','forearm']});
 const MX=(...a)=>Object.assign(X(...a),{neuDate:'2026-11-22'});
 EX.push(
  MX('butterfly-maschine','Butterfly an der Maschine',['brust','maschinen'],'pecdeck','handle','Große Brustmuskeln (innen)','Vordere Schulter','Butterfly-Maschine','Anfänger','3 × 12–15',
@@ -2059,6 +2061,15 @@ EX.push(
  MX('smith-schulterdruecken','Schulterdrücken an der Smith-Maschine',['schultern','trizeps','maschinen'],'ohpSeatF','bar','Vordere & seitliche Schulter','Trizeps','Smith-Maschine, Bank mit Lehne','Anfänger','3 × 10',
   ['Bank unter die Stange stellen, Lehne fast senkrecht.','Stange etwas breiter als schulterbreit greifen und aushaken.','Stange vom Kinn nach oben drücken.','Langsam bis Kinnhöhe absenken, Haken drehen zum Ablegen.'],
   [EASY,'Die Führung sorgt für Sicherheit ohne Partner.'],['Stange in den Nacken absenken.','Hohlkreuz.']),
+ Object.assign(MX('smith-schraegbank','Schrägbankdrücken an der Smith-Maschine',['brust','schultern','maschinen'],'incline','bar','Obere Brust','Vordere Schulter, Trizeps','Smith-Maschine, Schrägbank 30–45°','Anfänger','3 × 8–12',
+  ['Schrägbank auf 30–45° unter die Stange stellen – die Stange kommt über der oberen Brust herunter.','Stange etwas breiter als schulterbreit greifen, Schulterblätter zusammen, Füße fest am Boden.','Stange aushaken (Handgelenke drehen) und kontrolliert zur oberen Brust absenken.','Kraftvoll nach oben drücken, ohne die Ellbogen ganz durchzuschlagen.','Zum Ablegen die Haken wieder einhängen.'],
+  [EASY,'Die Führung gibt Sicherheit – du kannst ohne Partner schwerer trainieren.','Nicht steiler als 45° – sonst übernimmt die Schulter.'],['Stange zum Hals statt zur oberen Brust absenken.','Po hebt von der Bank ab.']),{neuDate:'2026-12-08'}),
+ Object.assign(MX('tbar-rudern-maschine','T-Bar-Rudern an der Maschine',['ruecken','nacken','maschinen'],'row','bar','Mittlerer Rücken, Trapez, Latissimus','Hintere Schulter, Bizeps','T-Bar-Rudermaschine (mit oder ohne Brustpolster)','Fortgeschritten','3–4 × 8–12',
+  ['Auf die Trittfläche stellen, Knie leicht gebeugt, Oberkörper ca. 45° nach vorn (oder Brust aufs Polster).','Griffe fassen, Rücken gerade, Blick leicht nach unten.','Griffe Richtung Bauch ziehen, Ellbogen nah am Körper, Schulterblätter fest zusammen.','Oben kurz halten.','Langsam ablassen, bis die Arme gestreckt sind und der Rücken leicht gedehnt ist.'],
+  ['Breiter Griff = mehr oberer Rücken und Trapez, enger Griff = mehr Latissimus.','Mit Brustpolster wird der untere Rücken geschont.'],['Rundrücken.','Mit Schwung aus den Beinen ziehen.','Schultern zu den Ohren hochziehen.']),{neuDate:'2026-12-08'}),
+ Object.assign(MX('rudern-breit-maschine','Breites Rudern an der Maschine',['ruecken','nacken','schultern','maschinen'],'rowM','handle','Oberer Rücken, Trapez, hintere Schulter','Latissimus, Bizeps','Rudermaschine mit breiten Griffen','Anfänger','3 × 10–12',
+  ['Sitz so einstellen, dass die Griffe etwa auf Schulterhöhe sind, Brust ans Polster.','Die breiten Griffe im Obergriff fassen, Arme gestreckt.','Griffe nach hinten ziehen, Ellbogen breit nach außen (ca. 60–90° vom Körper).','Schulterblätter fest zusammendrücken, kurz halten.','Langsam nach vorn, bis die Arme gestreckt sind.'],
+  [EASY,'Die breiten Ellbogen bringen den Trapez und die hintere Schulter stärker ins Spiel – für einen breiten, dicken oberen Rücken.'],['Brust vom Polster lösen.','Schultern hochziehen.','Ruckartig ziehen.']),{neuDate:'2026-12-08'}),
  MX('abduktoren-maschine','Abduktoren-Maschine (Beine auseinander)',['po','beine','maschinen'],'abd','handle','Seitlicher Po (Gluteus medius)','Hüfte','Abduktoren-Maschine','Anfänger','3 × 15–20',
   ['Hinsetzen, Polster außen an den Knien.','Rücken an die Lehne, Griffe fassen.','Beine kontrolliert nach außen drücken.','Langsam zurück, Gewicht nicht absetzen.'],
   [EASY,'Für einen runden, straffen Po – ein Klassiker im Frauentraining.'],['Mit Schwung arbeiten.','Gewichte zurückfallen lassen.']),
@@ -2391,6 +2402,8 @@ Object.assign(HLX,{'glute-bridge':['glute','ham'],'single-leg-glute-bridge':['gl
   'cable-pull-through':['glute','ham'],'kettlebell-swing':['glute','ham'],'kabel-abduktion':['glute']});
 Object.assign(FW_TR,{'Mittel':'Intermediate'});
 Object.assign(I18N_D,FW_TR);
+Object.assign(I18N_D,{"Hände in den 3D-Animationen": "Hands in the 3D animations", "Griffe korrigiert: Die Hände verdrehen sich nicht mehr – Untergriff, Obergriff und Hammergriff werden je Übung richtig gezeigt, linke und rechte Hand spiegelbildlich, Kurzhanteln und Griffe drehen mit.": "Grips fixed: hands no longer twist – underhand, overhand and hammer grip are shown correctly for each exercise, left and right hands mirrored, dumbbells and handles rotate along."});
+Object.assign(I18N_D,{"Schrägbankdrücken an der Smith-Maschine": "Incline press on the Smith machine", "Smith-Maschine, Schrägbank 30–45°": "Smith machine, incline bench 30–45°", "Schrägbank auf 30–45° unter die Stange stellen – die Stange kommt über der oberen Brust herunter.": "Set an incline bench to 30–45° under the bar – the bar should come down over your upper chest.", "Stange etwas breiter als schulterbreit greifen, Schulterblätter zusammen, Füße fest am Boden.": "Grip the bar slightly wider than shoulder width, shoulder blades together, feet firmly on the floor.", "Stange aushaken (Handgelenke drehen) und kontrolliert zur oberen Brust absenken.": "Unhook the bar (rotate your wrists) and lower it under control to your upper chest.", "Zum Ablegen die Haken wieder einhängen.": "Hook the bar back in to rack it.", "Die Führung gibt Sicherheit – du kannst ohne Partner schwerer trainieren.": "The guided bar gives you safety – you can train heavier without a partner.", "Nicht steiler als 45° – sonst übernimmt die Schulter.": "Not steeper than 45° – otherwise the shoulders take over.", "Stange zum Hals statt zur oberen Brust absenken.": "Lowering the bar to your neck instead of your upper chest.", "T-Bar-Rudern an der Maschine": "T-bar row machine", "Mittlerer Rücken, Trapez, Latissimus": "Middle back, trapezius, lats", "Hintere Schulter, Bizeps": "Rear delts, biceps", "T-Bar-Rudermaschine (mit oder ohne Brustpolster)": "T-bar row machine (with or without chest pad)", "Auf die Trittfläche stellen, Knie leicht gebeugt, Oberkörper ca. 45° nach vorn (oder Brust aufs Polster).": "Stand on the foot plate, knees slightly bent, upper body about 45° forward (or chest on the pad).", "Griffe fassen, Rücken gerade, Blick leicht nach unten.": "Grab the handles, back straight, look slightly down.", "Griffe Richtung Bauch ziehen, Ellbogen nah am Körper, Schulterblätter fest zusammen.": "Pull the handles towards your stomach, elbows close to your body, shoulder blades squeezed together.", "Langsam ablassen, bis die Arme gestreckt sind und der Rücken leicht gedehnt ist.": "Lower slowly until your arms are straight and your back is slightly stretched.", "Breiter Griff = mehr oberer Rücken und Trapez, enger Griff = mehr Latissimus.": "Wide grip = more upper back and traps, close grip = more lats.", "Mit Brustpolster wird der untere Rücken geschont.": "A chest pad spares your lower back.", "Rundrücken.": "Rounded back.", "Mit Schwung aus den Beinen ziehen.": "Pulling with momentum from the legs.", "Schultern zu den Ohren hochziehen.": "Shrugging the shoulders up to the ears.", "Breites Rudern an der Maschine": "Wide-grip machine row", "Oberer Rücken, Trapez, hintere Schulter": "Upper back, trapezius, rear delts", "Latissimus, Bizeps": "Lats, biceps", "Rudermaschine mit breiten Griffen": "Row machine with wide handles", "Sitz so einstellen, dass die Griffe etwa auf Schulterhöhe sind, Brust ans Polster.": "Adjust the seat so the handles are about shoulder height, chest against the pad.", "Die breiten Griffe im Obergriff fassen, Arme gestreckt.": "Grab the wide handles with an overhand grip, arms straight.", "Griffe nach hinten ziehen, Ellbogen breit nach außen (ca. 60–90° vom Körper).": "Pull the handles back, elbows wide (about 60–90° from your body).", "Schulterblätter fest zusammendrücken, kurz halten.": "Squeeze your shoulder blades hard, hold briefly.", "Langsam nach vorn, bis die Arme gestreckt sind.": "Slowly go forward until your arms are straight.", "Die breiten Ellbogen bringen den Trapez und die hintere Schulter stärker ins Spiel – für einen breiten, dicken oberen Rücken.": "Wide elbows bring the traps and rear delts more into play – for a broad, thick upper back.", "Ruckartig ziehen.": "Jerky pulling.", "Neue Maschinen-Übungen": "New machine exercises", "Schrägbankdrücken an der Smith-Maschine, T-Bar-Rudern und breites Rudern an der Maschine – für obere Brust, Rücken und Trapez.": "Incline Smith machine press, T-bar row and wide-grip machine row – for upper chest, back and traps."});
 
 Object.assign(I18N_D,{"Bayesian Curls (Kabel)": "Bayesian curls (cable)", "Kabelzug (Rolle unten), Einzelgriff": "Cable machine (pulley low), single handle", "3 × 10–12 pro Arm": "3 × 10–12 per arm", "Rolle ganz unten einstellen, Griff mit einer Hand fassen.": "Set the pulley all the way down and grab the handle with one hand.", "Mit dem Rücken zum Kabelturm stellen und einen Schritt nach vorn gehen – der Arm wird leicht nach hinten gezogen.": "Stand with your back to the cable tower and take a step forward – your arm gets pulled slightly back.", "Ein Fuß vor, Oberkörper aufrecht, Ellbogen bleibt hinter dem Körper.": "One foot forward, upper body upright, elbow stays behind your body.", "Griff Richtung Schulter beugen, ohne den Ellbogen nach vorn zu schieben.": "Curl the handle towards your shoulder without pushing your elbow forward.", "Langsam zurück in die volle Dehnung.": "Slowly return to the full stretch.", "Durch den Arm hinter dem Körper ist der lange Bizepskopf stark gedehnt – sehr effektiv für den Bizeps-Peak.": "With the arm behind your body the long biceps head is fully stretched – very effective for the biceps peak.", "Lieber leichter und dafür die volle Dehnung mitnehmen.": "Better go lighter and use the full stretch.", "Ellbogen wandert nach vorn.": "Elbow drifting forward.", "Oberkörper dreht mit.": "Upper body rotating along.", "Halbe Bewegung ohne Dehnung.": "Half range of motion without the stretch.", "Enge Langhantel-Curls": "Close-grip barbell curls", "Aufrecht stehen, Stange im Untergriff enger als schulterbreit (Hände etwa hüftbreit).": "Stand upright, bar with an underhand grip narrower than shoulder width (hands about hip width).", "Stange in einem Bogen Richtung Brust beugen.": "Curl the bar in an arc towards your chest.", "Langsam bis fast zur vollen Streckung absenken.": "Lower slowly until almost fully extended.", "Der enge Griff verlagert die Arbeit mehr auf den langen (äußeren) Bizepskopf.": "The narrow grip shifts more of the work to the long (outer) biceps head.", "Mit der SZ-Stange (innere Griffe) schonst du die Handgelenke.": "With an EZ bar (inner grips) you spare your wrists.", "Zu eng greifen – Handgelenke knicken ab.": "Gripping too narrow – wrists bend.", "Neue Bizeps-Übungen": "New biceps exercises", "Bayesian Curls am Kabel und enge Langhantel-Curls – beide gezielt für den langen Bizepskopf (Bizeps-Peak). Zu finden unter Bizeps.": "Bayesian cable curls and close-grip barbell curls – both target the long biceps head (biceps peak). Find them under Biceps."});
 
@@ -4421,6 +4434,24 @@ function hairMesh(style){ if(MESH.hair[style]!==undefined) return MESH.hair[styl
     MESH.hair[style]=buildMesh(parts,[-0.12,0.0,-0.13],[0.12,0.15,0.18],0.005); return MESH.hair[style]; }
   MESH.hair[style]=parts?buildMesh(parts,[-0.12,-0.05,-0.13],[0.12,0.14,0.13],0.005):null; return MESH.hair[style]; }
 
+/* Griff je Übung: sup = Untergriff (Daumen außen), pro = Obergriff (Daumen innen), neu = neutral/Hammer (Daumen vorn), up = Daumen Richtung Kopf (Fliegende/Butterfly) */
+const GRIP={'lh-curls':'sup','kh-curls':'sup','konzentrationscurls':'sup','kabel-curls':'sup','scottcurls':'sup','schraegbank-curls':'sup','bayesian-curls':'sup','enge-lh-curls':'sup','zottman-curls':'sup','handgelenk-curls':'sup','latzug-untergriff':'sup',
+  'hammer-curls':'neu','seil-hammercurls':'neu','ueberkopf-trizeps':'neu','trizeps-ueberkopf-seil':'neu','kh-kickbacks':'neu','shrugs':'neu','farmers-walk':'neu','kh-rudern':'neu','seitheben':'neu','seitheben-kabel':'neu','seitheben-maschine':'neu',
+  'vorgebeugtes-seitheben':'neu','reverse-butterfly':'neu','face-pulls':'neu','latzug-eng':'neu','kabelrudern-sitzend':'neu','rudermaschine':'neu','dips':'neu','dip-maschine':'neu','ausfallschritte':'neu','bulgarian-split-squat':'neu',
+  'step-ups':'neu','reverse-lunges':'neu','y-raises':'neu','pallof-press':'neu','kh-pullover':'neu','goblet-squat':'neu','sumo-squat':'neu','kettlebell-swing':'pro','cable-pull-through':'neu',
+  'butterfly-kabel':'up','kabel-crossover-unten':'up','butterfly-maschine':'up','kh-fliegende':'up'};
+function gripOf(ex){ if(!ex) return 'pro'; if(ex.grip) return ex.grip; if(GRIP[ex.id]) return GRIP[ex.id];
+  const t=(ex.name+' '+(ex.steps||[]).join(' ')).toLowerCase();
+  if(/untergriff|underhand|chin-?up/.test(t)) return 'sup'; if(/obergriff|overhand/.test(t)) return 'pro';
+  if(/hammer|neutral|seil|v-griff|daumen zeigen nach vorn/.test(t)) return 'neu'; if(/curl/.test(t)&&!/reverse|bein|leg|crunch|wrist|handgelenk/.test(t)) return 'sup'; return 'pro'; }
+/* Hand-Ausrichtung: d = Unterarm (Ellbogen→Hand), t = Daumenrichtung, P = Handfläche. Linke Hand wird gespiegelt (Daumen immer auf der richtigen Seite). */
+function handFrame(J,sd,f,up){ const Sh=J['sh'+sd],El=J['el'+sd],Ha=J['ha'+sd]; if(!Sh||!El||!Ha) return null;
+  const d=nrm(sub(Ha,El)), X=crs(up,f); let ox=dot(sub(Sh,J.S),X); if(Math.abs(ox)<1e-4) ox=dot(sub(Ha,J.S),X); const o=mul(X,ox>=0?1:-1), g=J.grip||'pro';
+  let h= g==='sup'?add(o,mul(f,0.35)) : g==='neu'?add(crs(crs(f,up),d),mul(f,0.3)) : g==='up'?add(up,mul(f,0.2)) : add(mul(o,-1),mul(f,0.35));
+  const pj=v=>sub(v,mul(d,dot(v,d)));
+  let t=pj(h); if(len(t)<0.12) t=pj(f); if(len(t)<0.12) t=pj(up); t=nrm(t);
+  const right=dot(o,crs(f,up))>0; let P=crs(t,d); if(!right) P=mul(P,-1);
+  return {d,t,P}; }
 function body(J){
   const G=LOOK.g==='w'?'w':'m'; if(!MESHES[G]){ if(G==='w') MESHES.w=buildMeshesW(); else buildMeshes(); } MESH=MESHES[G];
   const out=[], up=nrm(sub(J.S,J.H)); let f=sub(J.f,mul(up,dot(J.f,up))); if(len(f)<0.1) f=[0,1,0]; f=nrm(f); const x=crs(up,f), Lt=len(sub(J.S,J.H));
@@ -4434,9 +4465,10 @@ function body(J){
     out.push(part('s',hd,Hf.x,Hf.y,Hf.z,[0.0056,0.0056,0.0025],[0.031*sx,G==='w'?0.015:0.0135,G==='w'?0.0845:0.0858],{c:[0.1,0.06,0.035],sp:1.0,sh:120})); }
   // Arme
   for(const sd of ['L','R']){ const Sh=J['sh'+sd],El=J['el'+sd],Ha=J['ha'+sd]; if(!Sh||!El||!Ha) continue;
-    const Fu=frame(Sh,El,f),Fa=frame(El,Ha,f);
+    const Fu=frame(Sh,El,f),Fa=frame(El,Ha,f), HF=handFrame(J,sd,f,up);
     out.push(part(MESH.ua,Sh,Fu.x,Fu.y,Fu.z,[1,Fu.L/LN.ua,1],[0,0,0],skin));
-    out.push(part(MESH.fa,El,Fa.x,Fa.y,Fa.z,[1,Fa.L/LN.fa,1],[0,0,0],skin)); }
+    if(HF){ J['th'+sd]=HF.t; out.push(part(MESH.fa,El,HF.t,HF.d,HF.P,[1,Fa.L/LN.fa,1],[0,0,0],skin)); }
+    else out.push(part(MESH.fa,El,Fa.x,Fa.y,Fa.z,[1,Fa.L/LN.fa,1],[0,0,0],skin)); }
   // Beine
   for(const sd of ['L','R']){ const Hp=J['hp'+sd],Kn=J['kn'+sd],Ft=J['ft'+sd],To=J['to'+sd]; if(!Hp||!Kn||!Ft) continue;
     const Ft_=frame(Hp,Kn,f),Fs=frame(Kn,Ft,f);
@@ -4495,7 +4527,7 @@ function handProps(tp,ex,J,p){
     const a=add(cen,[-0.85,0,0]),b=add(cen,[0.85,0,0]); it.push(rod(a,b,0.014,STEEL,0.9));
     for(const sx of [-1,1]){ const c=add(cen,[0.62*sx,0,0]); it.push(rod(add(c,[-0.035,0,0]),add(c,[0.035,0,0]),0.2,PLATE,0.5)); it.push(rod(add(c,[0.04*sx,0,0]),add(c,[0.07*sx,0,0]),0.03,STEEL,0.8)); }
   } else if(ex.prop==='db'){
-    for(const h of (tp.oneHand?[hR]:[hL,hR])){ const ax=side?[1,0,0]:[0,0,1]; const a=add(h,mul(ax,-0.1)),b=add(h,mul(ax,0.1)); it.push(rod(a,b,0.014,STEEL,0.9));
+    for(const sd of (tp.oneHand?['R']:['L','R'])){ const h=J['ha'+sd], ax=J['th'+sd]||(side?[1,0,0]:[0,0,1]); const a=add(h,mul(ax,-0.1)),b=add(h,mul(ax,0.1)); it.push(rod(a,b,0.014,STEEL,0.9));
       for(const e of [a,b]) it.push(rod(add(e,mul(ax,-0.03)),add(e,mul(ax,0.03)),0.058,PLATE,0.5)); }
   } else if(ex.prop==='kb'){
     const c=mix(hL,hR,.5); it.push(rod(add(c,[-0.055,0,0]),add(c,[0.055,0,0]),0.012,STEEL,0.9));
@@ -4506,7 +4538,7 @@ function handProps(tp,ex,J,p){
     for(const y of [-0.2,0.02]) it.push(rod(add(c,[0,y-0.03,0]),add(c,[0,y+0.03,0]),0.06,PLATE,0.5));
   } else if(ex.prop==='handle'){
     if(tp.cableMid){ it.push(rod(add(hL,[-0.12,0,0]),add(hR,[0.12,0,0]),0.016,STEEL,0.9)); }
-    else for(const h of [hL,hR]) it.push(rod(add(h,[-0.07,0,0]),add(h,[0.07,0,0]),0.02,PAD,0.3));
+    else for(const sd of ['L','R']){ const h=J['ha'+sd], ax=J['th'+sd]||[1,0,0]; it.push(rod(add(h,mul(ax,-0.07)),add(h,mul(ax,0.07)),0.02,PAD,0.3)); }
   }
   // Seilzüge
   if(tp.cable&&ex.prop==='rope'){ const A=AP(tp.cable), m=mix(hL,hR,.5), j=add(m,mul(nrm(sub(A,m)),0.1));
@@ -4525,7 +4557,7 @@ function handProps(tp,ex,J,p){
 /* ---------- Szene & Kamera ---------- */
 let NOFL=false;
 function scene(ex,ph){
-  const tp=T[ex.anim], p=poseAt(tp,ph), J=joints(tp,ex,p);
+  const tp=T[ex.anim], p=poseAt(tp,ph), J=joints(tp,ex,p); J.grip=gripOf(ex);
   HOT=hlOf(ex); HOT2=secOf(ex);
   const items=body(J).concat(handProps(tp,ex,J,p));
   if(!scene.cache||scene.cache.id!==ex.id){ const JA=joints(tp,ex,poseAt(tp,0)); scene.cache={id:ex.id,eq:equipment(tp,ex,JA),fit:fit(tp,ex)}; }
@@ -4947,9 +4979,11 @@ document.addEventListener('focusout',e=>{
    „WAS IST NEU“ – bei jedem Update einmal anzeigen, 5 Tage als NEU markieren
    Für ein neues Update: APP_VERSION ändern, RELEASE-Datum setzen, CHANGES ausfüllen.
    ===================================================================== */
-const APP_VERSION='2026-12-08a';
+const APP_VERSION='2026-12-08b';
 const RELEASE='2026-12-08';
 const CHANGES=[
+  ['✋','Hände in den 3D-Animationen','Griffe korrigiert: Die Hände verdrehen sich nicht mehr – Untergriff, Obergriff und Hammergriff werden je Übung richtig gezeigt, linke und rechte Hand spiegelbildlich, Kurzhanteln und Griffe drehen mit.'],
+  ['🏋️','Neue Maschinen-Übungen','Schrägbankdrücken an der Smith-Maschine, T-Bar-Rudern und breites Rudern an der Maschine – für obere Brust, Rücken und Trapez.'],
   ['💪','Neue Bizeps-Übungen','Bayesian Curls am Kabel und enge Langhantel-Curls – beide gezielt für den langen Bizepskopf (Bizeps-Peak). Zu finden unter Bizeps.'],
   ['🔇','Stumm-Modus','Im Training oben auf 🔊 tippen (oder im Profil unter Trainings-Optionen): keine Töne, keine Coach-Sprache – deine Musik auf AirPods läuft ungestört weiter. Pausen-Ende per Vibration.'],
   ['⌨️','Schneller eintragen','Im Training ist die alte Zahl beim Antippen sofort weg – einfach die neue eintippen. Tippst du nichts, bleibt der alte Wert.'],
