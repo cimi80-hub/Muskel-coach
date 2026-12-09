@@ -15,7 +15,7 @@
     const name=raw.name.trim().slice(0,100);
     const explicit=String(raw.preparation||'').toLowerCase();
     const isDry=/\b(trocken|ungekocht|roh|dry|uncooked|raw)\b/i.test(name+' '+explicit);
-    const fried=/\b(gebraten|fried|frittiert|pommes)\b/i.test(name+' '+explicit);
+    const fried=/\b(gebraten(?:er|es|e|en|em)?|fried|frittiert(?:er|es|e|en|em)?|pommes)\b/i.test(name+' '+explicit);
     const matched=states.find(x=>x.re.test(name));
     const preparation=isDry?'raw':fried?'fried':matched?'cooked':(explicit||'unknown');
     const grams=Number(raw.grams);
