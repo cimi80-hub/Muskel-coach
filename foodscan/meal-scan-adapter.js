@@ -5,6 +5,13 @@ const endpoint='https://muskel-coach-fs-ai.cimi80.workers.dev/scan';
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const stateWords={cooked:'gekocht',fried:'gebraten',baked:'gebacken',raw:'roh',unknown:''};
 function state(name){if(/ungekocht|trocken|\broh\b/i.test(name))return 'raw';if(/gebraten|frittiert|pommes/i.test(name))return 'fried';if(/gebacken/i.test(name))return 'baked';if(/gekocht|gegart|geduenstet|gedünstet/i.test(name))return 'cooked';return 'unknown';}
+function amountNutrients(food,amount,unit,F){
+ if(!food||typeof amount!=='number'||!Number.isFinite(amount)||amount<=0)return null;
+ const basis=food.unit||'g';
+ if(!['g','ml','portion'].includes(basis)||unit!==basis||amount>(basis==='portion'?20:3000))return null;
+ const n=F.nutrients(food,basis==='portion'?amount*100:amount);
+ return n&&['kcal','p','c','f'].every(k=>typeof n[k]==='number'&&Number.isFinite(n[k])&&n[k]>=0)?n:null;
+}
 function resolve(item,F){
  const name=typeof item.name==='string'?item.name.trim().slice(0,120):'';
  if(!name)return null;
@@ -20,7 +27,7 @@ function resolve(item,F){
  return tokens.length>0&&tokens.every(t=>label.split(' ').includes(t))&&(prep==='unknown'||actual===prep)&&finite(F.nutrients(f,100).kcal);
  });
  const food=matches.length===1?matches[0]:matches.find(f=>norm(f.n)===norm(query))||null;
- return {name,preparation:prep,grams,foodId:food?.id??null,candidates:matches.map(f=>({id:f.id,name:f.n})),nutrients:food&&grams!==null?F.nutrients(food,grams):null,needsReview:true};
+ return {name,preparation:prep,grams,foodId:food?.id??null,candidates:matches.map(f=>({id:f.id,name:f.n})),nutrients:amountNutrients(food,grams,'g',F),needsReview:true};
 }
 function summarize(items,F){
  if(!Array.isArray(items)||items.length>20)throw new Error('Invalid components');
@@ -38,5 +45,5 @@ async function scan({img,code,token,model,F,fetcher=fetch}){
  const data=await r.json();if(!data.ok||!data.online||!Array.isArray(data.items))throw new Error('Online scan unavailable');
  return {...summarize(data.items,F),model:data.model,neurons:data.neurons};
 }
-return {resolve,summarize,scan};
+return {resolve,summarize,scan,amountNutrients};
 });
