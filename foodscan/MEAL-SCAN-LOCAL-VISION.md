@@ -29,3 +29,16 @@ python tools/foodscan/local-vision-bench.py /tmp/local-fixtures
 ```
 
 The Python comparison needs Pillow and public [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k/blob/main/README.md) photos on the first run; the recognition requests are entirely local. Test results are exploratory; three cafeteria plates cannot establish accuracy. Use the same input pixels with competing models, compare which ingredients appeared, compare known weights for correctly matched ingredients, count extras and omissions, and do not equate calorie agreement with detection accuracy.
+
+## Measured on 2026-12-11
+
+The same local application endpoint ran both official Qwen GGUF pairs with llama.cpp b13171 on CPU. The 4B run used a smaller local context and batch to fit memory. Both models completed the three public test plates plus a generated text-only screenshot. Neither is a release candidate.
+
+| Nutrition5k fixture | Reference | Qwen3-VL 2B | Qwen3-VL 4B |
+| --- | --- | --- | --- |
+| dish_1557862738 | Steak 118 g | Bratwurst 150 g | Beef 150 g (right category, +27% mass error) |
+| dish_1564427455 | Chicken 135 g, olives 35 g, tomatoes 48 g | Chicken, olives, tomatoes, extra cheese; no gram figures | All three right, without cheese; 150 + 50 + 100 = 300 g instead of 218 g (+38%) |
+| dish_1559842047 | Broccoli 32 g, pear 200 g, mandarins 53 g | Pear 100 g, orange 100 g, broccoli 100 g | Pear incorrectly called pomelo; orange and broccoli amounts also too high |
+| Generated text-only screenshot | Not food | No items | No items |
+
+Local processing was about 5–10 seconds per food photo at 2B and 11–12 seconds at 4B in this environment, not iPhone timings. Four images are a smoke test, not a population accuracy estimate. Compared with the existing Cloudflare baseline, 4B improves the chicken plate identification but makes large mass errors and still mistakes fruit. Do not publish either model based on these results.
