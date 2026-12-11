@@ -3,8 +3,42 @@
 'use strict';
 const endpoint='https://muskel-coach-fs-ai.cimi80.workers.dev/scan';
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
-const stateWords={cooked:'gekocht',fried:'gebraten',baked:'gebacken',raw:'roh',unknown:''};
-function state(name){if(/ungekocht|trocken|\broh\b/i.test(name))return 'raw';if(/gebraten|frittiert|pommes/i.test(name))return 'fried';if(/gebacken/i.test(name))return 'baked';if(/gekocht|gegart|geduenstet|gedünstet/i.test(name))return 'cooked';return 'unknown';}
+const aliasRules=[
+ [/^(?:brokkoli|broccoli) (?:geduenstet|gedunstet|steamed)$/, 'G312152'],
+ [/^(?:brokkoli|broccoli) (?:gekocht|boiled|cooked)$/, 'G312132'],
+ [/^(?:brokkoli|broccoli) (?:roh|raw)$/, 'G312100'],
+ [/^(?:reis|weisser reis|weissreis|white rice)(?: (?:gekocht|cooked))?$/, 'C352032'],
+ [/^(?:haehnchenbrust(?:filet)?|haehnchen brust(?:filet)?|chicken breast) (?:gegrillt|grilled)$/, 'V416172'],
+ [/^(?:haehnchenbrust(?:filet)?|haehnchen brust(?:filet)?|chicken breast) (?:gebraten|pan fried)$/, 'Y562032'],
+ [/^(?:haehnchenbrust(?:filet)?|haehnchen brust(?:filet)?|chicken breast) (?:gekocht|boiled)$/, 'V416132'],
+ [/^(?:haehnchenbrust(?:filet)?|haehnchen brust(?:filet)?|chicken breast) (?:roh|raw)$/, 'V416100'],
+ [/^(?:rindersteak|rind steak|beef steak) (?:gegrillt|grilled)$/, 'Y135432'],
+ [/^(?:kirschtomaten?|cherrytomaten?|cherry tomatoes|tomaten?|tomatoes)(?: roh| raw)?$/, 'G561100'],
+ [/^(?:banane|bananen|banana)(?: roh| raw)?$/, 'F503100'],
+ [/^(?:orange|orangen)(?: roh| raw)?$/, 'F603100'],
+ [/^(?:mandarinen?|mandarin oranges)(?: roh| raw)?$/, 'F606100'],
+ [/^(?:birne|birnen|pear|pears)(?: roh| raw)?$/, 'F130100'],
+ [/^(?:kiwi|kiwis)(?: roh| raw)?$/, 'F514100'],
+ [/^(?:erdbeeren?|strawberries)(?: roh| raw)?$/, 'F301100']
+];
+// Useful first choices for ambiguous names, never automatic assignments.
+const suggestionRules=[
+ [/^(?:haehnchenbruststuecke|haehnchenbrust|chicken breast pieces)$/, ['V416172','Y562032','V416132']],
+ [/^(?:brokkoli|broccoli)$/, ['G312152','G312132','G312100']],
+ [/^(?:schwarze oliven|black olives|oliven schwarz)$/, ['H520800']],
+ [/^(?:weisser kaese feta|weisser kaese|feta)$/, ['M012200']],
+ [/^(?:apfel|apple)$/, ['F110100']]
+];
+function state(name){
+ if(/\b(ungekocht|trocken|roh|raw|uncooked)\b/i.test(name))return 'raw';
+ if(/\b(gegrillt|grilled)\b/i.test(name))return 'grilled';
+ if(/\b(frittiert|deep fried)\b/i.test(name))return 'deep-fried';
+ if(/\b(gebraten|pan fried)\b/i.test(name))return 'fried';
+ if(/\b(gebacken|baked)\b/i.test(name))return 'baked';
+ if(/\b(geduenstet|gedunstet|steamed)\b/i.test(name))return 'steamed';
+ if(/\b(gekocht|gegart|boiled|cooked)\b/i.test(name))return 'cooked';
+ return 'unknown';
+}
 function amountNutrients(food,amount,unit,F){
  if(!food||typeof amount!=='number'||!Number.isFinite(amount)||amount<=0)return null;
  const basis=food.unit||'g';
@@ -15,19 +49,31 @@ function amountNutrients(food,amount,unit,F){
 function resolve(item,F){
  const name=typeof item.name==='string'?item.name.trim().slice(0,120):'';
  if(!name)return null;
- const grams=finite(item.grams)&&item.grams>0&&item.grams<=3000?item.grams:null;
- let prep=state(name);
- if(prep==='unknown'&&/\b(reis|basmatireis|nudeln|spaghetti|penne|pasta|kartoffeln?)\b/i.test(name))prep='cooked';
- const query=name+(prep!=='unknown'&&state(name)==='unknown'?' '+stateWords[prep]:'');
- const candidates=F.search(query,{limit:12})||[];
+ const grams=finite(item.grams)&&item.grams>0&&item.grams<=2500?item.grams:null;
  const norm=F.norm;
- const tokens=norm(name).split(' ').filter(t=>t.length>2&&!/^(gekocht|gegart|gebraten|gebacken|roh|trocken)$/.test(t));
- const matches=candidates.filter(f=>{
- const label=norm(f.n||'');const actual=state(label);
- return tokens.length>0&&tokens.every(t=>label.split(' ').includes(t))&&(prep==='unknown'||actual===prep)&&finite(F.nutrients(f,100).kcal);
+ const raw=norm(name).replace(/[,()\-]+/g,' ').replace(/\s+/g,' ').trim();
+ // Only whole-label or individually verified aliases are auto-assigned.
+ // Keep cooked and raw separate. Brand/preparation ambiguities require review.
+ const variant=raw.replace(/^(gegrillt(?:es|e|er)?|gebraten(?:es|e|er)?|gekocht(?:es|e|er)?|geduenstet(?:es|e|er)?|grilled|cooked|steamed|raw) (.+)$/, (_,p,n)=>n+' '+p.replace(/(es|e|er)$/, ''));
+ const canonical=aliasRules.find(([re])=>re.test(variant));
+ const prep=state(variant);
+ const query=raw.replace(/\bbrokkoli\b/g,'broccoli');
+ const search=(q)=>F.search(q,{limit:16})||[];
+ const explicit=canonical ? F.getFood('bls:'+canonical[1]) : null;
+ const suggested=(suggestionRules.find(([re])=>re.test(variant))?.[1]||[])
+   .map(id=>F.getFood('bls:'+id)).filter(Boolean);
+ const results=search(explicit?.n||query);
+ const soft=search(query.replace(/\b(gegrillt|gebraten|gekocht|gegart|geduenstet|fried|grilled|cooked|steamed)\b/g,' ').trim());
+ const unique=[...new Map([...(explicit?[explicit]:[]),...suggested,...results,...soft].map(f=>[f.id,f])).values()];
+ const compatible=unique.filter(f=>{
+  const label=norm(f.n||'');const actual=state(label);
+  return prep==='unknown'||actual===prep||actual==='unknown';
  });
- const food=matches.length===1?matches[0]:matches.find(f=>norm(f.n)===norm(query))||null;
- return {name,preparation:prep,grams,foodId:food?.id??null,candidates:matches.map(f=>({id:f.id,name:f.n})),nutrients:amountNutrients(food,grams,'g',F),needsReview:true};
+ const exact=compatible.filter(f=>f.src==='bls'&&norm(f.n||'').replace(/[,()\-]+/g,' ').replace(/\s+/g,' ').trim()===raw);
+ const food=explicit?.src==='bls'?explicit:exact.length===1?exact[0]:null;
+ return {name,preparation:prep,grams,unit:'g',foodId:food?.id??null,
+  candidates:[...compatible,...unique.filter(f=>!compatible.includes(f))].slice(0,16).map(f=>({id:f.id,name:f.n})),
+  nutrients:amountNutrients(food,grams,'g',F),needsReview:true};
 }
 function summarize(items,F){
  if(!Array.isArray(items)||items.length>20)throw new Error('Invalid components');
@@ -59,6 +105,7 @@ async function scan({img,code,token,model,F,fetcher=fetch}){
   let r;
   try{r=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(code?{'X-FS-Code':code}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({img,conf:0,reason:'unsicher',force:!!token,model:token?model:undefined,hints:[],portion:1}),signal:controller.signal});}
   catch(e){throw new Error(controller.signal.aborted?'Zeitüberschreitung bei der Fotoanalyse.':'Keine Verbindung zur Fotoanalyse. Bitte versuche es erneut.');}
+  if(r.status===403)throw new Error('Der Server hat die Anfrage abgelehnt. Bitte öffne die offizielle Beta-Adresse.');
   if(r.status===429)throw new Error('Zu viele Anfragen. Bitte warte einen Moment.');
   if(r.status===503)throw new Error('Die Fotoanalyse ist vorübergehend nicht erreichbar.');
   if(!r.ok)throw new Error('Der Server konnte das Foto nicht analysieren.');
