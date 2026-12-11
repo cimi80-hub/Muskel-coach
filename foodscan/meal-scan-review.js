@@ -3,6 +3,17 @@
  'use strict';
  const $ = id => document.getElementById(id);
  const F = window.DMCFood, A = window.MealScanAdapter;
+ // Deliberately never send a test image or credential to a user-provided origin.
+ const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && location.port==='8780' &&
+   new URLSearchParams(location.search).get('vision')==='local';
+ if(local){$('access').hidden=true;$('imagePrivacy').textContent='Lokaler Test: Das Bild bleibt auf diesem Computer. Keine KI-API und kein Testcode nötig.';}
+ async function localScan(img) {
+   const r=await fetch('/api/meal-vision',{method:'POST',headers:{'Content-Type':'application/json'},
+      signal:AbortSignal.timeout(115000),body:JSON.stringify({image:img})});
+   const result=await r.json();
+   if(!r.ok||!result.ok||!Array.isArray(result.items))throw new Error(result.error||'Lokale Analyse nicht erreichbar.');
+   return A.summarize(result.items,F);
+ }
  const key = 'meal-beta-test-code', nutrients = ['kcal','p','c','f'];
  const labels = {g:'Gramm', ml:'Milliliter', portion:'Portionen'};
  let rows = [], file = null, version = 0, busy = false, previewUrl = '';
@@ -136,7 +147,7 @@
  $('add').onclick=()=>{rows.push({name:'',foodId:null,grams:null,unit:'g'});render();$('rows').lastElementChild?.querySelector('input').focus();};
  $('run').onclick=async()=>{
    if(!file||!F.ready||busy)return;
-   const code=$('code').value.trim(), invalid=A.testCodeError(code);
+   const code=$('code').value.trim(), invalid=local?null:A.testCodeError(code);
    if(invalid){$('access').open=true;status(invalid);$('code').focus();return;}
    const id=++version, selected=file;
    busy=true;rows=[];render();sync();status('Foto wird vorbereitet …');
@@ -146,9 +157,10 @@
      catch(e){throw new Error(/^Das Bild/.test(e?.message)?e.message:'Das Bild kann nicht geöffnet werden. Bitte wähle ein normales Foto.');}
      if(id!==version)return;
      showPreview(data); status('Lebensmittel werden erkannt …');
-     const result=await A.scan({img:data.split(',')[1],code,F});
+     const img=data.split(',')[1];
+     const result=await (local?localScan(img):A.scan({img,code,F}));
      if(id!==version)return;
-     try{if($('remember').checked)localStorage.setItem(key,code);else localStorage.removeItem(key);}catch{}
+     if(!local)try{if($('remember').checked)localStorage.setItem(key,code);else localStorage.removeItem(key);}catch{}
      rows=result.rows.map(x=>({...x,observed:x.name,verified:false}));
      render();
      status(rows.length?'Vorschläge gefunden. Bitte prüfe Treffer und Mengen.':'Keine Lebensmittel erkannt. Du kannst sie unten ergänzen.');

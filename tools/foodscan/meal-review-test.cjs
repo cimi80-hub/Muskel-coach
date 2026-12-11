@@ -47,7 +47,7 @@ function element() {
  let usedFallback=false;
  const scope = {
   document:{getElementById:get,createElement:()=>element()},
-  window:{DMCFood:F,MealScanAdapter:ad},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)},
+  window:{DMCFood:F,MealScanAdapter:ad},location:{hostname:'example.invalid',port:'',search:''},localStorage:{getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)},
   URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){}},
   Option:function(text,value){this.textContent=text;this.value=value},
   createImageBitmap:async()=>{throw Error('Use fallback')},
