@@ -1514,6 +1514,8 @@ F.init({base:'./'}).then(()=>{
   if(F.lang==='en') $('#addMeal').innerHTML=F.MEALS.map(m=>`<option value="${m}">${mealName(m)}</option>`).join('');
 }).catch(e=>{ $('#loader').innerHTML='Datenbank konnte nicht geladen werden.<br><small>'+esc(e.message)+'</small><br><br>Liegt <b>lebensmittel-bls.json</b> im selben Ordner wie diese Seite?'; });
 if(window.speechSynthesis) speechSynthesis.onvoiceschanged=()=>{};
+// Open the existing authenticated scanner settings without starting a scan.
+if(location.hash==='#scanner-master') void fsMaster();
 })();
 </script>
 </body>
