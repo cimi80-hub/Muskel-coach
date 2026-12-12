@@ -484,7 +484,7 @@ async function fsStart(){
   const cached=window.FoodScan&&await fsWithin(FoodScan.isCached(),300,false);
   const mb=cached?'':'<br><span class="small">Bildmodell beim ersten Start ca. 85 MB</span>';
   openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
-    <a class="pri" style="display:block;text-align:center;padding:12px;border-radius:12px;margin:6px 0" href="meal-scan-beta.html?mode=public&v=20261211-2">Teller scannen und korrigieren · neu</a>
+    <a class="pri" style="display:block;text-align:center;padding:12px;border-radius:12px;margin:6px 0" href="meal-scan-beta.html?mode=public&v=20261212-1">Teller scannen und korrigieren · neu</a>
     <button class="pri" id="packageOpen" style="width:100%;margin:6px 0 12px;padding:14px">Verpackung scannen</button>
     <p class="small mut" style="margin:0 0 8px">Fotografiere dein Gericht von oben. Portionsmengen werden geschätzt und können korrigiert werden.</p>
     <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden><input type="file" id="ocrFile" accept="image/*" capture="environment" hidden>

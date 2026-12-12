@@ -4,19 +4,20 @@
  const $ = id => document.getElementById(id);
  const F = window.DMCFood, A = window.MealScanAdapter;
  const onDevice = new URLSearchParams(location.search).get('mode')==='public';
+ const DEFAULT_PLATE_CM = 26; // Internal scale assumption, not a measured diameter.
  const cameraStatus='https://muskel-coach-server.cimi80.workers.dev/nutrition-camera?scan=photo';
  if(onDevice){
-   $('access').hidden=true;$('publicBack').hidden=false;$('plateBox').hidden=false;
+   $('access').hidden=true;$('publicBack').hidden=false;
    $('photoNotice').textContent='Fotografiere den ganzen Teller bei gutem Licht. Das Foto bleibt auf deinem Gerät. Beim ersten Mal lädt das Gerät das Bildmodell (ca. 85 MB).';
  }
- async function deviceScan(canvas,plateCm,onProgress){
+ async function deviceScan(canvas,onProgress){
    // The existing photo-scan switch remains authoritative. Never fall back to an upload.
    let enabled=false;
    try{const r=await fetch(cameraStatus,{cache:'no-store',signal:AbortSignal.timeout(4500)});
     enabled=r.ok&&(await r.json()).enabled===true;}catch{}
    if(!enabled)throw new Error('Foto-Scan ist derzeit nicht freigegeben oder nicht erreichbar.');
    if(!window.FoodScan)throw new Error('Das lokale Bildmodell ist nicht verfügbar. Bitte lade die Seite neu.');
-   const result=await window.FoodScan.scan(canvas,{plateCm,onProgress});
+   const result=await window.FoodScan.scan(canvas,{plateCm:DEFAULT_PLATE_CM,onProgress});
    const items=Array.isArray(result?.items)?result.items:[];
    return {rows:items.slice(0,12).flatMap(x=>{
      const name=typeof x.de==='string'?x.de.trim().slice(0,120):'';
@@ -170,9 +171,8 @@
      if(id!==version)return;
      const data=canvas.toDataURL('image/jpeg',.82);
      showPreview(data); status('Lebensmittel werden erkannt …');
-     const plate=Number($('plate').value);
      const result=onDevice
-       ? await deviceScan(canvas,[20,26,30].includes(plate)?plate:26,p=>{if(id===version)status('Bildmodell wird geladen … '+Math.round(p)+' %');})
+       ? await deviceScan(canvas,p=>{if(id===version)status('Bildmodell wird geladen … '+Math.round(p)+' %');})
        : await A.scan({img:data.split(',')[1],code,F});
      if(id!==version)return;
      if(!onDevice)try{if($('remember').checked)localStorage.setItem(key,code);else localStorage.removeItem(key);}catch{}
