@@ -2783,7 +2783,7 @@ function renderPlan(){
     ${(()=>{const done=LOG.some(l=>l.date===ymd(new Date())&&l.day===day); return `<button class="donebtn ${done?'is':''}" id="doneDay">${done?'✅ Heute erledigt – zum Kalender':'✅ Training heute erledigt'}</button>`})()}
     <div class="planops">
       <button id="sharePlan">📤 ${LX('Plan teilen','Share plan')}</button>
-      <button id="pastePlan">📥 ${LX('Geteilten Plan einfügen','Paste shared plan')}</button>
+      <button id="pastePlan">📥 ${LX('Plan-Code eingeben','Enter plan code')}</button>
       ${plan.days.length>1?`<button id="delDay" class="${confirmKey==='del'?'danger':''}">${confirmKey==='del'?'Sicher? Nochmal tippen':'🗑 Tag '+(day+1)+' entfernen'}</button>`:''}
     </div>
     <h4 class="sectitle" style="margin-top:26px">Split-Vorlagen</h4>
@@ -7072,13 +7072,42 @@ body:has(.sheet.open) #chatFab, body:has(.sheet.open) .demopill{display:none!imp
     return {v:1, by:String((typeof prof!=='undefined'&&prof.name)||'').trim().slice(0,30), type:plan.type||'eigen',
       days:plan.days.map(d=>({name:d.name||'', items:d.items.map(x=>{ const o=Object.assign({},x); delete o.kg; return o; })}))};
   }
-  async function shareLink(){ return location.href.split('#')[0].split('?')[0]+'#plan='+await encode(packPlan()); }
+  const base=()=>location.href.split('#')[0].split('?')[0];
+  const isApp=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  const mobile=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  async function serverCode(){
+    const r=await fetch(API_URL.replace(/\/$/,'')+'/plan',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(packPlan())});
+    const j=await r.json(); if(!j.ok||!j.code) throw new Error(j.error||'code'); return j.code;
+  }
   async function sharePlan(){
-    let url; try{ url=await shareLink(); }catch(e){ toast2(LX('Teilen nicht möglich','Sharing failed')); return; }
-    const text=LX('Hier ist mein Trainingsplan aus dem Muskel-Coach – Link öffnen und „Übernehmen“ tippen, dann trainieren wir zusammen 💪',
-                  'Here is my training plan from Muskel-Coach – open the link and tap “Use plan”, then we can train together 💪');
-    try{ if(navigator.share){ await navigator.share({title:LX('Mein Trainingsplan','My training plan'), text, url}); return; } }catch(err){ if(err&&err.name==='AbortError') return; }
-    try{ await navigator.clipboard.writeText(text+'\n'+url); toast2(LX('Link kopiert ✓','Link copied ✓')); }catch(err){ prompt(LX('Link kopieren:','Copy link:'), url); }
+    let code='', url='', text;
+    try{ code=await serverCode(); url=base()+'#pc='+code; }
+    catch(e){ try{ url=base()+'#plan='+await encode(packPlan()); }catch(_){ toast2(LX('Teilen nicht möglich','Sharing failed')); return; } }
+    text = code
+      ? LX(`💪 Mein Trainingsplan aus dem Muskel-Coach\n\nPlan-Code: ${code}\n\nSo landet er in deiner App: Muskel-Coach öffnen → Trainingsplan → „📥 Plan-Code eingeben“ → ${code} eingeben → Übernehmen.\nNoch keine App? Link öffnen:`,
+           `💪 My training plan from Muskel-Coach\n\nPlan code: ${code}\n\nTo get it into your app: open Muskel-Coach → Plan → “📥 Enter plan code” → type ${code} → Use plan.\nNo app yet? Open the link:`)
+      : LX('Hier ist mein Trainingsplan aus dem Muskel-Coach – Link öffnen und „Übernehmen“ tippen 💪','Here is my training plan from Muskel-Coach – open the link and tap “Use plan” 💪');
+    try{ if(navigator.share){ await navigator.share({title:LX('Mein Trainingsplan','My training plan'), text, url}); if(code) showCode(code); return; } }catch(err){ if(err&&err.name==='AbortError'){ if(code) showCode(code); return; } }
+    try{ await navigator.clipboard.writeText(text+'\n'+url); toast2(LX('Text kopiert ✓','Text copied ✓')); }catch(err){}
+    if(code) showCode(code); else prompt(LX('Link kopieren:','Copy link:'), url);
+  }
+  /* großes Fenster mit dem Code – zum Vorzeigen im Studio */
+  function box(inner){
+    const old=document.getElementById('planImp'); if(old) old.remove();
+    const el=document.createElement('div'); el.id='planImp';
+    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+    el.innerHTML=`<div style="background:#171a1c;border:1px solid #333;border-radius:18px;padding:20px;max-width:420px;width:100%;color:#eee">${inner}</div>`;
+    document.body.appendChild(el); return el;
+  }
+  const btn=(id,txt,pri)=>`<button id="${id}" style="flex:1;padding:12px;border-radius:11px;font-weight:700;${pri?'background:var(--acc);border:0;color:#111':'background:#222;border:1px solid #444;color:#eee'}">${txt}</button>`;
+  const codeBig=c=>`<div style="font-family:Oswald,monospace;font-size:44px;letter-spacing:8px;text-align:center;color:var(--acc);margin:6px 0 10px">${esc(c)}</div>`;
+  function showCode(code){
+    const el=box(`<div style="font-size:40px;text-align:center">📤</div>
+      <h3 style="font-family:Oswald,sans-serif;font-size:22px;text-align:center;margin:6px 0 4px">${LX('Dein Plan-Code','Your plan code')}</h3>${codeBig(code)}
+      <p style="font-size:14px;color:#cfd5d8;margin:0 0 14px">${LX('Dein Freund öffnet seine Muskel-Coach-App → Trainingsplan → „📥 Plan-Code eingeben“ und tippt diesen Code ein. 30 Tage gültig.','Your friend opens the Muskel-Coach app → Plan → “📥 Enter plan code” and types this code. Valid for 30 days.')}</p>
+      <div style="display:flex;gap:8px">${btn('pcCopy',LX('Code kopieren','Copy code'))}${btn('pcOk','OK',1)}</div>`);
+    el.querySelector('#pcOk').onclick=()=>el.remove();
+    el.querySelector('#pcCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(code); toast2(LX('Code kopiert ✓','Code copied ✓')); }catch(e){} };
   }
   function clean(p){
     if(!p||!Array.isArray(p.days)) throw new Error('bad');
@@ -7090,20 +7119,15 @@ body:has(.sheet.open) #chatFab, body:has(.sheet.open) .demopill{display:none!imp
     return {by:String(p.by||'').slice(0,30), days};
   }
   function ask(p){
-    const old=document.getElementById('planImp'); if(old) old.remove();
     const n=p.days.reduce((a,d)=>a+d.items.filter(i=>i.id!=='laufband').length,0);
-    const el=document.createElement('div'); el.id='planImp';
-    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px';
     const list=p.days.map(d=>`<li><b>${esc(d.name)}</b> · ${d.items.filter(i=>i.id!=='laufband').length} ${LX('Übungen','exercises')}</li>`).join('');
-    el.innerHTML=`<div style="background:#171a1c;border:1px solid #333;border-radius:18px;padding:20px;max-width:420px;width:100%;color:#eee">
-      <div style="font-size:40px;text-align:center">📥</div>
+    const el=box(`<div style="font-size:40px;text-align:center">📥</div>
       <h3 style="font-family:Oswald,sans-serif;font-size:22px;text-align:center;margin:6px 0 10px">${p.by?LX('Trainingsplan von ','Training plan from ')+esc(p.by):LX('Geteilter Trainingsplan','Shared training plan')}</h3>
       <p style="font-size:14px;color:#cfd5d8;margin:0 0 8px">${p.days.length} ${LX('Trainingstage','training days')} · ${n} ${LX('Übungen','exercises')}</p>
       <ul style="font-size:14px;margin:0 0 12px 18px;padding:0">${list}</ul>
       <p style="font-size:12.5px;color:#9aa3a7;margin:0 0 14px">${LX('Ersetzt deinen aktuellen Plan. Deine eingetragenen Gewichte (kg) bleiben bei gleichen Übungen erhalten. Dein alter Plan wird gesichert.','Replaces your current plan. Your logged weights (kg) are kept for matching exercises. Your old plan is backed up.')}</p>
       <div style="display:flex;gap:8px"><button id="piNo" style="flex:1;padding:12px;border-radius:11px;background:#222;border:1px solid #444;color:#eee;font-weight:600">${LX('Abbrechen','Cancel')}</button>
-      <button id="piYes" style="flex:1;padding:12px;border-radius:11px;background:var(--acc);border:0;color:#111;font-weight:700">✓ ${LX('Übernehmen','Use plan')}</button></div></div>`;
-    document.body.appendChild(el);
+      <button id="piYes" style="flex:1;padding:12px;border-radius:11px;background:var(--acc);border:0;color:#111;font-weight:700">✓ ${LX('Übernehmen','Use plan')}</button></div>`);
     el.querySelector('#piNo').onclick=()=>el.remove();
     el.querySelector('#piYes').onclick=()=>{
       const keep={}; plan.days.forEach(d=>d.items.forEach(x=>{ if(x.kg) keep[x.id]=x.kg; }));
@@ -7120,21 +7144,48 @@ body:has(.sheet.open) #chatFab, body:has(.sheet.open) .demopill{display:none!imp
     try{ ask(clean(await decode(code))); }
     catch(e){ toast2(LX('Dieser Plan-Link ist ungültig','This plan link is invalid')); }
   }
+  async function importShort(code){
+    code=String(code).toUpperCase();
+    try{
+      const r=await fetch(API_URL.replace(/\/$/,'')+'/plan/'+code,{cache:'no-store'}); const j=await r.json();
+      if(!j.ok||!j.plan){ toast2(LX('Code nicht gefunden oder abgelaufen','Code not found or expired')); return; }
+      ask(clean(j.plan));
+    }catch(e){ toast2(LX('Keine Verbindung – bist du online?','No connection – are you online?')); }
+  }
   const codeFrom=t=>{ const m=String(t||'').match(/plan=([zj][A-Za-z0-9_-]+)/); return m?m[1]:null; };
-  async function pastePlan(){
-    let t='';
-    try{ t=await navigator.clipboard.readText(); }catch(e){}
-    if(!codeFrom(t)) t=prompt(LX('Geteilten Plan-Link hier einfügen:','Paste the shared plan link here:'),'')||'';
-    const c=codeFrom(t); if(c) importCode(c); else if(t) toast2(LX('Kein Plan-Link gefunden','No plan link found'));
+  const shortFrom=t=>{ t=String(t||''); const m=t.match(/pc=([A-Za-z0-9]{6})/)||t.trim().replace(/[\s-]/g,'').match(/^([A-Za-z0-9]{6})$/); return m?m[1]:null; };
+  function enterCode(){
+    const el=box(`<div style="font-size:40px;text-align:center">📥</div>
+      <h3 style="font-family:Oswald,sans-serif;font-size:22px;text-align:center;margin:6px 0 10px">${LX('Plan-Code eingeben','Enter plan code')}</h3>
+      <input id="pcIn" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"
+        style="width:100%;box-sizing:border-box;font-size:28px;letter-spacing:6px;text-align:center;text-transform:uppercase;padding:12px;border-radius:12px;background:#0d0f10;border:1px solid #444;color:#fff;margin-bottom:8px">
+      <p style="font-size:12.5px;color:#9aa3a7;margin:0 0 14px">${LX('Den 6-stelligen Code von deinem Trainingspartner – oder seinen ganzen Link einfügen.','The 6-character code from your training partner – or paste the whole link.')}</p>
+      <div style="display:flex;gap:8px">${btn('pcNo',LX('Abbrechen','Cancel'))}${btn('pcGo',LX('Weiter','Continue'),1)}</div>`);
+    const inp=el.querySelector('#pcIn'); setTimeout(()=>inp.focus(),50);
+    const go=()=>{ const v=inp.value, s=shortFrom(v), l=codeFrom(v);
+      if(s){ el.remove(); importShort(s); } else if(l){ el.remove(); importCode(l); } else toast2(LX('Bitte 6-stelligen Code eingeben','Please enter the 6-character code')); };
+    el.querySelector('#pcNo').onclick=()=>el.remove(); el.querySelector('#pcGo').onclick=go;
+    inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
+  }
+  /* Link im Browser (Safari) geöffnet, obwohl die App auf dem Homescreen liegt → Code für die App anzeigen */
+  function inBrowser(code){
+    const el=box(`<div style="font-size:40px;text-align:center">📲</div>
+      <h3 style="font-family:Oswald,sans-serif;font-size:22px;text-align:center;margin:6px 0 4px">${LX('Plan in deine App holen','Get the plan into your app')}</h3>${codeBig(code)}
+      <p style="font-size:14px;color:#cfd5d8;margin:0 0 14px">${LX('Öffne die Muskel-Coach-App auf deinem Homescreen → Trainingsplan → „📥 Plan-Code eingeben“ und tippe diesen Code ein.','Open the Muskel-Coach app on your home screen → Plan → “📥 Enter plan code” and type this code.')}</p>
+      <div style="display:flex;flex-direction:column;gap:8px">${btn('pbCopy',LX('Code kopieren','Copy code'),1)}${btn('pbHere',LX('Ich habe die App nicht – hier übernehmen','I don’t have the app – use it here'))}</div>`);
+    el.querySelector('#pbCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(code); toast2(LX('Code kopiert ✓ – jetzt die App öffnen','Code copied ✓ – now open the app')); }catch(e){} };
+    el.querySelector('#pbHere').onclick=()=>{ el.remove(); importShort(code); };
   }
   function fromHash(){
-    const c=codeFrom(location.hash); if(!c) return;
+    const s=shortFrom((location.hash.match(/pc=[A-Za-z0-9]{6}/)||[''])[0]), c=codeFrom(location.hash);
+    if(!s&&!c) return;
     try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
-    importCode(c);
+    if(s){ if(!isApp()&&mobile()) inBrowser(s.toUpperCase()); else importShort(s); }
+    else importCode(c);
   }
   document.addEventListener('click',e=>{
     if(e.target.closest('#sharePlan')){ e.preventDefault(); sharePlan(); }
-    else if(e.target.closest('#pastePlan')){ e.preventDefault(); pastePlan(); }
+    else if(e.target.closest('#pastePlan')){ e.preventDefault(); enterCode(); }
   });
   window.addEventListener('hashchange',fromHash);
   if(document.readyState==='complete') setTimeout(fromHash,400); else window.addEventListener('load',()=>setTimeout(fromHash,400));
