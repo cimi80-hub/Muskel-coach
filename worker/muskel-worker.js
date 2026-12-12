@@ -208,6 +208,40 @@ async function adminImport(req, env) { // Altdaten aus Abacus: setzt höchstens 
   return json(req, env, { ok: true, n: items.length });
 }
 
+/* ===================== Trainingsplan teilen (kurzer Code) ===================== */
+// Plan wird 30 Tage unter einem 6-stelligen Code gespeichert, damit Freunde ihn direkt in der App eingeben können.
+const PLAN_KEEP = 30 * 86400e3;
+let planReady = false;
+async function plans(req, env, url) {
+  const db = env.DB; const now = Date.now();
+  if (!planReady) { await db.prepare('CREATE TABLE IF NOT EXISTS shared_plans (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER, expires INTEGER)').run(); planReady = true; }
+  if (url.pathname === '/plan' && req.method === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 30000) return json(req, env, { ok: false, error: 'size' }, 413);
+    let p; try { p = JSON.parse(raw); } catch (e) { return json(req, env, { ok: false, error: 'bad_json' }, 400); }
+    if (!p || !Array.isArray(p.days) || !p.days.length || p.days.length > 7) return json(req, env, { ok: false, error: 'plan' }, 400);
+    const k = await clientKey(req, env);
+    if (await countSince(db, k, 'plan', now - 86400e3) >= 40) return json(req, env, { ok: false, error: 'rate' }, 429);
+    let code = '';
+    for (let i = 0; i < 5 && !code; i++) { const c = rid(6); if (!(await db.prepare('SELECT 1 AS x FROM shared_plans WHERE code = ?').bind(c).first())) code = c; }
+    if (!code) return json(req, env, { ok: false, error: 'busy' }, 503);
+    await db.batch([
+      db.prepare('INSERT INTO shared_plans (code, data, created, expires) VALUES (?, ?, ?, ?)').bind(code, raw, now, now + PLAN_KEEP),
+      db.prepare('INSERT INTO rate (k, kind, ts) VALUES (?, ?, ?)').bind(k, 'plan', now),
+      db.prepare('DELETE FROM shared_plans WHERE expires < ?').bind(now),
+    ]);
+    return json(req, env, { ok: true, code, expires: now + PLAN_KEEP });
+  }
+  const m = url.pathname.match(/^\/plan\/([A-Za-z0-9]{6})$/);
+  if (m && req.method === 'GET') {
+    const r = await db.prepare('SELECT data FROM shared_plans WHERE code = ? AND expires > ?').bind(m[1].toUpperCase(), now).first();
+    if (!r) return json(req, env, { ok: false, error: 'invalid' }, 404);
+    let plan = null; try { plan = JSON.parse(r.data); } catch (e) {}
+    return json(req, env, { ok: true, plan });
+  }
+  return json(req, env, { ok: false, error: 'not_found' }, 404);
+}
+
 /* ===================== Freunde & Gruppen ===================== */
 // Anonym: Spitzname + zufällige ID. Geheimnis nur als Hash gespeichert. Aktivitäten werden nach 90 Tagen gelöscht.
 const FR_GROUP_MAX = 20;
@@ -777,6 +811,11 @@ export default {
       if (url.pathname === '/food/search' && req.method === 'GET') return await foodSearch(req, env, url, ctx);
       const fe = url.pathname.match(/^\/food\/ean\/(\d{6,14})$/);
       if (fe && req.method === 'GET') return await foodEan(req, env, fe[1]);
+      if (url.pathname === '/plan' || url.pathname.startsWith('/plan/')) {
+        const o = req.headers.get('Origin');
+        if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
+        return await plans(req, env, url);
+      }
       if (url.pathname.startsWith('/f/')) {
         const o = req.headers.get('Origin');
         if (o && !origins(env).includes(o)) return json(req, env, { ok: false, error: 'origin' }, 403);
