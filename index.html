@@ -2782,6 +2782,8 @@ function renderPlan(){
     <button class="addbtn" id="addEx">＋ Übung hinzufügen</button>
     ${(()=>{const done=LOG.some(l=>l.date===ymd(new Date())&&l.day===day); return `<button class="donebtn ${done?'is':''}" id="doneDay">${done?'✅ Heute erledigt – zum Kalender':'✅ Training heute erledigt'}</button>`})()}
     <div class="planops">
+      <button id="sharePlan">📤 ${LX('Plan teilen','Share plan')}</button>
+      <button id="pastePlan">📥 ${LX('Geteilten Plan einfügen','Paste shared plan')}</button>
       ${plan.days.length>1?`<button id="delDay" class="${confirmKey==='del'?'danger':''}">${confirmKey==='del'?'Sicher? Nochmal tippen':'🗑 Tag '+(day+1)+' entfernen'}</button>`:''}
     </div>
     <h4 class="sectitle" style="margin-top:26px">Split-Vorlagen</h4>
@@ -7049,5 +7051,94 @@ body:has(.sheet.open) #chatFab, body:has(.sheet.open) .demopill{display:none!imp
 #gate .codebox h2{margin:8px 0 6px}
 #gate .codebox #gatePw{font-size:24px;letter-spacing:6px;text-align:center}
 </style>
+<script>
+/* ============ Trainingsplan teilen: Link mit dem Plan, Empfänger speichert ihn mit einem Tipp ============ */
+(function(){
+  const b64u=u8=>{ let s=''; for(let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+  const unb64u=t=>{ t=t.replace(/-/g,'+').replace(/_/g,'/'); while(t.length%4) t+='='; const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
+  const pipe=async(u8,S)=>new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+  async function encode(obj){
+    const raw=new TextEncoder().encode(JSON.stringify(obj));
+    try{ if(typeof CompressionStream==='function') return 'z'+b64u(await pipe(raw,CompressionStream)); }catch(e){}
+    return 'j'+b64u(raw);
+  }
+  async function decode(code){
+    const k=code[0], u=unb64u(code.slice(1));
+    const raw = k==='z' ? await pipe(u,DecompressionStream) : u;
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+  /* nur Aufbau des Plans teilen (Tage, Übungen, Sätze, Wdh.) – eigene Gewichte (kg) bleiben privat */
+  function packPlan(){
+    return {v:1, by:String((typeof prof!=='undefined'&&prof.name)||'').trim().slice(0,30), type:plan.type||'eigen',
+      days:plan.days.map(d=>({name:d.name||'', items:d.items.map(x=>{ const o=Object.assign({},x); delete o.kg; return o; })}))};
+  }
+  async function shareLink(){ return location.href.split('#')[0].split('?')[0]+'#plan='+await encode(packPlan()); }
+  async function sharePlan(){
+    let url; try{ url=await shareLink(); }catch(e){ toast2(LX('Teilen nicht möglich','Sharing failed')); return; }
+    const text=LX('Hier ist mein Trainingsplan aus dem Muskel-Coach – Link öffnen und „Übernehmen“ tippen, dann trainieren wir zusammen 💪',
+                  'Here is my training plan from Muskel-Coach – open the link and tap “Use plan”, then we can train together 💪');
+    try{ if(navigator.share){ await navigator.share({title:LX('Mein Trainingsplan','My training plan'), text, url}); return; } }catch(err){ if(err&&err.name==='AbortError') return; }
+    try{ await navigator.clipboard.writeText(text+'\n'+url); toast2(LX('Link kopiert ✓','Link copied ✓')); }catch(err){ prompt(LX('Link kopieren:','Copy link:'), url); }
+  }
+  function clean(p){
+    if(!p||!Array.isArray(p.days)) throw new Error('bad');
+    const days=p.days.slice(0,7).map((d,i)=>({name:String(d&&d.name||('Tag '+(i+1))).slice(0,40),
+      items:(Array.isArray(d&&d.items)?d.items:[]).filter(x=>x&&EX.some(e=>e.id===x.id)).slice(0,40).map(x=>({
+        id:x.id, sets:String(x.sets??'3').slice(0,6), reps:String(x.reps??'').slice(0,40), kg:'', ...(x.ss?{ss:x.ss}:{})}))}))
+      .filter(d=>d.items.length);
+    if(!days.length) throw new Error('empty');
+    return {by:String(p.by||'').slice(0,30), days};
+  }
+  function ask(p){
+    const old=document.getElementById('planImp'); if(old) old.remove();
+    const n=p.days.reduce((a,d)=>a+d.items.filter(i=>i.id!=='laufband').length,0);
+    const el=document.createElement('div'); el.id='planImp';
+    el.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+    const list=p.days.map(d=>`<li><b>${esc(d.name)}</b> · ${d.items.filter(i=>i.id!=='laufband').length} ${LX('Übungen','exercises')}</li>`).join('');
+    el.innerHTML=`<div style="background:#171a1c;border:1px solid #333;border-radius:18px;padding:20px;max-width:420px;width:100%;color:#eee">
+      <div style="font-size:40px;text-align:center">📥</div>
+      <h3 style="font-family:Oswald,sans-serif;font-size:22px;text-align:center;margin:6px 0 10px">${p.by?LX('Trainingsplan von ','Training plan from ')+esc(p.by):LX('Geteilter Trainingsplan','Shared training plan')}</h3>
+      <p style="font-size:14px;color:#cfd5d8;margin:0 0 8px">${p.days.length} ${LX('Trainingstage','training days')} · ${n} ${LX('Übungen','exercises')}</p>
+      <ul style="font-size:14px;margin:0 0 12px 18px;padding:0">${list}</ul>
+      <p style="font-size:12.5px;color:#9aa3a7;margin:0 0 14px">${LX('Ersetzt deinen aktuellen Plan. Deine eingetragenen Gewichte (kg) bleiben bei gleichen Übungen erhalten. Dein alter Plan wird gesichert.','Replaces your current plan. Your logged weights (kg) are kept for matching exercises. Your old plan is backed up.')}</p>
+      <div style="display:flex;gap:8px"><button id="piNo" style="flex:1;padding:12px;border-radius:11px;background:#222;border:1px solid #444;color:#eee;font-weight:600">${LX('Abbrechen','Cancel')}</button>
+      <button id="piYes" style="flex:1;padding:12px;border-radius:11px;background:var(--acc);border:0;color:#111;font-weight:700">✓ ${LX('Übernehmen','Use plan')}</button></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('#piNo').onclick=()=>el.remove();
+    el.querySelector('#piYes').onclick=()=>{
+      const keep={}; plan.days.forEach(d=>d.items.forEach(x=>{ if(x.kg) keep[x.id]=x.kg; }));
+      try{ localStorage.setItem('mc_plan_prev',JSON.stringify(plan)); }catch(e){}
+      plan={v:2, type:'eigen', days:p.days};
+      plan.days.forEach(d=>d.items.forEach(x=>{ if(keep[x.id]) x.kg=keep[x.id]; }));
+      savePlan(); day=0; el.remove();
+      try{ if(typeof SCHED!=='undefined'&&SCHED&&SCHED.auto) syncSched(); }catch(e){}
+      try{ setView('plan'); }catch(e){ try{ renderPlan(); }catch(_){} }
+      toast2(LX('Plan übernommen 💪','Plan saved 💪'));
+    };
+  }
+  async function importCode(code){
+    try{ ask(clean(await decode(code))); }
+    catch(e){ toast2(LX('Dieser Plan-Link ist ungültig','This plan link is invalid')); }
+  }
+  const codeFrom=t=>{ const m=String(t||'').match(/plan=([zj][A-Za-z0-9_-]+)/); return m?m[1]:null; };
+  async function pastePlan(){
+    let t='';
+    try{ t=await navigator.clipboard.readText(); }catch(e){}
+    if(!codeFrom(t)) t=prompt(LX('Geteilten Plan-Link hier einfügen:','Paste the shared plan link here:'),'')||'';
+    const c=codeFrom(t); if(c) importCode(c); else if(t) toast2(LX('Kein Plan-Link gefunden','No plan link found'));
+  }
+  function fromHash(){
+    const c=codeFrom(location.hash); if(!c) return;
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    importCode(c);
+  }
+  document.addEventListener('click',e=>{
+    if(e.target.closest('#sharePlan')){ e.preventDefault(); sharePlan(); }
+    else if(e.target.closest('#pastePlan')){ e.preventDefault(); pastePlan(); }
+  });
+  window.addEventListener('hashchange',fromHash);
+  if(document.readyState==='complete') setTimeout(fromHash,400); else window.addEventListener('load',()=>setTimeout(fromHash,400));
+})();
+</script>
 </body>
 </html>
