@@ -464,7 +464,8 @@ function recipeSheet(){
 
 // ---------- FOTO-SCAN (KI auf dem Gerät) ----------
 const FS_COL=['#e11d2e','#ffb020','#22c55e','#3b82f6','#a855f7','#14b8a6'];
-let fsPlate=+(localStorage.getItem('dmc_fs_plate')||26);
+// Internal reference diameter for legacy estimates; not a measured plate size.
+let fsPlate=26;
 async function nutritionCameraEnabled(scan) {
   try {
     const response = await fetch('https://muskel-coach-server.cimi80.workers.dev/nutrition-camera?scan=' + scan,
@@ -485,8 +486,7 @@ async function fsStart(){
   openSheet(`<h2 style="margin:0 0 4px">📸 Foto-Scan <span class="fsest">Schätzung</span></h2>
     <a class="pri" style="display:block;text-align:center;padding:12px;border-radius:12px;margin:6px 0" href="meal-scan-beta.html?mode=public&v=20261211-2">Teller scannen und korrigieren · neu</a>
     <button class="pri" id="packageOpen" style="width:100%;margin:6px 0 12px;padding:14px">Verpackung scannen</button>
-    <p class="small mut" style="margin:0 0 8px">Für ein Gericht den Teller von oben fotografieren.</p>
-    <div class="fsplate">${[[20,'S · 20 cm'],[26,'M · 26 cm'],[30,'L · 30 cm']].map(([v,l])=>`<button data-pl="${v}" class="${fsPlate===v?'on':''}">${l}</button>`).join('')}</div>
+    <p class="small mut" style="margin:0 0 8px">Fotografiere dein Gericht von oben. Portionsmengen werden geschätzt und können korrigiert werden.</p>
     <input type="file" id="fsFile" accept="image/*" capture="environment" hidden><input type="file" id="fsGal" accept="image/*" hidden><input type="file" id="ocrFile" accept="image/*" capture="environment" hidden>
     <button id="fsCam" style="width:100%;margin-top:6px;padding:14px">Gericht fotografieren${mb}</button>
     <div class="row" style="gap:6px;margin-top:6px"><button id="fsPick" style="flex:1">🖼️ Galerie</button><button id="ocrBtn" style="flex:1">📄 Nährwerttabelle</button></div>
@@ -494,7 +494,6 @@ async function fsStart(){
     ${fsDev()?`<details style="margin-top:8px"><summary class="small"><b>🧪 Entwicklermodus</b></summary><button id="fsRef" style="width:100%;margin-top:6px">⚖️ Referenz-Mahlzeit erfassen</button><button id="fsStats" style="width:100%;margin-top:6px">📊 Auswertung & Export</button><button id="fsBench" style="width:100%;margin-top:6px">⏱️ Benchmark (5 Scans)</button>${window.FOODSCAN_AI?`<div class="row" style="gap:6px;margin-top:6px"><button id="fsCode" style="flex:1">🔑 Test-Code</button><button id="fsMst" style="flex:1">👑 Master</button></div>`:''}</details>`:''}`);
   if($('#fsCode')) $('#fsCode').onclick=fsCodeSheet; if($('#fsMst')) $('#fsMst').onclick=fsMaster;
   if($('#fsRef')) $('#fsRef').onclick=refStart; if($('#fsStats')) $('#fsStats').onclick=refStats; if($('#fsBench')) $('#fsBench').onclick=fsBenchRun;
-  $$('#sheetBody [data-pl]').forEach(b=>b.onclick=()=>{ fsPlate=+b.dataset.pl; localStorage.setItem('dmc_fs_plate',fsPlate); $$('#sheetBody [data-pl]').forEach(x=>x.classList.toggle('on',x===b)); });
   $('#packageOpen').onclick=packageStart;
   $('#fsCam').onclick=()=>$('#fsFile').click(); $('#fsPick').onclick=()=>$('#fsGal').click();
   $('#ocrBtn').onclick=()=>$('#ocrFile').click(); $('#ocrFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) ocrRun(f); };
