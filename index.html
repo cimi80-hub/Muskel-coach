@@ -35,6 +35,9 @@
   const rest=location.pathname.replace(/^\/Muskel-coach\/?/i,'').replace(/^index\.html$/,'')+location.search;
   const go=(code)=>location.replace(code?NEW+'umzug.html'+location.search+'#mc_move='+code:NEW+rest);
   const idbHas=async()=>{ try{ if(!indexedDB.databases) return false; const d=await indexedDB.databases(); return d.some(x=>['mc_photos','dmc-food-personal'].includes(x.name)); }catch(e){ return false; } };
+  // Neue Adresse schon erreichbar (DNS + HTTPS)? Sonst nichts anfassen – Daten bleiben hier.
+  const reach=async()=>{ for(let i=0;i<2;i++){ try{ const c=new AbortController(), t=setTimeout(()=>c.abort(),8000); const r=await fetch(NEW+'umzug.js?r='+Date.now(),{cache:'no-store',signal:c.signal}); clearTimeout(t); if(r.ok) return true; }catch(e){} } return false; };
+  if(!(await reach())){ $('h').textContent=L('Gleich geht’s weiter','Almost there'); $('t').innerHTML=L('Die neue Adresse <b>drmuskelcoach.com</b> wird gerade eingerichtet. Deine Daten sind sicher hier gespeichert.<br>Bitte öffne die App in ein paar Minuten noch einmal.','The new address <b>drmuskelcoach.com</b> is being set up. Your data is safely stored here.<br>Please open the app again in a few minutes.'); $('x').innerHTML='<button id="r">'+L('Nochmal versuchen','Try again')+'</button>'; $('r').onclick=()=>location.reload(); return; }
   if(!MC_MOVE.hasData()&&!(await idbHas())){ go(null); return; }
   let acct=null; try{ acct=JSON.parse(localStorage.getItem('mc_acct')||'null'); }catch(e){}
   async function move(token){
