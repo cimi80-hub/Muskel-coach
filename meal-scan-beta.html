@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahlzeitenscanner · Testversion</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#14181e;color:#eee}
+body{max-width:42rem;margin:auto;padding:1rem}
+h1{font-size:1.75rem;margin:.5rem 0} h2{font-size:1.25rem}
+p{line-height:1.4} aside,section{border:1px solid #535d6a;border-radius:.75rem;padding:1rem;margin:1rem 0}
+input,button,select{font:inherit;box-sizing:border-box;max-width:100%;padding:.65rem}
+button,label.pick{display:inline-block;cursor:pointer;margin:.25rem .25rem .25rem 0}
+button:disabled{opacity:.55;cursor:default}
+.primary,label.pick{background:#d9ff4f;color:#17220d;border:0;border-radius:.6rem;font-weight:650;padding:.75rem 1rem}
+input[type=text],input[type=password],select{width:100%} input[type=number]{width:7rem}
+label{display:block;margin:.5rem 0} summary{cursor:pointer;padding:.35rem 0}
+.control{position:absolute;width:1px;height:1px;opacity:0}
+.pick:has(+.control:focus-visible){outline:3px solid white;outline-offset:3px}
+#preview{max-width:100%;max-height:17rem;object-fit:contain;display:block;margin:.65rem 0;border-radius:.5rem}
+[hidden]{display:none!important}
+#status{display:block;min-height:1.5em;margin:.65rem 0;font-weight:650}
+#totals{padding:.75rem;background:#222931;border-radius:.5rem}
+.source,.muted{color:#c3ccd5;font-size:.92em} a{color:#d9ff4f}
+</style>
+</head>
+<body>
+<p id="publicBack" hidden><a href="ernaehrung.html#suche">← Ernährung</a></p><h1>Mahlzeitenscanner</h1>
+<p>Testversion: Erkenne Lebensmittel auf einem Teller und prüfe die Mengen vor dem Übernehmen. Diese Seite schreibt nichts ins Ernährungstagebuch.</p>
+<aside aria-labelledby="picture-title">
+<h2 id="picture-title">1. Tellerfoto</h2>
+<p id="photoNotice" class="muted">Den ganzen Teller bei gutem Licht fotografieren. Ein Foto der Mahlzeit, keinen Screenshot einer App. Das ausgewählte Bild geht erst bei „Analysieren“ an Cloudflare.</p>
+<label for="camera" class="pick">Foto aufnehmen</label><input id="camera" class="control" type="file" accept="image/*" capture="environment">
+<label for="gallery" class="pick">Aus der Fotomediathek</label><input id="gallery" class="control" type="file" accept="image/*">
+<img id="preview" alt="Vorschau des ausgewählten Tellerfotos" hidden>
+<details id="access"><summary>Beta-Zugang</summary>
+<label for="code">Achtstelliger Testcode</label>
+<input id="code" type="password" maxlength="8" autocomplete="off" inputmode="numeric">
+<label><input id="remember" type="checkbox"> Testcode auf diesem Gerät merken</label>
+<p class="muted">Den Testcode erzeugst du im <a href="ernaehrung.html?menu=20261211#scanner-master">Master-Menü</a> unter „Test-Code erzeugen“. Der Master-Code selbst gehört nicht in dieses Feld.</p>
+</details>
+<button id="run" class="primary" type="button" disabled>Analysieren</button>
+<output id="status" role="status">Datenbank lädt …</output>
+</aside>
+<h2>2. Lebensmittel und Mengen prüfen</h2>
+<p class="muted">Die KI schätzt die Menge. Die Kalorien kommen aus der Datenbank. Lösche falsche Treffer, ergänze fehlende Zutaten und korrigiere die Grammzahl.</p>
+<div id="rows"></div>
+<button id="add" type="button" disabled>Lebensmittel hinzufügen</button>
+<p id="totals" aria-live="polite" hidden></p>
+<script src="food-engine.js"></script>
+<script src="foodscan/meal-scan-adapter.js?v=review-public1"></script>
+<script src="foodscan/foodscan-core.js" defer></script>
+<script src="foodscan/foodscan.js" defer></script>
+<script src="foodscan/meal-scan-review.js?v=review-public2" defer></script>
+</body>
+</html>

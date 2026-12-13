@@ -1,0 +1,5 @@
+let pipe;
+self.onmessage=async ({data:m})=>{try{
+if(m.type==='init'){if(!navigator.gpu||!await navigator.gpu.requestAdapter())throw Error('WebGPU unavailable');const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');pipe=await pipeline('text-generation','onnx-community/Qwen3-0.6B-ONNX',{device:'webgpu',dtype:'q4',progress_callback:p=>self.postMessage({type:'progress',status:p.status,progress:p.progress,file:p.file})});self.postMessage({type:'ready'});}
+else if(m.type==='ask'){if(!pipe)throw Error('Not initialized');const result=await pipe([{role:'system',content:'Rephrase only supplied facts. Do not add facts, doses or medical advice. Answer in the language of the question. /no_think'},{role:'user',content:'Question: '+m.question+'\nFacts: '+m.facts+'\n/no_think'}],{max_new_tokens:160,do_sample:false,return_full_text:false});let answer=result[0].generated_text;if(Array.isArray(answer))answer=answer.at(-1)?.content;self.postMessage({type:'answer',answer:String(answer||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim()});}
+}catch(e){self.postMessage({type:'error',message:String(e.message||e)});}};
