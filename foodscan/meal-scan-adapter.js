@@ -54,7 +54,10 @@ function resolve(item,F){
  const raw=norm(name).replace(/[,()\-]+/g,' ').replace(/\s+/g,' ').trim();
  // Only whole-label or individually verified aliases are auto-assigned.
  // Keep cooked and raw separate. Brand/preparation ambiguities require review.
- const variant=raw.replace(/^(gegrillt(?:es|e|er)?|gebraten(?:es|e|er)?|gekocht(?:es|e|er)?|geduenstet(?:es|e|er)?|grilled|cooked|steamed|raw) (.+)$/, (_,p,n)=>n+' '+p.replace(/^(gegrillt|gebraten|gekocht|geduenstet)(?:es|e|er)?$/, '$1'));
+ const preparationPattern='gegrillt|gebraten|gekocht|geduenstet|gedunstet|grilled|cooked|steamed|raw|boiled|pan fried';
+ const germanEnding=/^(gegrillt|gebraten|gekocht|geduenstet|gedunstet)(?:es|em|en|er|e)$/;
+ const normalizePrep=p=>p.replace(germanEnding,'$1');
+ const variant=raw.replace(new RegExp('^((?:'+preparationPattern+')(?:es|em|en|er|e)?) (.+)$'),(_,p,n)=>n+' '+normalizePrep(p)).replace(new RegExp(' ((?:'+preparationPattern+')(?:es|em|en|er|e)?)$'),(_,p)=>' '+normalizePrep(p));
  const canonical=aliasRules.find(([re])=>re.test(variant));
  const prep=state(variant);
  const query=raw.replace(/\bbrokkoli\b/g,'broccoli');
