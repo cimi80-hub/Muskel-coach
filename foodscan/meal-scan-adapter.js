@@ -58,7 +58,7 @@ function resolve(item,F){
  const canonical=aliasRules.find(([re])=>re.test(variant));
  const prep=state(variant);
  const query=raw.replace(/\bbrokkoli\b/g,'broccoli');
- const search=(q)=>F.search(q,{limit:16})||[];
+ const search=(q)=>q.trim()?(F.search(q,{limit:16})||[]):[];
  const explicit=canonical ? F.getFood('bls:'+canonical[1]) : null;
  const suggested=(suggestionRules.find(([re])=>re.test(variant))?.[1]||[])
    .map(id=>F.getFood('bls:'+id)).filter(Boolean);
